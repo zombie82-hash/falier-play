@@ -119,7 +119,7 @@
   ships: true
 - path: assets/mapart.js
   origin: ai
-  tool: "Built by tools/make-mapart.py (PIL): round-medal crops of the port paintings and a small copy of npc_navigator.jpg, as JPG data URLs"
+  tool: "Built by tools/make-mapart.py (PIL): round-medal crops and 96-px thumbnails of the port paintings and a small copy of npc_navigator.jpg, as JPG data URLs"
   date: 2026-12-13
   ships: true
 # Hormuz and the ten region paintings: Higgsfield, 21:9 4k high quality, venice job 69411a8b as the

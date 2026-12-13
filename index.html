@@ -20,16 +20,16 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script src="config.js"></script>
-<script src="theme.js"></script>
-<script src="ports.js"></script>
-<script src="assets/world.js"></script>
-<script src="assets/ports/list.js"></script>
-<script src="assets/ships/ships.js"></script>
-<script src="assets/mapart.js"></script>
-<script src="sea.js"></script>
-<script src="lang/ko.js"></script>
-<script src="lang/en.js"></script>
+<script>window.BUILD='1ab4208-1797157979'</script><script src="config.js?v=1ab4208-1797157979"></script>
+<script src="theme.js?v=1ab4208-1797157979"></script>
+<script src="ports.js?v=1ab4208-1797157979"></script>
+<script src="assets/world.js?v=1ab4208-1797157979"></script>
+<script src="assets/ports/list.js?v=1ab4208-1797157979"></script>
+<script src="assets/ships/ships.js?v=1ab4208-1797157979"></script>
+<script src="assets/mapart.js?v=1ab4208-1797157979"></script>
+<script src="sea.js?v=1ab4208-1797157979"></script>
+<script src="lang/ko.js?v=1ab4208-1797157979"></script>
+<script src="lang/en.js?v=1ab4208-1797157979"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -295,7 +295,7 @@ const HEROES = ['carlo', 'elena'];
 const TRAIT = { carlo: 'sword', elena: 'ledger' };
 // after play: anime portraits only (the painted pair and the style setting were tried, then dropped).
 // A key is a captain ('carlo', 'elena') or a person of the port ('npc_merchant', ...).
-const heroImg = h => `assets/characters/${h.startsWith('npc_') ? h : h + '_anime'}.jpg`;
+const heroImg = h => `assets/characters/${h.startsWith('npc_') ? h : h + '_anime'}.jpg` + (window.BUILD ? '?v=' + window.BUILD : '');
 const heroInfo = h => (LANG.heroes || LANGS.ko.heroes)[h];
 const capName = () => heroInfo(S.hero)[0];
 const creditStart = h => (h === 'elena' ? tune.elena_credit : tune.credit_start);
@@ -513,7 +513,8 @@ const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
 const cargoBase = () => GOODS.reduce((s, g) => s + S.hold[g] * tune['base_' + g], 0);
 const shipValue = () => (S.tier >= 2 ? tune.upgrade2 : 0) + (S.tier >= 3 ? tune.upgrade3 : 0);
 const netWorth = () => S.cash + cargoBase() + shipValue() - S.debt;
-const upkeepNow = () => tune['upkeep' + S.tier];
+// after play: crossbowmen aboard draw a wage each ledger, paid with the ship's upkeep
+const upkeepNow = () => tune['upkeep' + S.tier] + (S.archers ? tune.archers_wage : 0);
 
 function quote(p, g, delta) {
   let dem = S.dem[p][g], total = 0; const n = Math.abs(delta);
@@ -686,7 +687,7 @@ function riskWhy(a, b) {
 function depart() {
   if (departBlock()) return;
   clearPend(); snap(S.loc);
-  const archers = S.archers; S.archers = false;
+  const archers = S.archers; // after play: they stay aboard from voyage to voyage until they have fought pirates once
   // the ship leaves from the port itself, bow on the first leg of the sea route
   const o = PXY[S.loc], hd = (headingDeg(S.loc, S.sel.dest) + 360) % 360, rt = routeOf(S.loc, S.sel.dest);
   S.voy = { from: S.loc, to: S.sel.dest, x: o.x, y: o.y, hd, spd: 0,
@@ -856,7 +857,7 @@ function halfWreck() {
 }
 function triggerEvent(forced) {
   const v = S.voy; v.events++; v.cool = tune.event_cooldown;
-  const kinds = forced ? ['pirate', 'storm'] : ['pirate', 'pirate', 'pirate', 'storm', 'storm', 'storm', 'drift', 'drift', 'fever'];
+  const kinds = forced ? ['pirate', 'storm'] : ['pirate', 'pirate', 'pirate', 'storm', 'storm', 'storm', 'drift', 'drift', 'fever', ...Array(tune.legend_weight).fill('legend')];
   const kind = kinds[Math.floor(rng() * kinds.length)];
   const w = windFor(v.hd);
   const done = (title, lines) => { S.modal = { type: 'result', title, lines }; };
@@ -878,6 +879,7 @@ function triggerEvent(forced) {
         done(say('caughtT'), [say('caught'), ...cargoLoss(pl)]); } },
       { label: say('fight'), note: say('fightNote', { pct: Math.round(fo.p * 100), loss: Math.round(pl * 100) }), fight: true, fn: () => {
         const won = rng() < fo.p, lines = [say(won ? 'fought' : 'lostFight'), ...(won ? [] : cargoLoss(pl))];
+        if (v.archers) { v.archers = false; S.archers = false; lines.push(say('archersDone')); } // their fight is fought: paid off
         if (hurt()) return done(say('wreckT'), [...lines, ...halfWreck()]);
         done(say(won ? 'foughtT' : 'lostFightT'), lines); } },
       { label: say('tribute'), note: say('tributeNote', { pct: Math.round(tl * 100) }), fn: () => {
@@ -905,6 +907,38 @@ function triggerEvent(forced) {
         done(say('driftOutT'), lines); } },
       { label: say('driftWait'), note: say('driftWaitNote', { d: dw }), fn: () => { passDays(dw); done(say('driftTurnedT'), [say('driftTurned', { d: dw })]); } },
     ] };
+  } else if (kind === 'legend') {
+    // after play: the sea monsters of sailors' tales; what it really was is never said
+    const hurt = n => { S.dur -= n; return S.dur <= 0; }, dd = delay(tune.legend_dodge);
+    const tired = n => { S.fatigue = Math.min(100, S.fatigue + n); };
+    const kindL = ['whale', 'shadow', 'spout'][Math.floor(rng() * 3)];
+    if (kindL === 'whale') {
+      const so = clamp(tune.scare_odds + (has('arms') ? tune.arms_odds : 0) + (v.archers ? tune.archers_odds : 0), 0, 0.95);
+      ev = { title: say('whaleT'), body: say('whale'), choices: [
+        { label: say('whaleDodge'), note: say('dodgeNote', { d: dd }), fn: () => { passDays(dd); done(say('whaleGoneT'), [say('whaleDodged', { d: dd })]); } },
+        { label: say('whaleScare'), note: say('whaleScareNote', { pct: Math.round(so * 100), n: tune.whale_hit }), fight: true, fn: () => {
+          if (rng() < so) return done(say('whaleGoneT'), [say('whaleScared')]);
+          if (hurt(tune.whale_hit)) return done(say('wreckT'), [say('whaleRam'), ...halfWreck()]);
+          done(say('whaleRamT'), [say('whaleRam'), say('hullNow', { dur: S.dur, max: durMax(S.tier) })]); } },
+        { label: say('pray'), note: say('prayNote', { pct: Math.round(tune.pray_odds * 100), n: tune.whale_hit }), fn: () => {
+          if (rng() < tune.pray_odds) return done(say('whaleGoneT'), [say('prayed')]);
+          if (hurt(tune.whale_hit)) return done(say('wreckT'), [say('whaleRam'), ...halfWreck()]);
+          done(say('whaleRamT'), [say('whaleRam'), say('hullNow', { dur: S.dur, max: durMax(S.tier) })]); } },
+      ] };
+    } else if (kindL === 'shadow') {
+      ev = { title: say('shadowT'), body: say('shadow'), choices: [
+        { label: say('shadowHush'), note: say('shadowHushNote', { f: tune.shadow_fatigue }), fn: () => { tired(tune.shadow_fatigue); done(say('shadowDawnT'), [say('shadowDawn'), say('tiredBy', { f: tune.shadow_fatigue })]); } },
+        { label: say('shadowSail'), note: say('shadowSailNote', { f: tune.shadow_fatigue_sail }), fn: () => { tired(tune.shadow_fatigue_sail); done(say('shadowDawnT'), [say('shadowSailed'), say('tiredBy', { f: tune.shadow_fatigue_sail })]); } },
+      ] };
+    } else {
+      ev = { title: say('spoutT'), body: say('spout'), choices: [
+        { label: say('spoutDodge'), note: say('dodgeNote', { d: dd }), fn: () => { passDays(dd); done(say('spoutGoneT'), [say('spoutDodged', { d: dd })]); } },
+        { label: say('spoutRun'), note: say('spoutRunNote', { pct: Math.round(tune.spout_odds * 100), n: tune.spout_hit }), fight: true, fn: () => {
+          if (rng() < tune.spout_odds) return done(say('spoutGoneT'), [say('spoutSlipped')]);
+          if (hurt(tune.spout_hit)) return done(say('wreckT'), [say('spoutHit'), ...halfWreck()]);
+          done(say('spoutHitT'), [say('spoutHit'), say('hullNow', { dur: S.dur, max: durMax(S.tier) })]); } },
+      ] };
+    }
   } else {
     const l2 = lossN(tune.fever_crew, has('medic') ? tune.medic_cut : 1);
     ev = { title: say('feverT'), body: say('fever', { half: has('medic') ? helps('medic') : '' }), choices: [
@@ -1453,26 +1487,44 @@ const TABS = LANG.tabs;
 // drawn in code. The paintings are 1920 x 824: the right 40% sits under the market sheet.
 // After play (memory, for phones): one painting is held at a time, by file, so the ports of a region
 // share theirs and the last port's is let go when the next one loads (each decoded picture is ~6 MB).
-let ART = { file: null, im: null };
+// wait counts the frames drawn before the painting came, seen the frames since (frames, not a clock, so
+// the fade runs the same wherever frames are drawn)
+let ART = { file: null, im: null, wait: 0, seen: 0 };
+/** A file's address on the phone build: the build's version is added (publish-falier.sh sets window.BUILD)
+ *  so a phone never keeps an old picture or list from its cache after a new build. */
+const fresh = f => f + (window.BUILD ? '?v=' + window.BUILD : '');
+const artKey = k => { const A = window.PORT_ART || {}; return A[k] ? k : A['style:' + PORTS[k].style] ? 'style:' + PORTS[k].style : null; };
 function portArt(k) {
   // a port's own painting first, then its region's ('style:north' and so on, see ports.js)
-  const A = window.PORT_ART || {}, file = A[k] || A['style:' + PORTS[k].style];
+  const key = artKey(k), file = key && window.PORT_ART[key];
   if (!file) return null;
   if (ART.file !== file) {
-    const want = { file, im: null }, im = new Image(); ART = want;
+    const want = { file, im: null, wait: 0, seen: 0 }, im = new Image(); ART = want;
     im.onload = () => { if (ART === want) want.im = im; }; // a late load for a port already left is dropped
-    im.src = `assets/ports/${file}`;
+    im.src = fresh(`assets/ports/${file}`);
   }
   return ART.im;
 }
-/** The picture behind the port screen: the painting, cropped to fill, or the drawn harbour. */
+/** The painting's tiny copy (assets/mapart.js), there at once: shown blurred while the painting loads. */
+const THUMB = {};
+function portThumb(k) {
+  const key = artKey(k), T0 = (window.MAP_ART || {}).thumbs || {};
+  if (!key || !T0[key]) return null;
+  if (!THUMB[key]) { THUMB[key] = new Image(); THUMB[key].src = T0[key]; }
+  return THUMB[key].complete && THUMB[key].naturalWidth ? THUMB[key] : null;
+}
+/** The picture behind the port screen (after play: blurred first, then the painting fades in, like a
+ *  slow web page), or the drawn harbour for a port with no painting. */
 function portBackdrop() {
-  const y = TOPH, h = H - TOPH, im = portArt(S.loc);
+  const y = TOPH, h = H - TOPH, im = portArt(S.loc), th = portThumb(S.loc);
+  const cover = p => { const s = Math.max(W / p.width, h / p.height); ctx.drawImage(p, (W - p.width * s) / 2, y + (h - p.height * s) / 2, p.width * s, p.height * s); };
   ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, h); ctx.clip();
-  if (im) {
-    const s = Math.max(W / im.width, h / im.height);
-    ctx.drawImage(im, (W - im.width * s) / 2, y + (h - im.height * s) / 2, im.width * s, im.height * s);
-  } else {
+  // a painting already in the browser's memory comes in at once; one still on its way fades in
+  if (!im) ART.wait++; else ART.seen++;
+  const fade = !im ? 0 : ART.wait <= 6 ? 1 : clamp(ART.seen / (tune.art_fade * 60), 0, 1);
+  if (th && fade < 1) { ctx.imageSmoothingQuality = 'high'; cover(th); }
+  if (im) { ctx.globalAlpha = fade; cover(im); ctx.globalAlpha = 1; }
+  else if (!th) {
     // the drawn harbour was made 768 wide; it is scaled to the height and slid so its landmark sits
     // in the open space between the rail and the sheet
     const sc = h / 300; ctx.translate(-150 * sc, y); ctx.scale(sc, sc); drawPortScene(0, 0, 1000, 300);
@@ -1822,7 +1874,7 @@ function drawTavern(x0, y0, t) {
   rr(x0, my, LW, 98, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (on) { ink(T.accent, 1); ctx.stroke(); }
   ctx.save(); ctx.translate(x0 + 24, my + 28); ctx.scale(0.8, 0.8); itemFig('arms', 0, 0); ctx.restore();
   text(say('archersT'), x0 + 46, my + 14, 13, t.text, 'left', SERIF);
-  text(say('archersTerms', { c: fmt(ac), p: ap }), x0 + 46, my + 32, 11, t.soft, 'left', SANS, 400, LW - 54);
+  text(say('archersTerms', { c: fmt(ac), p: ap, w: tune.archers_wage }), x0 + 46, my + 32, 11, t.soft, 'left', SANS, 400, LW - 54);
   text(wrap(say('archersNote'), LW - 56, 11)[0], x0 + 46, my + 48, 11, t.soft, 'left');
   btn(x0 + 8, my + 62, LW - 16, 28, on ? say('archersReady') : say('archersHire', { c: fmt(ac) }), hireArchers, { dis: on || S.cash < ac || !can, on: !on && S.cash >= ac && can, size: 12 });
   // rumours

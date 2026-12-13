@@ -118,6 +118,7 @@ window.CONFIG = {
   accel: K(1.5, 0.3, 5, 0.1),              // how fast speed follows sail and wind
   dock_km: K(30, 10, 120, 2),              // km from a port where the ship enters it
   ship_len: K(48, 20, 120, 2),             // the ship picture's length on screen at scale 1 (after play: pictures from above)
+  art_fade: K(0.6, 0.1, 2, 0.1),           // seconds for a port painting to fade in over its blurred copy (after play)
   medal_zoom: K(24, 8, 80, 1),             // chart scale from which ports show their painting in a medal (after play: realistic marks)
   zoom_sea: K(40, 4, 160, 1),              // chart scale at sea, pixels a degree; the view follows the ship
   zoom_min: K(2.2, 1, 10, 0.1),            // the whole world
@@ -148,8 +149,9 @@ window.CONFIG = {
   // spec v2.1 combat on the encounter card: run, fight or pay; the odds are shown
   fight_base: K(0.35, 0, 1, 0.05),         // odds of beating pirates off with no help
   fight_cap: K(0.85, 0.5, 1, 0.05),        // the odds never go higher
-  archers_odds: K(0.15, 0, 0.5, 0.01),     // crossbowmen hired at the tavern, one voyage
-  archers_cost: K(150, 0, 1000, 10),       // ducats for one voyage
+  archers_odds: K(0.15, 0, 0.5, 0.01),     // crossbowmen hired at the tavern: aboard until they fight pirates once (after play)
+  archers_cost: K(150, 0, 1000, 10),       // ducats to hire them
+  archers_wage: K(20, 0, 200, 5),          // their wage each ledger while aboard, with the upkeep (after play)
   // gear (Giovanni's shop): bought once, kept; prices are estimates
   arms_odds: K(0.1, 0, 0.3, 0.01),         // crossbows and mail: added to the fight odds (spec +10%p)
   arms_price: K(600, 0, 5000, 50),
@@ -167,6 +169,16 @@ window.CONFIG = {
   flee_head: K(0.2, 0, 1, 0.05),           // head wind
   storm_dur: K(3, 1, 8, 1),                // durability lost pushing through a storm
   drift_wait: K(3, 1, 6, 1),               // days lost waiting out a drift
+  // after play: sailors' legends (a whale, a long shadow at night, a waterspout); never shown to be a real monster
+  legend_weight: K(1, 0, 5, 1),            // how often a legend comes up beside the other events (pirates 3, storm 3, drift 2, fever 1)
+  legend_dodge: K(1, 0, 4, 1),             // days lost steering clear of a whale or a waterspout
+  whale_hit: K(2, 0, 5, 1),                // hull damage when the whale rams
+  scare_odds: K(0.55, 0, 1, 0.05),         // odds that harpoons and shouting drive the whale off
+  pray_odds: K(0.5, 0, 1, 0.05),           // odds that it passes by on its own while the crew prays
+  shadow_fatigue: K(15, 0, 60, 5),         // fatigue from a sleepless night under the shadow
+  shadow_fatigue_sail: K(30, 0, 80, 5),    // fatigue when sailing on through it, frightened
+  spout_hit: K(2, 0, 5, 1),                // hull damage when a waterspout catches the ship
+  spout_odds: K(0.5, 0, 1, 0.05),          // odds of slipping past a waterspout
   fever_crew: K(2, 1, 4, 1),               // crew lost when fever is ignored
   // spec v2.1 §13: losses are capped so a bad day can be seen, dodged and survived (all estimates)
   loss_event_cap: K(0.35, 0.1, 1, 0.05),   // most of the cargo one event can take
