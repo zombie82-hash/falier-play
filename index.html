@@ -20,16 +20,16 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='5da866c-1797160918'</script><script src="config.js?v=5da866c-1797160918"></script>
-<script src="theme.js?v=5da866c-1797160918"></script>
-<script src="ports.js?v=5da866c-1797160918"></script>
-<script src="assets/world.js?v=5da866c-1797160918"></script>
-<script src="assets/ports/list.js?v=5da866c-1797160918"></script>
-<script src="assets/ships/ships.js?v=5da866c-1797160918"></script>
-<script src="assets/mapart.js?v=5da866c-1797160918"></script>
-<script src="sea.js?v=5da866c-1797160918"></script>
-<script src="lang/ko.js?v=5da866c-1797160918"></script>
-<script src="lang/en.js?v=5da866c-1797160918"></script>
+<script>window.BUILD='e9a5810-1797161398'</script><script src="config.js?v=e9a5810-1797161398"></script>
+<script src="theme.js?v=e9a5810-1797161398"></script>
+<script src="ports.js?v=e9a5810-1797161398"></script>
+<script src="assets/world.js?v=e9a5810-1797161398"></script>
+<script src="assets/ports/list.js?v=e9a5810-1797161398"></script>
+<script src="assets/ships/ships.js?v=e9a5810-1797161398"></script>
+<script src="assets/mapart.js?v=e9a5810-1797161398"></script>
+<script src="sea.js?v=e9a5810-1797161398"></script>
+<script src="lang/ko.js?v=e9a5810-1797161398"></script>
+<script src="lang/en.js?v=e9a5810-1797161398"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -1471,14 +1471,28 @@ for (const c of WORLD.canals) for (let i = 0; i < c.length; i += 2) { const x = 
 // The view: a centre in chart units and a scale in pixels a unit. Presentation only: it eases each
 // frame and never feeds back into the game.
 const cam = { x: 12.3, y: -50, z: 40, jump: true };
+/**
+ * Where to draw the ship: between its last two steps, by how far the clock is into the next one.
+ * The game steps 60 times a second but a screen may draw at 120 or 144: without this the ship and
+ * the chart under it moved on some frames and stood on others, and the chart shook. A jump (a tow,
+ * a load) is drawn where it lands.
+ */
+function shipAt(v) {
+  if (v.px == null) return { x: v.x, y: v.y };
+  const dx = SEA.wrap(v.x - v.px), dy = v.y - v.py;
+  if (Math.abs(dx) > 1 || Math.abs(dy) > 1) return { x: v.x, y: v.y };
+  const a = clamp(ALPHA, 0, 1);
+  return { x: SEA.wrap(v.px + dx * a), y: v.py + dy * a };
+}
 function camView() {
   const sea = S.mode === 'sail' && S.voy;
   let tx = cam.x, ty = cam.y; const z = clamp(S.zoom, tune.zoom_min, tune.zoom_max);
-  if (sea) { tx = S.voy.x; ty = S.voy.y; }
+  if (sea) { const p = shipAt(S.voy); tx = p.x; ty = p.y; }
   // keep the chart's blank edges (north of 76°N, south of 58°S) out of view
   const y0 = -SEA.mercY(76) + VH / 2 / z, y1 = -SEA.mercY(-58) - VH / 2 / z;
   ty = y0 > y1 ? (y0 + y1) / 2 : clamp(ty, y0, y1);
-  if (cam.jump || cam.z !== z) { cam.x = tx; cam.y = ty; cam.z = z; cam.jump = false; }
+  // at sea the view sits on the ship (its easing went at the screen's rate, so it shook on fast screens)
+  if (cam.jump || cam.z !== z || sea) { cam.x = tx; cam.y = ty; cam.z = z; cam.jump = false; }
   else { cam.x = SEA.wrap(cam.x + SEA.wrap(tx - cam.x) * 0.15); cam.y += (ty - cam.y) * 0.15; }
   return cam;
 }
@@ -1694,8 +1708,9 @@ function drawMap() {
     windStreaks();
     ink(TC.wake, 1.4); ctx.setLineDash([3, 6]); ctx.beginPath();
     v.wake.forEach((p, i) => { const s = toScr(p[0], p[1]); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
-    if (v.wake.length) { const s = toScr(v.x, v.y); ctx.lineTo(s.x, s.y); } ctx.stroke(); ctx.setLineDash([]);
-    const s = toScr(v.x, v.y);
+    const at = shipAt(v);
+    if (v.wake.length) { const s = toScr(at.x, at.y); ctx.lineTo(s.x, s.y); } ctx.stroke(); ctx.setLineDash([]);
+    const s = toScr(at.x, at.y);
     shipTop(s.x, s.y, v.hd, v.anchor ? 'none' : v.sail, 0.9);
   } else { const s = toScr(PXY[S.loc].x, PXY[S.loc].y); shipTop(s.x - 12, s.y + 13, 200, 'none', 0.62); }
   ctx.restore();
@@ -2664,6 +2679,9 @@ const scenes = {
 
 // ---- Loop: fixed step, frame time clamped ---------------------------------------------
 function step() {
+  // after play (a Windows laptop: the chart shook while sailing): keep where the ship was before this
+  // step, so a frame drawn between two steps can place it in between (see shipAt)
+  if (S && S.voy) { S.voy.px = S.voy.x; S.voy.py = S.voy.y; }
   scenes[scene].update(STEP); hit.clear();
 }
 let last, acc = 0, ALPHA = 1;
