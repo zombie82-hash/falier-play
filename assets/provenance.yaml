@@ -1,0 +1,204 @@
+# Where each file in assets/ and vendor/ came from, one entry per file. The field names are the
+# provenance record's, so the entries carry over when the game grows.
+# - path: assets/hit.wav      # relative to this game's folder
+#   origin: ai                # ai | bought | cc0 | you | outsourced | template | plugin | licensed | code | unknown
+#   tool: "what made or fetched it: the generator, or the script for code"
+#   model: "the model ID, when a model made it or an AI wrote its code"
+#   source: {vendor: "who made or sold it", product: "its name", url: "where from"}   # a download
+#   licence: {id: CC0-1.0}    # a download: the SPDX id where one exists
+#   date: 2026-01-31
+#   ships: true               # false for a file only the build uses
+#   placeholder: true         # until it is replaced; leave the line out otherwise
+- path: assets/world.js
+  origin: cc0
+  tool: "tools/make-world.py: simplified coastline, a 0.1-degree land grid, straits and river channels carved"
+  model: "claude-opus-5-5 (wrote the script)"
+  source: {vendor: "Natural Earth", product: "1:50m Land (ne_50m_land)", url: "https://www.naturalearthdata.com/downloads/50m-physical-vectors/"}
+  licence: {id: "public-domain"}
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/list.js
+  origin: code
+  tool: "hand-written list of port paintings, empty until the paintings arrive"
+  model: "claude-opus-5-5"
+  date: 2026-12-14
+  ships: true
+- path: assets/ports/venice.jpg
+  origin: ai
+  tool: "Higgsfield, 21:9 4k high quality, the user's Genspark trial (Venice prompt in art-prompts.md) as reference; job 69411a8b-abae-4079-ac57-16f23563fb4d, 3840x1648, resized to 1920 wide with sips (iteration 17, for phone memory; the 3840 original is kept outside the game)"
+  model: "gpt_image_2_6 (Higgsfield default image model)"
+  date: 2026-12-13
+  ships: true
+# The other eight Mediterranean ports: Higgsfield, 21:9 4k high quality, each port's prompt from
+# art-prompts.md with venice.jpg's job as the style reference; 3840x1648, resized to 1920 wide with sips.
+# (All port paintings were made 1920 wide in iteration 17, from the 3840 originals, for phone memory.)
+# Second pass: the prompts also forbid gondolas and striped poles (they leaked from the Venice
+# reference) and name each port's own boats; the first-pass jobs are kept in the user's Higgsfield library.
+- path: assets/ports/ragusa.jpg
+  origin: ai
+  tool: "Higgsfield job 9c626bd5-fbe6-4d4b-93be-df66543ed97b, style reference venice job 69411a8b"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/naples.jpg
+  origin: ai
+  tool: "Higgsfield job 8659eb7a-bb92-4773-96f9-4ee11350e9f8, style reference venice job 69411a8b"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/palermo.jpg
+  origin: ai
+  tool: "Higgsfield job ca32019b-b375-47fe-a813-cbed7b109eb0, style reference venice job 69411a8b"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/candia.jpg
+  origin: ai
+  tool: "Higgsfield job cf7a211e-c3a4-40f8-8df2-cb8fff37e522, style reference venice job 69411a8b"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/istanbul.jpg
+  origin: ai
+  tool: "Higgsfield job 81c02f0b-10a6-4590-a771-02a5790fdbd9, style reference venice job 69411a8b"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/alexandria.jpg
+  origin: ai
+  tool: "Higgsfield job 451fdea0-6769-40ad-b57f-97e47bc16a2b, style reference venice job 69411a8b"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/izmir.jpg
+  origin: ai
+  tool: "Higgsfield job e6cc5343-098c-45d6-93b5-fad1ede6354d, style reference venice job 69411a8b"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/thessaloniki.jpg
+  origin: ai
+  tool: "Higgsfield job 90a5e5a1-095f-4648-8984-1e462d419d10, style reference venice job 69411a8b"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+# Hormuz and the ten region paintings: Higgsfield, 21:9 4k high quality, venice job 69411a8b as the
+# style reference only; each prompt names the region's own 1502 buildings, goods and boats
+# (summarised in art-prompts.md section 6); 3840x1648, resized to 1920 wide with sips.
+- path: assets/ports/hormuz.jpg
+  origin: ai
+  tool: "Higgsfield job 76428f4d-b8d4-4e92-a95d-0d2172940388 (Kingdom of Hormuz, wind-catchers, dhows)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-iberia.jpg
+  origin: ai
+  tool: "Higgsfield job 052a37d5-8c19-4938-ab90-91a0346d02d1 (Lisbon: Sao Jorge castle, Se cathedral, Order of Christ sails)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-north.jpg
+  origin: ai
+  tool: "Higgsfield job 26992247-9c19-4d07-8665-e07e1a47bd40 (Hanseatic brick Gothic, treadwheel crane, cogs and hulks)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-africa.jpg
+  origin: ai
+  tool: "Higgsfield job 4f2c5106-fb89-46ac-bb65-7f79738e9049 (Sao Jorge da Mina, Akan village, surf canoes, caravel)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-swahili.jpg
+  origin: ai
+  tool: "Higgsfield job 23d79551-0c57-4451-af1e-1cd080232328 (Kilwa Great Mosque, coral-stone houses, mtepe and dhows)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-india.jpg
+  origin: ai
+  tool: "Higgsfield job 8e3b294c-139a-45c6-aa95-82b3e4ae2953 (Calicut: Kerala temple and lamp pillar, pepper, dhows)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-seasia.jpg
+  origin: ai
+  tool: "Higgsfield job 7fa5e94e-450b-4d02-9c59-7e9f28178416 (Malacca Sultanate: tiered-roof palace, stilt houses, jong and junks)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-china.jpg
+  origin: ai
+  tool: "Higgsfield job edc8cbf1-237a-421d-9976-4ca0e4f9cf0c (Ming port: pagoda, gate tower, Fujian junks)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-japan.jpg
+  origin: ai
+  tool: "Higgsfield job 1026e182-c657-4e3c-8732-611243a81489 (early Sengoku merchant town: pagoda, torii, moat, no castle keep)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-korea.jpg
+  origin: ai
+  tool: "Higgsfield job eee5af74-9531-4e16-b18a-50a8a9f79a81 (Joseon Busanpo: walled garrison, gate pavilion, matting-sail ships)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/region-america.jpg
+  origin: ai
+  tool: "Higgsfield job bb1a5bc0-70b5-4082-886b-169820ef6cb6 (Santo Domingo 1502: tower under construction, bohios, caravels)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+# Fonts: subset to the 2,350 common Hangul syllables plus every character the game uses, and renamed
+# (FalierSans, FalierSerif) because the OFL keeps the original names for unmodified fonts only.
+- path: vendor/fonts/FalierSans-Regular.woff2
+  origin: licensed
+  tool: "fontTools pyftsubset 4.x, subset and renamed from Pretendard-Regular.woff2"
+  source: {vendor: "Kil Hyung-jin", product: "Pretendard 1.3.9", url: "https://github.com/orioncactus/pretendard"}
+  licence: {id: "OFL-1.1"}
+  date: 2026-12-14
+  ships: true
+- path: vendor/fonts/FalierSans-SemiBold.woff2
+  origin: licensed
+  tool: "fontTools pyftsubset 4.x, subset and renamed from Pretendard-SemiBold.woff2"
+  source: {vendor: "Kil Hyung-jin", product: "Pretendard 1.3.9", url: "https://github.com/orioncactus/pretendard"}
+  licence: {id: "OFL-1.1"}
+  date: 2026-12-14
+  ships: true
+- path: vendor/fonts/FalierSans-Bold.woff2
+  origin: licensed
+  tool: "fontTools pyftsubset 4.x, subset and renamed from Pretendard-Bold.woff2"
+  source: {vendor: "Kil Hyung-jin", product: "Pretendard 1.3.9", url: "https://github.com/orioncactus/pretendard"}
+  licence: {id: "OFL-1.1"}
+  date: 2026-12-14
+  ships: true
+- path: vendor/fonts/FalierSerif-Bold.woff2
+  origin: licensed
+  tool: "fontTools pyftsubset 4.x, subset and renamed from NanumMyeongjo-Bold.ttf"
+  source: {vendor: "NHN (Naver)", product: "Nanum Myeongjo", url: "https://github.com/google/fonts/tree/main/ofl/nanummyeongjo"}
+  licence: {id: "OFL-1.1"}
+  date: 2026-12-14
+  ships: true
+- path: vendor/fonts/FalierSerif-ExtraBold.woff2
+  origin: licensed
+  tool: "fontTools pyftsubset 4.x, subset and renamed from NanumMyeongjo-ExtraBold.ttf"
+  source: {vendor: "NHN (Naver)", product: "Nanum Myeongjo", url: "https://github.com/google/fonts/tree/main/ofl/nanummyeongjo"}
+  licence: {id: "OFL-1.1"}
+  date: 2026-12-14
+  ships: true
+- path: vendor/fonts/OFL-Pretendard.txt
+  origin: licensed
+  tool: "the licence text shipped with Pretendard"
+  source: {vendor: "Kil Hyung-jin", product: "Pretendard licence", url: "https://github.com/orioncactus/pretendard/blob/main/LICENSE"}
+  licence: {id: "OFL-1.1"}
+  date: 2026-12-14
+  ships: true
+- path: vendor/fonts/OFL-NanumMyeongjo.txt
+  origin: licensed
+  tool: "the licence text shipped with Nanum Myeongjo"
+  source: {vendor: "NHN (Naver)", product: "Nanum Myeongjo licence", url: "https://github.com/google/fonts/blob/main/ofl/nanummyeongjo/OFL.txt"}
+  licence: {id: "OFL-1.1"}
+  date: 2026-12-14
+  ships: true

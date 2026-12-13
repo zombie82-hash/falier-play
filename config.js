@@ -1,0 +1,162 @@
+// PROTOTYPE - NOT FOR PRODUCTION
+// Question: Is the loop of read prices, load a hold that is also your food, sail and gamble on the weather, then sell, fun for one chapter?
+// Date: 2026-12-12
+// Every tuning value lives here, each with value, min, max and step. The game reads them live
+// through tune.<name> (index.html); the tweak panel, an add-on, writes them back here.
+// Values marked "doc" come from design doc v2.0; the rest are guessed starting values.
+const K = (value, min, max, step) => ({ value, min, max, step });
+window.CONFIG = {
+  seed: 1, // every gameplay random call reads rng(), seeded from this (or ?seed= in the address)
+
+  // ---- start ----
+  start_cash: K(1000, 200, 5000, 50),      // ducats
+  start_debt: K(800, 0, 5000, 50),         // ducats
+  crew_base: K(5, 1, 12, 1),               // crew on tier 1
+  crew_per_tier: K(2, 0, 4, 1),            // extra crew per ship tier
+  crew_hire_cost: K(60, 0, 300, 5),        // ducats per sailor
+
+  // ---- ship ----
+  cap1: K(40, 8, 120, 1),                  // hold slots, tier 1 (after play: doc's 20 felt too small)
+  cap2: K(70, 8, 160, 1),                  // tier 2 (after play; doc 35)
+  cap3: K(110, 8, 220, 1),                 // tier 3 (after play; doc 50)
+  upgrade2: K(5000, 500, 20000, 100),      // ducats, to tier 2 (doc reading)
+  upgrade3: K(15000, 1000, 60000, 500),    // ducats, to tier 3 (doc reading)
+  dur_base: K(10, 3, 30, 1),               // durability, tier 1
+  dur_per_tier: K(4, 0, 10, 1),            // durability per tier
+  repair_cost: K(40, 0, 200, 5),           // ducats per durability point
+  ups: K(10, 1, 20, 1),                    // rations that fit in one hold slot
+  food_price: K(3, 1, 20, 1),              // ducats per ration
+  water_price: K(2, 1, 20, 1),             // ducats per ration
+
+  // ---- goods and prices ----
+  base_wine: K(40, 5, 400, 1),             // ducats (guessed)
+  base_salt: K(25, 5, 400, 1),
+  base_wheat: K(20, 5, 400, 1),
+  base_cloth: K(60, 5, 400, 1),
+  base_spice: K(150, 5, 600, 1),
+  base_glass: K(90, 5, 400, 1),            // Venetian glass (after play: more goods)
+  base_sugar: K(70, 5, 400, 1),            // Sicilian sugar
+  base_oil: K(35, 5, 400, 1),              // olive oil
+  // the world's goods (after play: the 16th-century port table); guessed starting prices
+  base_silk: K(180, 5, 1000, 1),
+  base_porcelain: K(150, 5, 1000, 1),
+  base_tea: K(90, 5, 1000, 1),
+  base_silver: K(300, 5, 2000, 1),
+  base_gold: K(600, 5, 3000, 1),
+  base_pepper: K(120, 5, 1000, 1),
+  base_clove: K(200, 5, 1000, 1),
+  base_nutmeg: K(220, 5, 1000, 1),
+  base_tin: K(60, 5, 1000, 1),
+  base_cotton: K(70, 5, 1000, 1),
+  base_fur: K(160, 5, 1000, 1),
+  base_timber: K(25, 5, 1000, 1),
+  base_herring: K(18, 5, 1000, 1),
+  base_pearl: K(400, 5, 2000, 1),
+  base_ivory: K(250, 5, 2000, 1),
+  base_indigo: K(110, 5, 1000, 1),
+  base_carpet: K(200, 5, 1000, 1),
+  base_ginseng: K(260, 5, 1000, 1),
+  base_lacquer: K(170, 5, 1000, 1),
+  base_hide: K(45, 5, 1000, 1),
+  base_aloes: K(320, 5, 2000, 1),
+  base_gem: K(700, 5, 3000, 1),
+  // a port's price of a good: cheap where it is made, dearer the farther the nearest maker
+  coef_spec: K(0.62, 0.3, 1, 0.01),        // price factor where the good is a speciality
+  coef_near: K(0.85, 0.5, 1.5, 0.01),      // factor next door to a maker
+  coef_per_1000km: K(0.2, 0, 1, 0.01),     // added per 1,000 km to the nearest maker
+  coef_cap: K(3, 1, 6, 0.1),               // the most a good can cost anywhere, as a factor
+  rumor_chance: K(0.25, 0, 1, 0.05),       // chance a day that a rumour moves one port's price of one good
+  rumor_up: K(1.7, 1, 3, 0.05),            // price multiplier of a shortage rumour
+  rumor_down: K(0.6, 0.2, 1, 0.05),        // price multiplier of a glut rumour
+  rumor_days: K(12, 3, 40, 1),             // how long a rumour holds
+  fee: K(0.05, 0, 0.2, 0.005),             // sale fee (doc 5%)
+  buy_rise: K(0.0015, 0, 0.02, 0.0005),    // demand added per slot bought (doc)
+  sell_drop: K(0.012, 0, 0.05, 0.001),     // demand removed per slot sold (guessed)
+  dem_min: K(0.6, 0.2, 1, 0.05),           // demand floor (doc)
+  dem_max: K(1.6, 1, 3, 0.05),             // demand ceiling (doc)
+  dem_recover: K(0.02, 0, 0.1, 0.005),     // demand regained per day (doc)
+  noise_amp: K(0.08, 0, 0.3, 0.01),        // weekly price wobble, each side
+  trust_per_level: K(60, 10, 300, 10),     // slots traded per trust level
+  trust_fee_cut: K(0.005, 0, 0.02, 0.0005),// fee cut per trust level
+  trust_max: K(3, 1, 6, 1),                // trust levels
+
+  // ---- time and action ----
+  actions: K(3, 1, 6, 1),                  // port actions a day (doc)
+  intel_cost: K(0.02, 0, 0.1, 0.005),      // share of cash for a price quote (doc 2%)
+  intel_km: K(2500, 500, 20000, 100),      // a quote covers every open port within this distance
+  intel_days: K(3, 1, 14, 1),              // days a bought quote stays current (doc)
+  ledger_days: K(30, 10, 60, 1),           // days between ledgers (doc)
+  deficit_limit: K(3, 1, 6, 1),            // deficits in a row that end the run (doc)
+
+  // ---- sailing ----
+  km_day: K(260, 80, 800, 10),             // km a day under full sail in a cross wind (after play: the world chart)
+  wind_fair: K(1.4, 1, 2, 0.1),            // fair wind multiplier (doc)
+  wind_cross: K(1.0, 0.5, 1.5, 0.1),       // cross wind (doc)
+  wind_head: K(0.5, 0.1, 1, 0.1),          // head wind (doc)
+  wind_change: K(0.3, 0, 1, 0.05),         // chance the wind shifts each day
+  day_seconds: K(4, 1, 10, 0.5),           // seconds one sea day takes while you steer
+  autosave_seconds: K(3, 1, 30, 1),        // after play: the game saves itself this often (and when the app is hidden)
+  wind_run: K(1.2, 0.5, 2, 0.1),           // wind straight from behind (best is a quarter wind: wind_fair)
+  sail_half: K(0.55, 0.2, 1, 0.05),        // speed with sails half set (full = 1)
+  turn_rate: K(90, 30, 200, 5),            // degrees a second the helm turns the ship
+  accel: K(1.5, 0.3, 5, 0.1),              // how fast speed follows sail and wind
+  dock_km: K(30, 10, 120, 2),              // km from a port where the ship enters it
+  zoom_sea: K(40, 4, 160, 1),              // chart scale at sea, pixels a degree; the view follows the ship
+  zoom_min: K(2.2, 1, 10, 0.1),            // the whole world
+  zoom_max: K(160, 40, 400, 5),
+  // after play: world voyages run for months, so fatigue now eases under half sail and at anchor
+  fat_full: K(6, 0, 40, 1),                // crew fatigue a day with full sails
+  fat_half: K(-2, -20, 40, 1),             // a day with half sails (below 0: the crew rests)
+  fat_anchor: K(-8, -30, 40, 1),           // a day at anchor
+  fat_starve: K(30, 0, 60, 1),             // extra fatigue a day with no food or water
+  fat_crew_loss: K(1, 0, 3, 1),            // crew lost a day while fatigue is 100
+
+  // ---- risk ----
+  risk_adriatic: K(0.12, 0, 0.5, 0.01),    // daily event chance (doc)
+  risk_ionian: K(0.22, 0, 0.5, 0.01),      // (doc)
+  risk_tyrrhenian: K(0.18, 0, 0.5, 0.01),  // (doc)
+  risk_med: K(0.15, 0, 0.5, 0.01),         // the rest of the Mediterranean and the Black Sea
+  risk_europe: K(0.12, 0, 0.5, 0.01),      // Atlantic Europe, the North Sea, the Baltic
+  risk_africa: K(0.16, 0, 0.5, 0.01),      // the African Atlantic coast
+  risk_indian: K(0.2, 0, 0.5, 0.01),       // the Indian Ocean
+  risk_asia: K(0.2, 0, 0.5, 0.01),         // East and South-East Asian seas
+  risk_america: K(0.22, 0, 0.5, 0.01),     // the Caribbean and the American coasts
+  risk_ocean: K(0.06, 0, 0.5, 0.01),       // open ocean away from every coast: fewer pirates
+  risk_cap: K(0.25, 0.05, 0.6, 0.01),      // daily ceiling (doc)
+  max_events: K(2, 0, 5, 1),               // events a voyage (doc)
+  event_cooldown: K(3, 0, 10, 1),          // quiet days after an event (doc)
+  first_event_voyage: K(3, 1, 8, 1),       // the voyage that always meets trouble
+  level_step: K(0.05, 0.02, 0.1, 0.01),    // daily chance per risk level
+  // after play: the 1–5 forecast and insurance became prevention (paid per voyage) and luck (bought for good)
+  prevent_min: K(1500, 0, 20000, 100),     // cargo value (base prices) from which prevention is offered
+  escort_cost: K(0.04, 0, 0.2, 0.005),     // escort ship: share of cargo value; pirate damage halved
+  spare_cost: K(0.03, 0, 0.2, 0.005),      // spare sails and a carpenter: storm and drift damage halved, no fatal roll
+  prevent_halve: K(0.5, 0.1, 1, 0.05),     // damage left under prevention
+  luck_flee: K(0.06, 0, 0.2, 0.01),        // flee chance added per point of luck
+  luck_escape: K(0.08, 0, 0.3, 0.01),      // chance per point of luck that a storm, drift or fever passes harmlessly
+  pirate_loss: K(0.4, 0, 1, 0.05),         // share of cargo lost when pirates win
+  tribute_loss: K(0.25, 0, 1, 0.05),       // share of cargo paid as tribute
+  flee_fair: K(0.65, 0, 1, 0.05),          // chance to outrun pirates, fair wind
+  flee_cross: K(0.45, 0, 1, 0.05),         // cross wind
+  flee_head: K(0.2, 0, 1, 0.05),           // head wind
+  storm_dur: K(3, 1, 8, 1),                // durability lost pushing through a storm
+  drift_wait: K(3, 1, 6, 1),               // days lost waiting out a drift
+  fever_crew: K(2, 1, 4, 1),               // crew lost when fever is ignored
+  fatal_pct: K(1, 0, 10, 1),               // daily d100 for the captain's fatal roll on a worn hull (doc)
+  start_food: K(50, 0, 100, 1),            // rations at the start (after play: food ran out too fast, 30 to 50)
+  start_water: K(50, 0, 100, 1),
+  ration: K(0.5, 0.1, 2, 0.1),             // rations each sailor eats (and drinks) a day; after play: 1 to 0.5, two sailors share one
+
+  // ---- money ----
+  interest: K(0.03, 0, 0.1, 0.005),        // share of debt each ledger
+  upkeep1: K(60, 0, 500, 10),              // ducats a ledger, tier 1
+  upkeep2: K(120, 0, 1000, 10),            // tier 2
+  upkeep3: K(240, 0, 2000, 10),            // tier 3
+  repay_step: K(500, 50, 5000, 50),        // ducats per repay click
+  patron_cut: K(0.5, 0, 1, 0.05),          // share of debt the patron forgives (doc)
+  // after play: the chapter gates open the next sea instead of ending the game
+  open2_nw: K(5000, 500, 50000, 500),      // net worth (and a tier-2 ship) that opens Atlantic Europe (doc's chapter 1 gate)
+  open3_nw: K(20000, 1000, 200000, 1000),  // net worth (and a tier-3 ship) that opens Africa and the Indian Ocean
+  open4_nw: K(50000, 1000, 500000, 1000),  // net worth that opens East Asia and the New World
+  win_nw: K(100000, 1000, 1000000, 1000),  // net worth that wins (doc)
+};

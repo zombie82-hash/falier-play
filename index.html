@@ -1,0 +1,1936 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Is the loop of read prices, load a hold that is also your food, sail and gamble on the weather, then sell, fun for one chapter? -->
+<!-- Date: 2026-12-12 -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>팔리에르 — 가문의 바다</title>
+<style>
+  /* after play: bundled Korean fonts, a sans for the body and a myeongjo for titles (vendor/fonts) */
+  @font-face { font-family: FalierSans; font-weight: 400; src: url(vendor/fonts/FalierSans-Regular.woff2) format('woff2'); }
+  @font-face { font-family: FalierSans; font-weight: 600; src: url(vendor/fonts/FalierSans-SemiBold.woff2) format('woff2'); }
+  @font-face { font-family: FalierSans; font-weight: 700; src: url(vendor/fonts/FalierSans-Bold.woff2) format('woff2'); }
+  @font-face { font-family: FalierSerif; font-weight: 700; src: url(vendor/fonts/FalierSerif-Bold.woff2) format('woff2'); }
+  @font-face { font-family: FalierSerif; font-weight: 800; src: url(vendor/fonts/FalierSerif-ExtraBold.woff2) format('woff2'); }
+  html, body { margin: 0; height: 100%; background: #241E1A; overflow: hidden; touch-action: manipulation; }
+  canvas { display: block; margin: 0 auto; }
+  #nameIn { position: absolute; display: none; box-sizing: border-box; background: #3A3029; color: #F1E6CC;
+    border: 1px solid #4A3E33; border-radius: 8px; padding: 0 10px; text-align: center; outline: none;
+    font-family: FalierSans, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-weight: 600; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<input id="nameIn" maxlength="12" placeholder="선장의 이름" autocomplete="off">
+<script src="config.js"></script>
+<script src="theme.js"></script>
+<script src="ports.js"></script>
+<script src="assets/world.js"></script>
+<script src="assets/ports/list.js"></script>
+<script src="sea.js"></script>
+<script src="lang/ko.js"></script>
+<script src="lang/en.js"></script>
+<script>
+'use strict';
+// PROTOTYPE - NOT FOR PRODUCTION
+// Falier: Sea of the House. One chapter of a trading game on a parchment chart.
+
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+// After play: every word on screen comes from a language pack (lang/*.js). ?lang=en picks one; the
+// title screen's button does the same and the choice is remembered. Korean is the default.
+const LANG = (() => {
+  let saved = null; try { saved = localStorage.getItem('falier.lang'); } catch (e) { /* private mode */ }
+  const code = LANGS[params.get('lang')] ? params.get('lang') : LANGS[saved] ? saved : 'ko';
+  try { localStorage.setItem('falier.lang', code); } catch (e) { /* private mode */ }
+  return LANGS[code];
+})();
+/** The text for key k in the current pack, with {names} filled from v; falls back to Korean, then the key. */
+function say(k, v = {}) {
+  const s = LANG[k] ?? LANGS.ko[k] ?? k;
+  return typeof s === 'function' ? s(v) : String(s).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
+}
+/** Switch language: reloads the page with ?lang=code, keeping the other parameters. */
+function setLang(code) { params.set('lang', code); location.search = params.toString(); }
+document.documentElement.lang = LANG.code; document.title = say('title');
+document.getElementById('nameIn').placeholder = say('captainPh');
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+// After play: laid out for a phone held sideways (844 x 390, the size of a common phone in landscape).
+// The left 52 units stay clear of a notch; the canvas scales to any screen and keeps this shape.
+const W = 844, H = 390;         // logical size
+const SAFE = 52;                // left inset for the notch
+const PIXEL = false;
+const SANS = "FalierSans, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif";
+const SERIF = "FalierSerif, 'Apple Myungjo', 'Noto Serif KR', serif";
+const MONO = SANS;
+const FONT = SANS;
+const TITLE = say('title');
+const CONTROLS = LANG.controls;
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 };
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const events = [];
+
+// ---- Palette (the doc's section 7) -------------------------------------------------------
+// After play: a frame in the manner of the classic sea-trading games (navy surround, cream
+// panels with a double rule, a deep-blue sea), kept flat and clean: no gradients or shadows.
+const C = { paper: '#F3E8CC', deep: '#E3D2A8', ink: '#2A2320', soft: '#5E4E3C', sea: '#7FA6C9',
+  bronze: '#B07D33', danger: '#9C3626', gain: '#3F7444',
+  navy: '#1C2B47', navyLine: '#0E1729', navyHi: '#2A3D60', cream: '#F3E8CC',
+  ocean: '#2D5A88', oceanLine: 'rgba(214,230,245,0.16)', land: '#A9B48A', landEdge: '#2A2320', lane: '#F0CF86' };
+// After play: the windows' colours live in theme.js (window.THEME), one entry per window. C above is
+// the paint of the drawn figures (ships, goods, the harbour); T is the screens around them.
+const T = window.THEME, TC = T.chart;
+/** A window's colours: theme.js's base, then that window's own. */
+const win = name => Object.assign({}, T.base, T.windows[name] || {});
+
+// ---- Screen ---------------------------------------------------------------------------
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const nameIn = document.getElementById('nameIn');
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  const r = k * (devicePixelRatio || 1);
+  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+  canvas.style.width = Math.round(W * k) + 'px'; canvas.style.height = Math.round(H * k) + 'px';
+  canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * k) / 2)) + 'px';
+  ctx.setTransform(r, 0, 0, r, 0, 0);
+}
+addEventListener('resize', fit); fit();
+// The canvas does not ask for a web font by itself: load every face now; frames drawn before they
+// arrive use the system's Korean font, and the next frame picks the bundled one up.
+for (const f of ['400 12px FalierSans', '600 12px FalierSans', '700 12px FalierSans', '700 12px FalierSerif', '800 12px FalierSerif']) document.fonts.load(f, '가');
+
+const paperTile = (() => { // cosmetic only: its own tiny generator, never the game's rng()
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.fillStyle = C.paper; g.fillRect(0, 0, 256, 256);
+  let s = 12345; const r = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+  g.strokeStyle = 'rgba(91,76,63,0.07)'; g.lineWidth = 1;
+  for (let i = 0; i < 260; i++) {
+    const x = r() * 256, y = r() * 256, a = r() * 6.28, l = 4 + r() * 10;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  return c;
+})();
+let PAT = null;
+function paperBg() {
+  PAT = PAT || ctx.createPattern(paperTile, 'repeat');
+  ctx.fillStyle = C.paper; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = PAT; ctx.fillRect(0, 0, W, H);
+}
+/** The backdrop every screen sits on. */
+function frameBg() { ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H); }
+/** A window: flat fill, a 1px border and, unless the theme turns it off, an accent band on top. */
+function panel(x, y, w, h, name = 'sheet') {
+  const t = win(name);
+  rr(x, y, w, h, 10); ctx.fillStyle = t.bg; ctx.fill(); ink(t.line, 1); ctx.stroke();
+  if (t.band) { ctx.save(); rr(x, y, w, h, 10); ctx.clip(); ctx.fillStyle = t.band; ctx.fillRect(x, y, w, 3); ctx.restore(); }
+  return t;
+}
+const fontOf = (size, font, wt) => `${wt || (font === SERIF ? 800 : 400)} ${size}px ${font}`;
+/** Draws one line of text; with maxW, a line too long for its box is squeezed to fit (longer languages). */
+function text(s, x, y, size, c, align = 'center', font = SANS, wt, maxW) {
+  ctx.fillStyle = c; ctx.font = fontOf(size, font, wt); ctx.textAlign = align;
+  ctx.textBaseline = 'middle'; if (maxW) ctx.fillText(s, x, y, maxW); else ctx.fillText(s, x, y);
+}
+function num(s, x, y, size, c, align = 'right', wt = 600) { text(s, x, y, size, c, align, SANS, wt); }
+/** Width of a string in a font, for chips and plates sized to their words. */
+function measure(s, size, font = SANS, wt) { ctx.font = fontOf(size, font, wt); return ctx.measureText(s).width; }
+/** A small rounded tag: a word on a tinted ground. */
+function chip(s, x, y, size, c, bg, align = 'left') {
+  const w = measure(s, size, SANS, 600) + 10, x0 = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+  rr(x0, y - size / 2 - 3, w, size + 6, 5); ctx.fillStyle = bg; ctx.fill(); text(s, x0 + 5, y + 0.5, size, c, 'left', SANS, 600);
+  return w;
+}
+/** A meter: a rounded track and its fill. */
+function meter(x, y, w, h, f, c) {
+  rr(x, y, w, h, h / 2); ctx.fillStyle = T.meter.track; ctx.fill();
+  if (f > 0) { rr(x, y, Math.max(h, w * clamp(f, 0, 1)), h, h / 2); ctx.fillStyle = c; ctx.fill(); }
+}
+function wrap(s, maxW, size, font = SANS) {
+  ctx.font = fontOf(size, font);
+  const out = []; let line = '';
+  for (const ch of s) {
+    if (ch === '\n') { out.push(line); line = ''; continue; }
+    const t = line + ch;
+    if (ctx.measureText(t).width > maxW && line) {
+      const sp = line.lastIndexOf(' ');
+      if (sp > 0 && ch !== ' ') { out.push(line.slice(0, sp)); line = line.slice(sp + 1) + ch; }
+      else { out.push(line); line = ch === ' ' ? '' : ch; }
+    } else line = t;
+  }
+  if (line) out.push(line);
+  return out;
+}
+function para(s, x, y, w, size, c, lh = 1.5, font = SANS, align = 'left') {
+  const ls = wrap(s, w, size, font);
+  ls.forEach((l, i) => text(l, x, y + i * size * lh, size, c, align, font));
+  return ls.length * size * lh;
+}
+function rr(x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r); ctx.lineTo(x + r, y + h);
+  ctx.arcTo(x, y + h, x, y + h - r, r); ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
+}
+function ink(c = C.ink, w = 1.6) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; }
+function box(x, y, w, h, fill = C.deep, r = 8, lw = 1.5) { rr(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); ink(C.ink, lw); ctx.stroke(); }
+
+// ---- Input: keys by position, mouse through a button list rebuilt every frame ---------------
+const ui = { b: [], mx: -1, my: -1, block: false };
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code);
+addEventListener('keydown', e => {
+  if (e.isComposing) return;
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.target !== nameIn && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+addEventListener('blur', () => down.clear());
+function toLogical(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
+}
+canvas.addEventListener('pointermove', e => { const p = toLogical(e); ui.mx = p.x; ui.my = p.y; });
+canvas.addEventListener('pointerdown', e => {
+  const p = toLogical(e); ui.mx = p.x; ui.my = p.y;
+  for (let i = ui.b.length - 1; i >= 0; i--) {
+    const b = ui.b[i];
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { b.fn(); break; }
+  }
+});
+function btn(x, y, w, h, label, fn, o = {}) {
+  const hov = !ui.block && !o.dis && ui.mx >= x && ui.mx <= x + w && ui.my >= y && ui.my <= y + h;
+  const t = o.on ? T.buttonOn : T.button;
+  ctx.globalAlpha = o.dis ? 0.45 : 1;
+  rr(x, y, w, h, o.r ?? 8); ctx.fillStyle = o.fill || t.bg; ctx.fill();
+  ink(hov ? t.text : t.line, hov ? 1.5 : 1); ctx.stroke();
+  if (label) {
+    // a label too wide for its button (a longer language) steps its size down until it fits
+    const f = o.font || SANS, wt = f === SERIF ? 800 : 600; let sz = o.size || 14;
+    while (sz > 9 && measure(label, sz, f, wt) > w - 8) sz--;
+    text(label, x + w / 2, y + h / 2 + 0.5, sz, o.color || t.text, 'center', f, wt, w - 6);
+  }
+  ctx.globalAlpha = 1;
+  // A disabled button still takes the click: the action itself checks it may run, so a click
+  // that lands between two frames never meets a stale "disabled" drawn a moment ago.
+  if (!ui.block) ui.b.push({ x, y, w, h, fn });
+}
+function hitArea(x, y, w, h, fn) { if (!ui.block) ui.b.push({ x, y, w, h, fn }); }
+
+// ---- World data (after play: the world's ports, ports.js; the coast, assets/world.js) ------------
+const PORTS = {}; for (const p of PORTDATA) PORTS[p.id] = { ...p, n: (LANG.ports && LANG.ports[p.id]) || p.n };
+const PK = PORTDATA.map(p => p.id);
+const PXY = {}; for (const k of PK) PXY[k] = { x: PORTS[k].lon, y: -SEA.mercY(PORTS[k].lat) }; // chart points
+const SUPPLY = {}; for (const k of PK) SUPPLY[k] = PORTS[k].supply;
+const SEANAME = LANG.seas;
+const GOODS = ['wine', 'salt', 'wheat', 'cloth', 'spice', 'glass', 'sugar', 'oil', 'silk', 'porcelain', 'tea', 'silver', 'gold',
+  'pepper', 'clove', 'nutmeg', 'tin', 'cotton', 'fur', 'timber', 'herring', 'pearl', 'ivory', 'indigo', 'carpet', 'ginseng',
+  'lacquer', 'hide', 'aloes', 'gem'];
+const GN = LANG.goods;
+const ROWS = [...GOODS, 'food', 'water'];
+// Season swings for the goods that have them (spring, summer, autumn, winter); the rest hold steady.
+const SEAS = { wine: [1, 0.95, 0.9, 1.1], salt: [1, 1, 1, 1.05], wheat: [1.1, 1.05, 0.85, 1], cloth: [1, 0.95, 1, 1.1], spice: [1, 1, 1.03, 1],
+  glass: [1, 1, 1, 1.05], sugar: [1, 1.05, 1, 1.1], oil: [1.05, 1, 0.9, 1], fur: [1.1, 0.9, 1, 1.2], tea: [0.95, 1, 1.05, 1], herring: [1, 1.05, 0.9, 1] };
+const seasonOf = g => SEAS[g] || [1, 1, 1, 1];
+/** A small, fixed wobble per port and good, so no two ports price alike. */
+const jitter = s => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 9973; return 1 + (h % 17 - 8) / 100; };
+// Port price factors: cheap where the good is made, dearer with the distance to the nearest maker.
+const PC = {};
+for (const p of PK) {
+  PC[p] = {};
+  for (const g of GOODS) {
+    if (SUPPLY[p].includes(g)) { PC[p][g] = tune.coef_spec * jitter(p + g); continue; }
+    let d = Infinity;
+    for (const q of PK) if (SUPPLY[q].includes(g)) d = Math.min(d, SEA.km(PORTS[p].lat, PORTS[p].lon, PORTS[q].lat, PORTS[q].lon));
+    PC[p][g] = Math.min(tune.coef_cap, tune.coef_near + tune.coef_per_1000km * d / 1000) * jitter(p + g);
+  }
+}
+// The seas, for the daily chance of trouble: the first box that holds a point names its sea.
+const REGIONS = [
+  { id: 'adriatic', b: [12, 40, 20, 46] },
+  { id: 'tyrrhenian', b: [8, 37, 16.3, 44.5] },
+  { id: 'ionian', b: [15, 34, 23, 40.5] },
+  { id: 'med', b: [-6, 30, 42, 47.5] },
+  { id: 'europe', b: [-25, 35, 45, 76] },
+  { id: 'africa', b: [-25, -40, 20, 35] },
+  { id: 'indian', b: [20, -40, 100, 32] },
+  { id: 'asia', b: [95, -12, 150, 46] },
+  { id: 'america', b: [-120, -60, -30, 35] },
+];
+const OCEAN = { id: 'ocean' };
+for (const r of [...REGIONS, OCEAN]) r.n = LANG.regions[r.id];
+function regionAt(lon, lat) {
+  for (const r of REGIONS) { const b = r.b; if (lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3]) return r; }
+  return OCEAN;
+}
+// Luck items: one of each, sold at one port each; luck helps outrun pirates and come through storms.
+const ITEMS = [
+  { id: 'icon', port: 'venice', luck: 1, price: 400 },
+  { id: 'compass', port: 'ragusa', luck: 1, price: 350 },
+  { id: 'medal', port: 'naples', luck: 1, price: 300 },
+  { id: 'charm', port: 'palermo', luck: 1, price: 250 },
+  { id: 'astrolabe', port: 'lisbon', luck: 2, price: 1500 },
+];
+for (const it of ITEMS) [it.n, it.note] = LANG.items[it.id];
+// Navigators, one waiting in each port's tavern (after play: hired, not bought). One sails with you at
+// a time; each adds luck, costs a signing fee and draws a wage at every ledger.
+const MATES = {
+  venice:  { luck: 1, fee: 300, wage: 20 },
+  ragusa:  { luck: 1, fee: 350, wage: 25 },
+  naples:  { luck: 2, fee: 700, wage: 50 },
+  palermo: { luck: 1, fee: 250, wage: 20 },
+};
+for (const k in MATES) [MATES[k].n, MATES[k].note] = LANG.mates[k];
+// Every other port's tavern has a navigator too: a local name, paid more the farther the sea.
+const MATE_NAMES = LANG.mateNames;
+for (const k of PK) if (!MATES[k]) {
+  const p = PORTS[k], names = MATE_NAMES[p.style] || MATE_NAMES.med, nm = names[Math.floor((jitter(k) - 0.92) * 100) % names.length];
+  MATES[k] = { n: say('mateName', { port: p.n, name: nm }), luck: p.tier >= 3 ? 2 : 1, fee: 250 + p.tier * 200, wage: 15 + p.tier * 10, note: say('mateNote', { port: p.n }) };
+}
+/** Luck now: the items you own plus the navigator aboard. */
+const luck = () => S.luck + (S.mate ? MATES[S.mate].luck : 0);
+const mateWage = () => (S.mate ? MATES[S.mate].wage : 0);
+const isOpen = k => PORTS[k].tier <= S.open;
+const SEASN = LANG.seasons;
+const WINDFROM = ['W', 'NW', 'NE', 'E', 'SE', 'SW']; // index = direction the wind blows toward, 60 degrees apart from east
+const TIERN = LANG.tiers;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+
+// ---- State ------------------------------------------------------------------------------
+let scene, state, S;
+const capOf = t => tune['cap' + t];
+const crewMax = t => tune.crew_base + tune.crew_per_tier * (t - 1);
+const durMax = t => tune.dur_base + tune.dur_per_tier * (t - 1);
+// The calendar: the game opens on 1 March 1502, a month is 30 days, a season is three months.
+const monthIdx = () => 2 + Math.floor(S.day / 30); // months since January 1502, 0-based
+const seasonIdx = () => Math.floor((monthIdx() % 12 - 2 + 12) % 12 / 3); // 0 spring (Mar–May) … 3 winter
+const dateOf = day => { const mi = 2 + Math.floor(day / 30); return say('date', { y: 1502 + Math.floor(mi / 12), m: mi % 12 + 1, d: day % 30 + 1 }); };
+const dateStr = () => dateOf(S.day);
+function reset() {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  S = state = {
+    t: 0, score: 0, gained: '', name: S && S.name ? S.name : say('defaultName'),
+    day: 0, loc: 'venice', mode: 'port', tier: 1, fatigue: 0, cash: tune.start_cash, debt: tune.start_debt,
+    dur: durMax(1), crew: crewMax(1), food: tune.start_food, water: tune.start_water,
+    hold: {}, cost: {}, pend: {},
+    actions: tune.actions, wind: 1, voyCount: 0, deficits: 0, rescue: 0, luck: 0, items: [], mate: null, rumors: [],
+    dem: {}, noise: {}, known: {}, intel: {}, trust: {}, wx: {}, laneProfit: {}, lastLane: null, 
+    open: 1, speed: 1, auto: true, zoom: tune.zoom_sea, pick: false,
+    led: { profit: 0, spend: 0 }, tab: 0, fade: 0, log: [], toast: null, modal: null, ending: null, voy: null,
+    sel: { dest: 'ragusa', row: 0, escort: false, spare: false },
+    stats: { voyages: 0 },
+  };
+  for (const g of GOODS) { S.hold[g] = 0; S.cost[g] = 0; }
+  for (const r of ROWS) S.pend[r] = 0;
+  for (const p of PK) { S.dem[p] = {}; S.noise[p] = {}; S.trust[p] = 0; for (const g of GOODS) { S.dem[p][g] = 1; S.noise[p][g] = 1; } }
+  rollNoise(); rollWeather();
+  S.wx.adriatic.wf = 0.6; // the first crossing is a calm one
+  snap('venice');
+  logLine(`베네치아 ${PORTS.venice.lat.toFixed(2)}°N ${PORTS.venice.lon.toFixed(2)}°E · 봄 · 낡은 배 한 척과 빚`);
+}
+function logLine(s) { S.log.push(s); if (S.log.length > 5) S.log.shift(); }
+
+// ---- Save: after play, the voyage keeps itself between visits, and when a phone puts the game away ----
+const SAVE_KEY = 'falier.save.1';
+let SAVED = null, saveT = 0, newArm = false; // the save the title offers; the new-voyage button's first tap
+/** Writes the voyage to localStorage. Skipped while an event waits on its choice (its choices are
+ *  functions, and skipping also keeps an event from being dodged by reloading) and after the end. */
+function saveGame() {
+  if (!S || S.ending || (S.modal && S.modal.type === 'event')) return false;
+  const { toast, gainFx, fade, ...keep } = S;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed, S: keep })); return true; } catch (e) { return false; }
+}
+/** The saved voyage, or null when there is none or it cannot be read. */
+function readSave() {
+  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.v === 1 && d.S && PORTS[d.S.loc] ? d : null; } catch (e) { return null; }
+}
+function dropSave() { SAVED = null; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* private mode */ } }
+/** Puts a saved voyage back over a fresh state, so a key added since the save keeps its start value. */
+function loadGame(d) {
+  reset(); const fresh = S;
+  for (const [k, v] of Object.entries(d.S)) {
+    const f = fresh[k], plain = o => o && typeof o === 'object' && !Array.isArray(o);
+    S[k] = plain(f) && plain(v) ? { ...f, ...v } : v;
+  }
+  seed = d.seed; S.t = 0; S.fade = 0; S.toast = null; saveT = 0;
+  const p = S.voy || PXY[S.loc]; cam.x = p.x; cam.y = p.y; cam.jump = true;
+}
+/** The title's line about the saved voyage: captain, date, and where the ship is. */
+function saveSummary(d) {
+  const s = d.S, where = s.voy ? `${PORTS[s.voy.from].n} → ${PORTS[s.voy.to].n}` : PORTS[s.loc].n;
+  return say('saveLine', { name: s.name, date: dateOf(s.day), port: where });
+}
+function continueGame() {
+  const d = readSave(); if (!d) { SAVED = null; return; }
+  loadGame(d); scene = 'play'; nameIn.blur(); nameIn.style.display = 'none';
+}
+function toTitle() { saveGame(); SAVED = readSave(); newArm = false; scene = 'title'; }
+// a phone may close the game at any moment once it is put away: save then, and pause
+function putAway() {
+  if (scene !== 'play' && scene !== 'pause') return;
+  saveGame(); if (scene === 'play' && !S.modal) scene = 'pause';
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') putAway(); });
+addEventListener('pagehide', putAway);
+function rollNoise() { for (const p of PK) for (const g of GOODS) S.noise[p][g] = 1 + (rng() * 2 - 1) * tune.noise_amp; }
+/** Each sea's weather for the day: calm (0.6), ordinary (1) or rough (1.5) times its risk. */
+function rollWeather() {
+  for (const r of [...REGIONS, OCEAN]) { const x = rng(); S.wx[r.id] = { wf: x < 0.25 ? 0.6 : x < 0.75 ? 1 : 1.5 }; }
+}
+/** The daily chance of trouble at a chart point. */
+function riskAt(x, y) {
+  const r = regionAt(SEA.wrap(x), SEA.latOf(y));
+  return Math.min(tune.risk_cap, tune['risk_' + r.id] * (S.wx[r.id] ? S.wx[r.id].wf : 1));
+}
+/** A route's risk in words, from the roughest sea along it: calm, watch, danger. */
+function riskWord(a, b) {
+  const rt = routeOf(a, b); if (!rt) return { t: '—', c: C.soft };
+  let worst = 0, px = PXY[a].x, py = PXY[a].y;
+  for (const p of rt.pts) { for (let s = 0; s <= 4; s++) worst = Math.max(worst, riskAt(px + SEA.wrap(p.x - px) * s / 4, py + (p.y - py) * s / 4)); px = p.x; py = p.y; }
+  const lv = clamp(Math.round(worst / tune.level_step), 1, 5);
+  return lv <= 2 ? { t: say('riskLow'), c: C.gain } : lv === 3 ? { t: say('riskMid'), c: C.bronze } : { t: say('riskHigh'), c: C.danger };
+}
+/** The sea route between two ports, found once and kept. */
+const ROUTES = {}; // the coast never moves, so a route found once holds for every game
+function routeOf(a, b) {
+  const key = a + '>' + b;
+  if (!(key in ROUTES)) ROUTES[key] = SEA.route(PXY[a].x, PXY[a].y, PXY[b].x, PXY[b].y);
+  return ROUTES[key];
+}
+/**
+ * The n nearest open ports by sea. Ports are first ranked by straight distance, and only the closest
+ * few get a sea route worked out: finding all eighty routes at once would stall the frame.
+ */
+function nearestPorts(n) {
+  const here = PORTS[S.loc];
+  const gc = PK.filter(p => p !== S.loc && isOpen(p))
+    .map(p => [p, SEA.km(here.lat, here.lon, PORTS[p].lat, PORTS[p].lon)]).sort((a, b) => a[1] - b[1]).slice(0, n + 3).map(a => a[0]);
+  return gc.filter(p => legOf(S.loc, p)).sort((a, b) => legOf(S.loc, a).km - legOf(S.loc, b).km).slice(0, n);
+}
+/** A port-to-port leg: sea-route km and the days it takes at the base speed. */
+function legOf(a, b) {
+  const rt = routeOf(a, b); if (!rt) return null;
+  return { km: Math.round(rt.km / 10) * 10, days: Math.max(1, Math.ceil(rt.km / tune.km_day)) };
+}
+function fairPrice(p, g) { return tune['base_' + g] * PC[p][g] * seasonOf(g)[seasonIdx()]; }
+const rumorAt = (p, g) => S.rumors.find(r => r.p === p && r.g === g && r.until > S.day);
+function priceAt(p, g, dem) { const r = rumorAt(p, g); return Math.max(1, Math.round(fairPrice(p, g) * dem * S.noise[p][g] * (r ? r.m : 1))); }
+/** A day's chance of a rumour: one port runs short of (or is flooded with) one good for a while. */
+function rollRumor() {
+  S.rumors = S.rumors.filter(r => r.until > S.day);
+  if (rng() >= tune.rumor_chance) return;
+  const open = PK.filter(isOpen), p = open[Math.floor(rng() * open.length)], g = GOODS[Math.floor(rng() * GOODS.length)];
+  if (rumorAt(p, g)) return;
+  const up = rng() < 0.55, n = PORTS[p].n;
+  S.rumors.push({ p, g, m: up ? tune.rumor_up : tune.rumor_down, up, until: S.day + tune.rumor_days });
+  const t = say(up ? 'rumourUp' : 'rumourDown', { port: n, good: GN[g] });
+  logLine(t); S.toast = { text: t, t: 5 };
+}
+function snap(p) { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); S.known[p] = { day: S.day, prices: pr }; }
+function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level)); }
+const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p));
+function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
+const slotsFor = (food, water) => Math.ceil(food / tune.ups) + Math.ceil(water / tune.ups);
+const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
+const cargoBase = () => GOODS.reduce((s, g) => s + S.hold[g] * tune['base_' + g], 0);
+const shipValue = () => (S.tier >= 2 ? tune.upgrade2 : 0) + (S.tier >= 3 ? tune.upgrade3 : 0);
+const netWorth = () => S.cash + cargoBase() + shipValue() - S.debt;
+const upkeepNow = () => tune['upkeep' + S.tier];
+
+function quote(p, g, delta) {
+  let dem = S.dem[p][g], total = 0; const n = Math.abs(delta);
+  for (let i = 0; i < n; i++) { total += priceAt(p, g, dem); dem = clamp(dem + (delta > 0 ? tune.buy_rise : -tune.sell_drop), tune.dem_min, tune.dem_max); }
+  return { total, dem };
+}
+function plan() {
+  const p = S.pend, loc = S.loc; let buy = 0, sell = 0, fee = 0, empty = true;
+  for (const g of GOODS) {
+    const d = p[g]; if (!d) continue; empty = false;
+    const q = quote(loc, g, d);
+    if (d > 0) buy += q.total; else { sell += q.total; fee += Math.round(q.total * feeRate(loc)); }
+  }
+  if (p.food) { empty = false; buy += p.food * tune.food_price; }
+  if (p.water) { empty = false; buy += p.water * tune.water_price; }
+  const net = sell - fee - buy;
+  const slots = GOODS.reduce((s, g) => s + S.hold[g] + p[g], 0) + slotsFor(S.food + p.food, S.water + p.water);
+  let err = '';
+  if (S.cash + net < 0) err = say('errCash');
+  else if (slots > capOf(S.tier)) err = say('errHold', { used: slots, cap: capOf(S.tier) });
+  return { buy, sell, fee, net, slots, err, empty };
+}
+function adj(r, d) {
+  if (S.mode !== 'port') return;
+  let v = S.pend[r] + d;
+  v = GOODS.includes(r) ? Math.max(v, -S.hold[r]) : Math.max(v, 0);
+  if (!canBuy(r)) v = Math.min(v, 0); // this port's market does not sell it: you may only sell
+  S.pend[r] = v;
+}
+// specialities sell every day; any good under a glut rumour sells while it lasts (after play)
+const canBuy = r => !GOODS.includes(r) || SUPPLY[S.loc].includes(r) || (rumorAt(S.loc, r) && !rumorAt(S.loc, r).up);
+function maxBuy(r) {
+  if (S.mode !== 'port' || !canBuy(r)) return;
+  // already at the most that fits or can be paid for: the same button takes the order back to 0
+  if (S.pend[r] > 0) { S.pend[r]++; const full = !!plan().err; S.pend[r]--; if (full) { S.pend[r] = 0; return; } }
+  S.pend[r] = Math.max(0, S.pend[r]);
+  for (let n = 0; n < 2000; n++) { S.pend[r]++; if (plan().err) { S.pend[r]--; break; } }
+}
+function clearPend() { for (const r of ROWS) S.pend[r] = 0; }
+function useAction() { S.actions--; if (S.actions <= 0) endPortDay(); }
+function endPortDay() { advanceDay(); S.actions = tune.actions; }
+function confirmTrade() {
+  const pl = plan(); if (pl.err || pl.empty || S.actions <= 0 || S.mode !== 'port') return;
+  const loc = S.loc, profit0 = S.led.profit; let units = 0;
+  for (const g of GOODS) {
+    const d = S.pend[g]; if (!d) continue;
+    const q = quote(loc, g, d);
+    if (d > 0) {
+      S.cash -= q.total; const owned = S.hold[g];
+      S.cost[g] = (S.cost[g] * owned + q.total) / (owned + d); S.hold[g] += d; units += d;
+    } else {
+      const n = -d, fee = Math.round(q.total * feeRate(loc)), rev = q.total - fee;
+      S.cash += rev; const real = Math.round(rev - S.cost[g] * n);
+      S.led.profit += real; if (S.lastLane) S.laneProfit[S.lastLane] = (S.laneProfit[S.lastLane] || 0) + real;
+      S.hold[g] -= n; if (!S.hold[g]) S.cost[g] = 0; units += n;
+    }
+    S.dem[loc][g] = q.dem;
+  }
+  if (S.pend.food) { const c = S.pend.food * tune.food_price; S.cash -= c; S.led.spend += c; S.food += S.pend.food; }
+  if (S.pend.water) { const c = S.pend.water * tune.water_price; S.cash -= c; S.led.spend += c; S.water += S.pend.water; }
+  S.trust[loc] += units;
+  const sold = pl.sell - pl.fee;
+  if (sold > 0) S.gainFx = { v: S.led.profit - profit0, t: 6 };
+  S.toast = { text: say('tradeDone', { buy: fmt(pl.buy), sell: fmt(sold) }), t: 3 };
+  clearPend(); snap(loc); useAction(); checkGate();
+}
+
+// ---- Time, wind, ledger -------------------------------------------------------------------
+function advanceDay() {
+  S.day++;
+  for (const p of PK) for (const g of GOODS) { const d = 1 - S.dem[p][g]; S.dem[p][g] += Math.sign(d) * Math.min(tune.dem_recover, Math.abs(d)); }
+  if (S.day % 7 === 0) rollNoise();
+  if (!(S.voyCount === 0 && S.mode === 'sail') && rng() < tune.wind_change) {
+    S.wind = (S.wind + (rng() < 0.7 ? (rng() < 0.5 ? 1 : 5) : Math.floor(rng() * 6))) % 6;
+  }
+  rollWeather(); rollRumor();
+  if (S.day % tune.ledger_days === 0) doLedger();
+  if (S.mode === 'port') snap(S.loc);
+}
+/** Chart bearing from one point to another, degrees, 0 = east, 90 = south (the canvas's way). */
+const bearing = (ax, ay, bx, by) => Math.atan2(by - ay, SEA.wrap(bx - ax)) * 180 / Math.PI;
+function headingDeg(a, b) { const rt = routeOf(a, b), p = PXY[a], q = rt && rt.pts.length ? rt.pts[0] : PXY[b]; return bearing(p.x, p.y, q.x, q.y); }
+function windFor(deg) {
+  const d = Math.abs(((deg - S.wind * 60) % 360 + 540) % 360 - 180);
+  if (d <= 60) return { m: tune.wind_fair, label: say('windFair'), k: 'fair' };
+  if (d <= 120) return { m: tune.wind_cross, label: say('windCross'), k: 'cross' };
+  return { m: tune.wind_head, label: say('windHead'), k: 'head' };
+}
+function doLedger() {
+  const interest = Math.round(S.debt * tune.interest), upkeep = upkeepNow() + mateWage(), L = S.led;
+  const net = L.profit - L.spend - interest - upkeep;
+  S.cash -= interest + upkeep;
+  const lines = [
+    [say('ledProfit'), L.profit], [say('ledSpend'), -L.spend], [say('ledInterest'), -interest], [say(S.mate ? 'ledUpkeepWage' : 'ledUpkeep'), -upkeep],
+  ];
+  let rescueLines = [];
+  if (net < 0) S.deficits++; else S.deficits = 0;
+  if (S.cash < 0 && cargoBase() < S.debt) rescueLines = patron();
+  S.led = { profit: 0, spend: 0 };
+  S.modal = { type: 'ledger', title: say('ledgerTitle', { n: Math.round(S.day / tune.ledger_days) }), lines, net, rescueLines };
+  if (S.deficits >= tune.deficit_limit && !S.ending) {
+    S.ending = { kind: 'over', title: say('endLedgerT'), text: say('endLedger', { n: tune.deficit_limit }) };
+  }
+}
+function patron() {
+  S.rescue++; const out = [];
+  if (S.rescue === 1) {
+    const cut = Math.round(S.debt * tune.patron_cut); S.debt -= cut; S.cash = 0;
+    out.push(say('rescueCut', { amt: fmt(cut) }));
+    if (S.tier > 1) { S.tier--; S.crew = Math.min(S.crew, crewMax(S.tier)); S.dur = Math.min(S.dur, durMax(S.tier)); fitHold(); out.push(say('rescueTier')); }
+  } else if (S.rescue === 2) {
+    S.cash = 0; out.push(say('rescueLast'), ...cargoLoss(0.5));
+  } else {
+    S.ending = { kind: 'over', title: say('endSponsorT'), text: say('endSponsor') };
+  }
+  return out;
+}
+function fitHold() {
+  while (slotsUsed() > capOf(S.tier)) {
+    let best = null; for (const g of GOODS) if (S.hold[g] > 0 && (!best || S.hold[g] > S.hold[best])) best = g;
+    if (!best) break; S.hold[best]--;
+  }
+}
+// The seas open in turn (after play): each gate is a net worth, and the first two a bigger ship.
+const OPEN = [null, null, { nw: 'open2_nw', tier: 2 }, { nw: 'open3_nw', tier: 3 }, { nw: 'open4_nw', tier: 3 }];
+const openNeed = n => OPEN[n] && say('openNeed', { nw: fmt(tune[OPEN[n].nw]), ship: TIERN[OPEN[n].tier - 1] });
+function checkGate() {
+  if (S.ending) return;
+  if (netWorth() >= tune.win_nw) {
+    S.ending = { kind: 'win', title: say('endWinT'), text: say('endWin', { nw: fmt(tune.win_nw) }) };
+    return;
+  }
+  const nx = OPEN[S.open + 1];
+  if (nx && !S.modal && netWorth() >= tune[nx.nw] && S.tier >= nx.tier) {
+    S.open++;
+    const ports = PK.filter(k => PORTS[k].tier === S.open).map(k => PORTS[k].n);
+    S.modal = { type: 'result', title: say('seaOpenT', { sea: SEANAME[S.open - 1] }), lines: [
+      say('seaOpenPorts', { n: ports.length }),
+      ports.slice(0, 8).join(' · ') + (ports.length > 8 ? say('moreN', { n: ports.length - 8 }) : ''),
+      S.open < 4 ? say('seaNext', { sea: SEANAME[S.open], need: openNeed(S.open + 1) }) : say('lastGoal', { nw: fmt(tune.win_nw) })] };
+    logLine(`${SEANAME[S.open - 1]}가 열렸다`);
+  }
+}
+
+// ---- Voyage -----------------------------------------------------------------------------
+/** Prevention is offered once the cargo is worth protecting; each kind costs a share of its value. */
+const preventOpen = () => cargoBase() >= tune.prevent_min;
+const escortFee = () => Math.round(cargoBase() * tune.escort_cost);
+const spareFee = () => Math.round(cargoBase() * tune.spare_cost);
+const preventFee = () => (preventOpen() ? (S.sel.escort ? escortFee() : 0) + (S.sel.spare ? spareFee() : 0) : 0);
+function departBlock() {
+  if (S.mode !== 'port') return say('blkSailing');
+  if (!S.sel.dest || S.sel.dest === S.loc) return say('blkPick');
+  if (!routeOf(S.loc, S.sel.dest)) return say('blkNoRoute');
+  if (S.cash < preventFee()) return say('blkFee');
+  return '';
+}
+function depart() {
+  if (departBlock()) return;
+  clearPend(); snap(S.loc);
+  const fee = preventFee(), escort = preventOpen() && S.sel.escort, spare = preventOpen() && S.sel.spare;
+  if (fee) { S.cash -= fee; S.led.spend += fee; }
+  // the ship leaves from the port itself, bow on the first leg of the sea route
+  const o = PXY[S.loc], hd = (headingDeg(S.loc, S.sel.dest) + 360) % 360, rt = routeOf(S.loc, S.sel.dest);
+  S.voy = { from: S.loc, to: S.sel.dest, x: o.x, y: o.y, hd, spd: 0,
+    sail: 'full', anchor: false, left: false, wake: [], bump: 0, days: 0, timer: 0,
+    escort, spare, events: 0, cool: 0, auto: S.auto, path: rt ? rt.pts.slice() : null, wp: 0, warned: {} };
+  S.mode = 'sail'; S.sel.escort = false; S.sel.spare = false; S.fatigue = Math.max(0, S.fatigue - 40); S.tab = 0; S.fade = 0.45;
+  cam.jump = true;
+  const f = PORTS[S.loc];
+  logLine(`${f.n} 출항 ${f.lat.toFixed(2)}°N ${f.lon.toFixed(2)}°E · ${WINDFROM[S.wind]} ${windFor(hd).label}`);
+}
+// ---- At sea: the captain steers. Heading in degrees, 0 = east, y grows down (canvas). ----
+function windMult(hd) { // a smooth curve: best with the wind on the quarter, worst straight into it
+  const d = Math.abs(((hd - S.wind * 60) % 360 + 540) % 360 - 180);
+  const T = [tune.wind_run, tune.wind_fair, tune.wind_cross, (tune.wind_cross + tune.wind_head) / 2, tune.wind_head];
+  const i = Math.min(3, Math.floor(d / 45)), f = d / 45 - i;
+  return T[i] + (T[i + 1] - T[i]) * f;
+}
+function sailMult(v) { return v.anchor ? 0 : v.sail === 'full' ? 1 : tune.sail_half; }
+/** Target speed in km a day for the voyage's heading, sails and wind. */
+function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v); }
+const onLand = (x, y) => SEA.landAt(x, y);
+const kmTo = (v, k) => SEA.km(SEA.latOf(v.y), v.x, PORTS[k].lat, PORTS[k].lon);
+/** The port the ship is close enough to enter (an open one), or null; a closed one only warns. */
+function nearPort(v) {
+  for (const k of PK) {
+    if (Math.abs(SEA.wrap(PXY[k].x - v.x)) > 1.5 || Math.abs(PXY[k].y - v.y) > 1.5) continue;
+    if (kmTo(v, k) >= tune.dock_km || (k === v.from && !v.left)) continue;
+    // the autopilot sails past other ports to its destination; by hand, any open port takes you in
+    if (v.auto && k !== v.to) continue;
+    if (isOpen(k)) return k;
+    if (!v.warned[k]) { v.warned[k] = true; S.toast = { text: say('closedSea', { port: PORTS[k].n, sea: SEANAME[PORTS[k].tier - 1], need: openNeed(PORTS[k].tier) }), t: 5 }; }
+  }
+  return null;
+}
+/** The autopilot: follow the sea route's turns to the destination, finding a new one when pushed off it. */
+function autoHelm(v) {
+  if (!v.path) { const d = PXY[v.to], rt = SEA.route(v.x, v.y, d.x, d.y); v.path = rt ? rt.pts : [d]; v.wp = 0; }
+  // move on to the next turn once this one is close, but only where the sea to it is clear
+  let p = v.path[v.wp];
+  while (v.wp < v.path.length - 1) {
+    const d = SEA.km(SEA.latOf(v.y), v.x, SEA.latOf(p.y), p.x), q = v.path[v.wp + 1];
+    if (d < 3 || (d < 15 && SEA.clear(v.x, v.y, q.x, q.y))) p = v.path[++v.wp]; else break;
+  }
+  v.hd = (bearing(v.x, v.y, p.x, p.y) + 360) % 360;
+}
+function setAuto(v, on) {
+  v.auto = on; S.auto = on; v.path = null;
+  S.toast = { text: on ? say('autoOn', { port: PORTS[v.to].n }) : say('autoOff'), t: 2.5 };
+}
+function steer(v, dt) {
+  const turn = (down.has('ArrowRight') || down.has('KeyD') ? 1 : 0) - (down.has('ArrowLeft') || down.has('KeyA') ? 1 : 0);
+  if (turn && v.auto) setAuto(v, false);
+  if (v.auto && !v.anchor) autoHelm(v); else v.hd = (v.hd + turn * tune.turn_rate * dt + 360) % 360;
+  v.spd += (seaSpeed(v) - v.spd) * Math.min(1, dt * tune.accel);
+  // km this step, turned into chart units at this latitude (Mercator: the same both ways)
+  const u = v.spd / tune.day_seconds * dt / SEA.kmPerUnit(SEA.latOf(v.y)), r = v.hd * Math.PI / 180;
+  let nx = SEA.wrap(v.x + Math.cos(r) * u), ny = v.y + Math.sin(r) * u;
+  if (onLand(nx, ny) && v.auto) { // the autopilot slides along the coast rather than stopping on it
+    for (const off of [20, -20, 40, -40, 65, -65]) {
+      const a = (v.hd + off) * Math.PI / 180, tx = SEA.wrap(v.x + Math.cos(a) * u), ty = v.y + Math.sin(a) * u;
+      if (!onLand(tx, ty)) { nx = tx; ny = ty; break; }
+    }
+  }
+  if (onLand(nx, ny)) { // the coast stops the ship: turn away, or let the autopilot find another way
+    v.spd *= 0.3;
+    if (v.auto) { if (v.bump <= 0) { v.path = null; v.bump = 1; } } // find a new way, not every step
+    else if (v.bump <= 0) { S.toast = { text: say('bumped'), t: 2.5 }; v.bump = 2; }
+  } else { v.x = nx; v.y = ny; }
+  v.bump -= dt;
+  if (!v.left && kmTo(v, v.from) > tune.dock_km + 10) v.left = true;
+  v.wakeT = (v.wakeT || 0) + dt;
+  if (v.wakeT > 0.25) { v.wakeT = 0; v.wake.push([v.x, v.y]); if (v.wake.length > 80) v.wake.shift(); }
+}
+/** Rations of food (and of water) the crew gets through in a day. */
+const eatDay = () => Math.ceil(S.crew * tune.ration);
+/** Whole days the food and water last at sea. */
+const supplyDays = () => Math.floor(Math.min(S.food, S.water) / Math.max(1, eatDay()));
+function consume() {
+  const need = eatDay();
+  if (S.food >= need && S.water >= need) { S.food -= need; S.water -= need; return ''; }
+  S.food = Math.max(0, S.food - need); S.water = Math.max(0, S.water - need);
+  S.fatigue = Math.min(100, S.fatigue + tune.fat_starve);
+  return say('supplyOut');
+}
+/** A day's fatigue: sail work, then lost crew once it is full. Returns a warning or ''. */
+function tire() {
+  const v = S.voy, work = !v ? tune.fat_half : v.anchor ? tune.fat_anchor : v.sail === 'full' ? tune.fat_full : tune.fat_half;
+  const short = S.crew < crewMax(S.tier) && work > 0 ? 1.5 : 1; // fewer hands than the ship needs: each tires faster
+  S.fatigue = clamp(S.fatigue + work * short, 0, 100);
+  if (S.fatigue < 100) return '';
+  S.crew = Math.max(0, S.crew - tune.fat_crew_loss); logLine('지친 선원이 쓰러졌다');
+  if (S.crew <= 0) endGame('over', say('endCrewT'), say('endCrew'));
+  return say('fatigueMax');
+}
+function endGame(kind, title, text) { if (!S.ending) S.ending = { kind, title, text }; }
+function passDays(n) {
+  for (let i = 0; i < n && !S.ending; i++) { S.voy.days++; advanceDay(); consume(); tire(); }
+}
+function voyageDay() {
+  const v = S.voy; v.days++; advanceDay();
+  const warn = consume() || tire(); if (S.ending) return;
+  if (warn) S.toast = { text: warn, t: 4 };
+  v.cool = Math.max(0, v.cool - 1);
+  // the captain's fatal roll: a worn-out hull with no carpenter aboard
+  if (S.dur <= 1 && !v.spare && !S.modal && rng() * 100 <= tune.fatal_pct) {
+    endGame('over', say('endSinkT'), say('endSink')); return;
+  }
+  const forced = S.voyCount + 1 === tune.first_event_voyage && v.events === 0 && v.days === 1;
+  if (S.voyCount > 0 && v.events < tune.max_events && v.cool === 0 && (forced || rng() * 100 < riskAt(v.x, v.y) * 100) && !S.modal) triggerEvent(forced);
+}
+function arrive(k) {
+  const v = S.voy; if (!k || S.modal) return;
+  v.to = k; S.mode = 'port'; S.loc = k; S.tab = 0; S.fade = 0.45; S.actions = tune.actions; S.voyCount++; S.stats.voyages++; S.fatigue = 0;
+  S.lastLane = `${PORTS[v.from].n}–${PORTS[v.to].n}`; snap(v.to);
+  const t = PORTS[v.to];
+  logLine(`${t.n} 도착 ${t.lat.toFixed(2)}°N ${t.lon.toFixed(2)}°E · ${WINDFROM[S.wind]} ${windFor(v.hd).label} · ${SEASN[seasonIdx()]}`);
+  S.toast = { text: say('arrived', { port: t.n, d: Math.max(1, v.days) }), t: 4 };
+  S.sel.dest = v.from;
+  S.voy = null;
+  checkGate();
+}
+const lossN = (base, h) => (h >= 1 ? base : Math.max(1, Math.ceil(base * h)));
+function cargoLoss(frac) {
+  const lines = [];
+  for (const g of GOODS) {
+    const q = S.hold[g]; if (q <= 0) continue;
+    const l = Math.min(q, Math.max(1, Math.ceil(q * frac)));
+    S.hold[g] -= l; S.led.spend += Math.round(l * S.cost[g]); if (!S.hold[g]) S.cost[g] = 0;
+    lines.push(say('lostSlots', { good: GN[g], n: l }));
+  }
+  return lines.length ? lines : [say('nothingLost')];
+}
+function triggerEvent(forced) {
+  const v = S.voy; v.events++; v.cool = tune.event_cooldown;
+  const kinds = forced ? ['pirate', 'storm'] : ['pirate', 'pirate', 'pirate', 'storm', 'storm', 'storm', 'drift', 'drift', 'fever'];
+  const kind = kinds[Math.floor(rng() * kinds.length)];
+  const w = windFor(v.hd);
+  const done = (title, lines) => { S.modal = { type: 'result', title, lines }; };
+  // prevention halves its own kind of damage; luck can let a storm, drift or fever pass by
+  const pirateSide = kind === 'pirate';
+  const h = pirateSide ? (v.escort ? tune.prevent_halve : 1) : (v.spare && kind !== 'fever' ? tune.prevent_halve : 1);
+  const hn = h < 1 ? say(pirateSide ? 'halfEscort' : 'halfSpare') : '';
+  if (!pirateSide && luck() > 0 && rng() < luck() * tune.luck_escape) {
+    const what = say({ storm: 'evStorm', drift: 'evDrift', fever: 'evFever' }[kind]);
+    done(say('luckyT'), [say('lucky', { what }), S.mate ? say('luckyMate', { luck: luck(), mate: MATES[S.mate].n }) : say('luckyItem', { luck: luck() })]);
+    return;
+  }
+  let ev;
+  if (kind === 'pirate') {
+    const pf = Math.min(0.95, (w.k === 'fair' ? tune.flee_fair : w.k === 'cross' ? tune.flee_cross : tune.flee_head) + luck() * tune.luck_flee);
+    ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, luck: luck() ? say('pirateLuck', { n: luck() }) : '', pct: Math.round(pf * 100), half: hn }), choices: [
+      { label: say('flee'), note: say('fleeNote', { pct: Math.round(tune.pirate_loss * h * 100) }), fn: () => {
+        if (rng() < pf) return done(say('fledT'), [say('fled')]);
+        done(say('caughtT'), [say('caught'), ...cargoLoss(tune.pirate_loss * h)]); } },
+      { label: say('tribute'), note: say('tributeNote', { pct: Math.round(tune.tribute_loss * h * 100) }), fn: () => {
+        done(say('tributeT'), [say('tributeLine'), ...cargoLoss(tune.tribute_loss * h)]); } },
+    ] };
+  } else if (kind === 'storm') {
+    const d1 = lossN(tune.storm_dur, h), dl = lossN(2, h);
+    ev = { title: say('stormT'), body: say('storm', { half: hn }), choices: [
+      { label: say('stormRun'), note: say('stormRunNote', { d: d1 }), fn: () => {
+        S.dur = Math.max(1, S.dur - d1); done(say('stormRanT'), [say('stormRan', { d: d1, dur: S.dur, max: durMax(S.tier) })]); } },
+      { label: say('stormHide'), note: say('stormHideNote', { d: dl }), fn: () => {
+        S.dur = Math.max(1, S.dur - 1); passDays(dl); done(say('stormHidT'), [say('stormHid', { d: dl, dur: S.dur, max: durMax(S.tier) })]); } },
+    ] };
+  } else if (kind === 'drift') {
+    const dw = lossN(tune.drift_wait, h);
+    ev = { title: say('driftT'), body: say('drift', { half: hn }), choices: [
+      { label: say('driftRow'), note: say('driftRowNote'), fn: () => {
+        passDays(1); const lines = [say('driftRowed')];
+        if (rng() < 0.35 && S.crew > 1) { S.crew--; lines.push(say('driftFaint')); }
+        done(say('driftOutT'), lines); } },
+      { label: say('driftWait'), note: say('driftWaitNote', { d: dw }), fn: () => { passDays(dw); done(say('driftTurnedT'), [say('driftTurned', { d: dw })]); } },
+    ] };
+  } else {
+    const l2 = lossN(tune.fever_crew, h);
+    ev = { title: say('feverT'), body: say('fever', { half: hn }), choices: [
+      { label: say('feverRest'), note: say('feverRestNote'), fn: () => {
+        S.crew = Math.max(0, S.crew - 1); passDays(1); done(say('feverRestedT'), [say('feverRested')]); if (S.crew <= 0) endGame('over', say('endCrewT'), say('feverEnd')); } },
+      { label: say('feverSail'), note: say('feverSailNote', { n: l2 }), fn: () => {
+        S.crew = Math.max(0, S.crew - l2); done(say('feverSpreadT'), [say('feverSpread', { n: l2 })]); if (S.crew <= 0) endGame('over', say('endCrewT'), say('feverEnd')); } },
+    ] };
+  }
+  S.modal = { type: 'event', ev };
+}
+function modalNext() { S.modal = null; if (S.voy) S.voy.timer = 0; }
+
+// ---- Info and upkeep actions ----------------------------------------------------------------
+function buyIntel(p) {
+  const c = Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost));
+  if (S.mode !== 'port' || S.cash < c || S.actions <= 0) return;
+  S.cash -= c; S.led.spend += c;
+  const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]);
+  S.intel[p] = { day: S.day, prices: pr };
+  useAction();
+}
+function intelView(p) {
+  if (p === S.loc) return { prices: S.known[p].prices, age: say('priceNow'), fresh: true };
+  const i = S.intel[p];
+  if (i && S.day - i.day <= tune.intel_days) return { prices: i.prices, age: say('boughtAgo', { d: S.day - i.day }), fresh: true };
+  const k = S.known[p]; if (!k) return null;
+  return { prices: k.prices, age: say('daysAgo', { d: S.day - k.day }), fresh: false };
+}
+function repair() {
+  const need = durMax(S.tier) - S.dur, c = need * tune.repair_cost;
+  if (S.mode !== 'port' || need <= 0 || S.cash < c || S.actions <= 0) return;
+  S.cash -= c; S.led.spend += c; S.dur = durMax(S.tier); useAction();
+}
+function hire() {
+  if (S.mode !== 'port' || S.crew >= crewMax(S.tier) || S.cash < tune.crew_hire_cost || S.actions <= 0) return;
+  S.cash -= tune.crew_hire_cost; S.led.spend += tune.crew_hire_cost; S.crew++; useAction();
+}
+function repay() { if (S.mode !== 'port') return; const a =Math.min(S.debt, Math.max(0, S.cash), tune.repay_step); S.cash -= a; S.debt -= a; }
+function upgrade() {
+  const c = S.tier === 1 ? tune.upgrade2 : tune.upgrade3;
+  if (S.mode !== 'port' || S.tier >= 3 || S.cash < c) return;
+  S.cash -= c; S.tier++; S.dur = durMax(S.tier); S.toast = { text: say('shipBought', { ship: TIERN[S.tier - 1], cap: capOf(S.tier) }), t: 4 }; checkGate();
+}
+/** Buy a luck item at the port that sells it; each can be owned once. */
+function buyItem(id) {
+  const it = ITEMS.find(i => i.id === id);
+  if (!it || S.mode !== 'port' || it.port !== S.loc || S.items.includes(id) || S.cash < it.price) return;
+  S.cash -= it.price; S.led.spend += it.price; S.items.push(id); S.luck += it.luck;
+  S.toast = { text: say('itemGot', { item: it.n, luck: luck() }), t: 4 }; logLine(`${PORTS[S.loc].n}에서 ${it.n} · 행운 +${it.luck}`);
+}
+/** Sign on this port's navigator; one sails at a time, so the one aboard stays ashore here. */
+function hireMate() {
+  const m = MATES[S.loc];
+  if (S.mode !== 'port' || S.mate === S.loc || S.cash < m.fee || S.actions <= 0) return;
+  const old = S.mate; S.cash -= m.fee; S.led.spend += m.fee; S.mate = S.loc;
+  S.toast = { text: say('mateHired', { mate: m.n, left: old ? say('mateLeft', { mate: MATES[old].n }) : '', luck: luck() }), t: 4 };
+  logLine(`${PORTS[S.loc].n} 술집에서 ${m.n} 고용 · 행운 +${m.luck}`); useAction();
+}
+
+// ---- Figures (all drawn in code) ------------------------------------------------------------
+function ship(x, y, sc, tier, flip, sailC = C.paper, hullC = C.ink) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -sc : sc, sc); ink(C.ink, 1.6 / sc);
+  ctx.beginPath(); ctx.moveTo(-36, -2); ctx.lineTo(-30, 12); ctx.quadraticCurveTo(-24, 18, -8, 18); ctx.lineTo(20, 18);
+  ctx.quadraticCurveTo(34, 14, 40, -8); ctx.lineTo(30, -2); ctx.closePath(); ctx.fillStyle = hullC; ctx.fill(); ctx.stroke();
+  ink(C.bronze, 2 / sc); ctx.beginPath(); ctx.moveTo(-30, 7); ctx.lineTo(34, 4); ctx.stroke(); ink(C.ink, 1.6 / sc);
+  const n = tier + 1, xs = n === 2 ? [-12, 14] : n === 3 ? [-18, 2, 22] : [-22, -8, 8, 24];
+  xs.forEach((mx, i) => {
+    const hh = 40 + (i === 1 ? 10 : 0);
+    ctx.beginPath(); ctx.moveTo(mx, -2); ctx.lineTo(mx, -hh - 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(mx, -hh); ctx.lineTo(mx + 17, -6); ctx.lineTo(mx - 13, -6); ctx.closePath();
+    ctx.fillStyle = sailC; ctx.fill(); ctx.stroke();
+  });
+  ctx.restore();
+}
+function icon(g, x, y, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink(C.ink, 1.6 / s); ctx.fillStyle = C.deep;
+  if (g === 'wine') {
+    ctx.beginPath(); ctx.moveTo(-3, -11); ctx.lineTo(3, -11); ctx.lineTo(3, -7); ctx.bezierCurveTo(10, -4, 9, 8, 3, 11);
+    ctx.lineTo(-3, 11); ctx.bezierCurveTo(-9, 8, -10, -4, -3, -7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(3, -9); ctx.bezierCurveTo(10, -10, 10, -3, 6, -3); ctx.moveTo(-3, -9); ctx.bezierCurveTo(-10, -10, -10, -3, -6, -3); ctx.stroke();
+  } else if (g === 'salt') {
+    ctx.beginPath(); ctx.moveTo(-9, 11); ctx.lineTo(-10, -1); ctx.lineTo(-5, -8); ctx.lineTo(5, -8); ctx.lineTo(10, -1); ctx.lineTo(9, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(6, -5); ctx.stroke();
+    [[-3, 3], [3, 6], [0, 8]].forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(a, b - 2); ctx.lineTo(a + 2, b); ctx.lineTo(a, b + 2); ctx.lineTo(a - 2, b); ctx.closePath(); ctx.stroke(); });
+  } else if (g === 'wheat') {
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 1.5, 11); ctx.lineTo(i * 4.5, -9); ctx.stroke();
+      for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(i * 4.5 - 2, -9 + k * 3); ctx.lineTo(i * 4.5, -11 + k * 3); ctx.lineTo(i * 4.5 + 2, -9 + k * 3); ctx.stroke(); } }
+    ctx.beginPath(); ctx.moveTo(-6, 3); ctx.lineTo(6, 3); ctx.stroke();
+  } else if (g === 'cloth') {
+    ctx.beginPath(); ctx.rect(-9, -6, 18, 14); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-9, 1, 3, 7, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+    for (let i = -4; i <= 6; i += 3) { ctx.beginPath(); ctx.moveTo(i, -6); ctx.lineTo(i, 8); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-6, 1); ctx.lineTo(9, 1); ctx.stroke();
+  } else if (g === 'spice') {
+    ctx.beginPath(); ctx.moveTo(-8, 11); ctx.bezierCurveTo(-12, 0, -6, -4, -3, -8); ctx.lineTo(3, -8); ctx.bezierCurveTo(6, -4, 12, 0, 8, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-4, -6); ctx.lineTo(4, -6); ctx.stroke();
+    ctx.fillStyle = C.ink; [[-3, 3], [2, 5], [0, 8], [4, 2]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(a, b, 1.5, 0, 6.283); ctx.fill(); });
+  } else if (g === 'glass') { // a stemmed goblet
+    ctx.beginPath(); ctx.moveTo(-8, -10); ctx.lineTo(8, -10); ctx.quadraticCurveTo(8, 1, 1.5, 2); ctx.lineTo(1.5, 8); ctx.lineTo(6, 11);
+    ctx.lineTo(-6, 11); ctx.lineTo(-1.5, 8); ctx.lineTo(-1.5, 2); ctx.quadraticCurveTo(-8, 1, -8, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-5, -6); ctx.lineTo(-4, -2); ctx.stroke();
+  } else if (g === 'sugar') { // a sugar loaf in its paper
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.quadraticCurveTo(9, 4, 8, 11); ctx.lineTo(-8, 11); ctx.quadraticCurveTo(-9, 4, 0, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-8, 4); ctx.lineTo(8, 4); ctx.moveTo(-7, 7); ctx.lineTo(7, 7); ctx.stroke();
+  } else if (g === 'oil') { // an amphora with two handles
+    ctx.beginPath(); ctx.moveTo(-3, -11); ctx.lineTo(3, -11); ctx.lineTo(3, -7); ctx.quadraticCurveTo(10, -3, 5, 8); ctx.lineTo(0, 12);
+    ctx.lineTo(-5, 8); ctx.quadraticCurveTo(-10, -3, -3, -7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(3, -8); ctx.quadraticCurveTo(9, -9, 6, -3); ctx.moveTo(-3, -8); ctx.quadraticCurveTo(-9, -9, -6, -3); ctx.stroke();
+  } else if (g === 'silk' || g === 'cotton' || g === 'carpet') { // a bolt, a bale, a rolled rug
+    if (g === 'cotton') { ctx.beginPath(); ctx.rect(-10, -8, 20, 17); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-10, -2); ctx.lineTo(10, -2); ctx.moveTo(-10, 4); ctx.lineTo(10, 4); ctx.moveTo(-3, -8); ctx.lineTo(-3, 9); ctx.stroke(); }
+    else { ctx.fillStyle = g === 'silk' ? C.cream : C.bronze; ctx.beginPath(); ctx.rect(-10, -5, 20, 11); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(10, 0.5, 3, 5.5, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-10, 6); ctx.quadraticCurveTo(-4, 12, 2, 6); ctx.stroke(); if (g === 'carpet') { ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-6, 6); ctx.moveTo(0, -5); ctx.lineTo(0, 6); ctx.stroke(); } }
+  } else if (g === 'porcelain') { // a blue-and-white vase
+    ctx.fillStyle = C.paper; ctx.beginPath(); ctx.moveTo(-3, -11); ctx.lineTo(3, -11); ctx.lineTo(3, -7); ctx.quadraticCurveTo(11, -2, 6, 11); ctx.lineTo(-6, 11); ctx.quadraticCurveTo(-11, -2, -3, -7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ink(C.sea, 1.6 / s); ctx.beginPath(); ctx.moveTo(-6, 2); ctx.quadraticCurveTo(0, -3, 6, 2); ctx.moveTo(-6, 6); ctx.quadraticCurveTo(0, 1, 6, 6); ctx.stroke();
+  } else if (g === 'tea' || g === 'ginseng') { // a tea chest; a root
+    if (g === 'tea') { ctx.beginPath(); ctx.rect(-9, -7, 18, 17); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-9, -7); ctx.lineTo(-5, -11); ctx.lineTo(13, -11); ctx.lineTo(9, -7); ctx.moveTo(13, -11); ctx.lineTo(13, 6); ctx.lineTo(9, 10); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 2, 3, 0, 6.283); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.moveTo(0, -11); ctx.quadraticCurveTo(5, -2, 2, 4); ctx.lineTo(6, 11); ctx.moveTo(2, 4); ctx.lineTo(-5, 11); ctx.moveTo(1, 0); ctx.lineTo(-6, 3); ctx.stroke(); ink(C.gain, 1.6 / s); ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(-5, -14); ctx.moveTo(0, -11); ctx.lineTo(5, -14); ctx.stroke(); }
+  } else if (g === 'silver' || g === 'gold' || g === 'tin') { // stacked ingots
+    ctx.fillStyle = g === 'gold' ? C.bronze : g === 'silver' ? C.paper : C.deep;
+    [[-7, 4], [3, 4], [-2, -4]].forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(a - 5, b + 4); ctx.lineTo(a - 3, b - 3); ctx.lineTo(a + 3, b - 3); ctx.lineTo(a + 5, b + 4); ctx.closePath(); ctx.fill(); ctx.stroke(); });
+  } else if (g === 'pepper' || g === 'clove' || g === 'nutmeg') { // a sack; buds; a nut
+    if (g === 'pepper') { ctx.beginPath(); ctx.moveTo(-8, 11); ctx.quadraticCurveTo(-11, -2, -4, -7); ctx.lineTo(4, -7); ctx.quadraticCurveTo(11, -2, 8, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.ink; [[-3, 2], [2, 4], [0, 7], [3, -1]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(a, b, 2, 0, 6.283); ctx.fill(); }); }
+    else if (g === 'clove') { [-5, 0, 5].forEach(a => { ctx.beginPath(); ctx.moveTo(a, 11); ctx.lineTo(a, -4); ctx.stroke(); ctx.beginPath(); ctx.arc(a, -7, 3, 0, 6.283); ctx.fillStyle = C.danger; ctx.fill(); ctx.stroke(); }); }
+    else { ctx.fillStyle = C.bronze; ctx.beginPath(); ctx.ellipse(0, 1, 8, 10, 0, 0, 6.283); ctx.fill(); ctx.stroke(); ink(C.danger, 1.4 / s); ctx.beginPath(); ctx.moveTo(-5, -5); ctx.quadraticCurveTo(0, 2, -4, 8); ctx.moveTo(4, -6); ctx.quadraticCurveTo(0, 0, 5, 7); ctx.stroke(); }
+  } else if (g === 'fur' || g === 'hide') { // a stretched pelt
+    ctx.fillStyle = g === 'fur' ? C.bronze : C.deep; ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(6, -6); ctx.lineTo(11, -8); ctx.lineTo(8, 2); ctx.lineTo(10, 11); ctx.lineTo(0, 7); ctx.lineTo(-10, 11); ctx.lineTo(-8, 2); ctx.lineTo(-11, -8); ctx.lineTo(-6, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (g === 'timber') { // logs
+    [[-5, 5], [5, 5], [0, -4]].forEach(([a, b]) => { ctx.beginPath(); ctx.arc(a, b, 5, 0, 6.283); ctx.fillStyle = C.bronze; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(a, b, 2, 0, 6.283); ctx.stroke(); });
+  } else if (g === 'herring') { // a fish
+    ctx.fillStyle = C.paper; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.quadraticCurveTo(0, -8, 8, 0); ctx.quadraticCurveTo(0, 8, -8, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-12, -5); ctx.lineTo(-12, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(4, -1, 1.2, 0, 6.283); ctx.fillStyle = C.ink; ctx.fill();
+  } else if (g === 'pearl' || g === 'gem') { // an open shell with its pearl; a cut stone
+    if (g === 'pearl') { ctx.beginPath(); ctx.arc(0, 4, 10, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -1, 4, 0, 6.283); ctx.fillStyle = C.paper; ctx.fill(); ctx.stroke(); }
+    else { ctx.fillStyle = C.danger; ctx.beginPath(); ctx.moveTo(-9, -3); ctx.lineTo(-5, -9); ctx.lineTo(5, -9); ctx.lineTo(9, -3); ctx.lineTo(0, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-9, -3); ctx.lineTo(9, -3); ctx.moveTo(-3, -3); ctx.lineTo(0, 11); ctx.lineTo(3, -3); ctx.stroke(); }
+  } else if (g === 'ivory') { // a tusk
+    ctx.fillStyle = C.paper; ctx.beginPath(); ctx.moveTo(-10, 9); ctx.quadraticCurveTo(-8, -10, 10, -10); ctx.quadraticCurveTo(-2, -4, -4, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (g === 'indigo') { // a dye cake
+    ctx.fillStyle = C.sea; ctx.beginPath(); ctx.rect(-9, -6, 18, 14); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-9, -6); ctx.lineTo(-5, -10); ctx.lineTo(13, -10); ctx.lineTo(9, -6); ctx.moveTo(13, -10); ctx.lineTo(13, 4); ctx.lineTo(9, 8); ctx.stroke();
+  } else if (g === 'lacquer') { // a lidded box
+    ctx.fillStyle = C.danger; ctx.beginPath(); ctx.rect(-10, -3, 20, 12); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.rect(-11, -8, 22, 5); ctx.fill(); ctx.stroke();
+    ink(C.bronze, 1.4 / s); ctx.beginPath(); ctx.arc(0, 3, 3, 0, 6.283); ctx.stroke();
+  } else if (g === 'aloes') { // a sliver of resin wood and its smoke
+    ctx.fillStyle = C.bronze; ctx.beginPath(); ctx.moveTo(-10, 10); ctx.lineTo(-6, 4); ctx.lineTo(10, 2); ctx.lineTo(6, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ink(C.soft, 1.4 / s); ctx.beginPath(); ctx.moveTo(0, 2); ctx.quadraticCurveTo(-5, -4, 0, -7); ctx.quadraticCurveTo(5, -10, 1, -13); ctx.stroke();
+  } else if (g === 'food') {
+    ctx.beginPath(); ctx.ellipse(0, 1, 11, 7, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+    for (let i = -4; i <= 4; i += 4) { ctx.beginPath(); ctx.moveTo(i - 1, -3); ctx.lineTo(i + 2, 3); ctx.stroke(); }
+  } else if (g === 'water') {
+    ctx.beginPath(); ctx.moveTo(-7, -9); ctx.quadraticCurveTo(-11, 0, -7, 9); ctx.lineTo(7, 9); ctx.quadraticCurveTo(11, 0, 7, -9); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9, -3); ctx.lineTo(9, -3); ctx.moveTo(-9, 4); ctx.lineTo(9, 4); ctx.stroke();
+  }
+  ctx.restore();
+}
+function shield(x, y, sc) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+  ctx.beginPath(); ctx.moveTo(-30, -36); ctx.lineTo(30, -36); ctx.lineTo(30, 6); ctx.quadraticCurveTo(30, 34, 0, 46); ctx.quadraticCurveTo(-30, 34, -30, 6); ctx.closePath();
+  ctx.fillStyle = C.deep; ctx.fill(); ink(C.bronze, Math.min(5 / sc, 9)); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-28, -34); ctx.lineTo(28, -34); ctx.lineTo(28, 14); ctx.quadraticCurveTo(20, 24, 14, 14); ctx.quadraticCurveTo(7, 30, 0, 18);
+  ctx.quadraticCurveTo(-8, 32, -14, 16); ctx.quadraticCurveTo(-21, 26, -28, 14); ctx.closePath(); ctx.fillStyle = C.ink; ctx.fill();
+  ink(C.deep, 1.2 / sc); ctx.globalAlpha = 0.5;
+  [-17, -6, 6, 17].forEach(fx => { ctx.beginPath(); ctx.moveTo(fx, -30); ctx.quadraticCurveTo(fx + 4, -8, fx - 2, 14); ctx.stroke(); });
+  ctx.globalAlpha = 1; ctx.restore();
+}
+function compass(x, y, r) {
+  ctx.save(); ctx.translate(x, y); ink(C.ink, 1.4); ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke();
+  ink(C.bronze, 2); ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, 6.283); ctx.stroke(); ink(C.ink, 1.3);
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4 - Math.PI / 2, len = k % 2 ? r * 0.55 : r * 0.95, wd = k % 2 ? 0.2 : 0.16;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - wd) * len * 0.3, Math.sin(a - wd) * len * 0.3); ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+    ctx.lineTo(Math.cos(a + wd) * len * 0.3, Math.sin(a + wd) * len * 0.3); ctx.closePath(); ctx.fillStyle = k % 2 ? C.paper : C.ink; ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+function windArrow(x, y, deg, len, c = C.ink) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(deg * Math.PI / 180); ink(c, 2);
+  ctx.beginPath(); ctx.moveTo(-len / 2, 0); ctx.lineTo(len / 2, 0); ctx.moveTo(len / 2 - 6, -5); ctx.lineTo(len / 2, 0); ctx.lineTo(len / 2 - 6, 5); ctx.stroke(); ctx.restore();
+}
+function glyph(k, x, y) {
+  ctx.save(); ctx.translate(x, y); ink(C.ink, 1.5); ctx.fillStyle = C.paper;
+  if (k === 'venice') {
+    ctx.beginPath(); ctx.arc(-6, 0, 9, Math.PI, 0); ctx.lineTo(3, 8); ctx.lineTo(-15, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.rect(8, -14, 6, 22); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(7, -14); ctx.lineTo(11, -21); ctx.lineTo(15, -14); ctx.stroke();
+  } else if (k === 'ragusa') {
+    ctx.beginPath(); ctx.rect(-6, -12, 12, 20); ctx.fill(); ctx.stroke();
+    for (let i = -6; i <= 2; i += 5) { ctx.beginPath(); ctx.rect(i, -16, 4, 4); ctx.fill(); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(-16, 8); ctx.lineTo(16, 8); ctx.stroke();
+  } else if (k === 'naples') {
+    ctx.beginPath(); ctx.moveTo(-16, 8); ctx.lineTo(-3, -12); ctx.lineTo(3, -12); ctx.lineTo(16, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -14); ctx.quadraticCurveTo(-6, -19, 0, -24); ctx.quadraticCurveTo(6, -28, 2, -33); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(-8, 0, 7, Math.PI, 0); ctx.lineTo(-1, 8); ctx.lineTo(-15, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(8, -2, 8, Math.PI, 0); ctx.lineTo(16, 8); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ---- Map ----------------------------------------------------------------------------------
+// The chart is the world in Mercator (sea.js), drawn under the top bar across the whole screen
+// (after play: phone layout), VX..VX+VW, VY..VY+VH. The land is one path in chart units, built once.
+const TOPH = 40;                // the top bar's height
+const VX = 0, VY = TOPH, VW = W, VH = H - TOPH;
+// After play: a portolan look. Wind roses sit at fixed points of the chart; their 32 rhumb lines run
+// across the sea. Decoration only.
+const ROSES = [[-40, 30], [-25, 50], [5, 40], [19, 36], [33, 33], [-15, 8], [-30, -20], [8, -32], [55, -12], [64, 16], [88, 4],
+  [114, 12], [134, 30], [-68, 22], [-88, -12], [160, -5], [-4, 62], [40, -42], [-140, 20], [-120, -30], [178, 35]];
+const LANDPATH = new Path2D(), CANALPATH = new Path2D();
+for (const ring of WORLD.land) {
+  for (let i = 0; i < ring.length; i += 2) { const x = ring[i] / 100, y = -SEA.mercY(ring[i + 1] / 100); i ? LANDPATH.lineTo(x, y) : LANDPATH.moveTo(x, y); }
+  LANDPATH.closePath();
+}
+for (const c of WORLD.canals) for (let i = 0; i < c.length; i += 2) { const x = c[i] / 100, y = -SEA.mercY(c[i + 1] / 100); i ? CANALPATH.lineTo(x, y) : CANALPATH.moveTo(x, y); }
+// The view: a centre in chart units and a scale in pixels a unit. Presentation only: it eases each
+// frame and never feeds back into the game.
+const cam = { x: 12.3, y: -50, z: 40, jump: true };
+function camView() {
+  const sea = S.mode === 'sail' && S.voy;
+  let tx = cam.x, ty = cam.y; const z = clamp(S.zoom, tune.zoom_min, tune.zoom_max);
+  if (sea) { tx = S.voy.x; ty = S.voy.y; }
+  // keep the chart's blank edges (north of 76°N, south of 58°S) out of view
+  const y0 = -SEA.mercY(76) + VH / 2 / z, y1 = -SEA.mercY(-58) - VH / 2 / z;
+  ty = y0 > y1 ? (y0 + y1) / 2 : clamp(ty, y0, y1);
+  if (cam.jump || cam.z !== z) { cam.x = tx; cam.y = ty; cam.z = z; cam.jump = false; }
+  else { cam.x = SEA.wrap(cam.x + SEA.wrap(tx - cam.x) * 0.15); cam.y += (ty - cam.y) * 0.15; }
+  return cam;
+}
+/** Chart point to screen. */
+const toScr = (x, y) => ({ x: VX + VW / 2 + SEA.wrap(x - cam.x) * cam.z, y: VY + VH / 2 + (y - cam.y) * cam.z });
+const fromScr = (sx, sy) => ({ x: SEA.wrap(cam.x + (sx - VX - VW / 2) / cam.z), y: cam.y + (sy - VY - VH / 2) / cam.z });
+const inView = (s, m = 0) => s.x > VX - m && s.x < VX + VW + m && s.y > VY - m && s.y < VY + VH + m;
+/** When the destination is off the view, a bronze pointer on the view's edge shows which way it lies. */
+function destMarker() {
+  const d = toScr(PXY[S.voy.to].x, PXY[S.voy.to].y);
+  if (inView(d, -30)) return;
+  // inside the band the plates and the bottom bar leave free
+  const cx = VX + VW / 2, cy = VY + VH / 2, a = Math.atan2(d.y - cy, d.x - cx);
+  const k = Math.min(Math.abs((VW / 2 - 70) / Math.cos(a) || 1e9), Math.abs((VH / 2 - 70) / Math.sin(a) || 1e9));
+  const px = cx + Math.cos(a) * k, py = cy + Math.sin(a) * k;
+  ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+  ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-6, -7); ctx.lineTo(-6, 7); ctx.closePath(); ctx.fillStyle = TC.route; ctx.fill();
+  ctx.restore();
+  portLabel(PORTS[S.voy.to].n, px - Math.cos(a) * 30, py - Math.sin(a) * 18, true, 'center');
+}
+/** A port's name on the chart: myeongjo on a halo of the land's colour, so it reads on sea or shore. */
+function portLabel(s, x, y, dest, align = 'left', open = true) {
+  ctx.font = fontOf(open ? 13 : 11, SERIF); ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = TC.labelHalo; ctx.strokeText(s, x, y);
+  ctx.fillStyle = dest ? TC.labelDest : open ? TC.label : TC.closed; ctx.fillText(s, x, y);
+  if (dest) { const w = ctx.measureText(s).width, x0 = align === 'left' ? x : x - w / 2; ctx.fillRect(x0, y + 9, w, 1.5); }
+}
+/** A wind rose: eight points, north in the accent. */
+function rose(x, y, r) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fillStyle = TC.rose; ctx.fill(); ink(TC.coast, 1); ctx.stroke();
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4 - Math.PI / 2, L = (k % 2 ? 0.6 : 0.92) * r, w = 0.22, s = r * 0.22;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a - w) * s, y + Math.sin(a - w) * s); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L);
+    ctx.lineTo(x + Math.cos(a + w) * s, y + Math.sin(a + w) * s); ctx.closePath();
+    ctx.fillStyle = k === 0 ? TC.roseNorth : k % 2 ? TC.roseHalf : TC.roseInk; ctx.fill();
+  }
+}
+function zoomBy(f) { S.zoom = clamp(S.zoom * f, tune.zoom_min, tune.zoom_max); }
+/** The ship seen from above: hull pointing along hd, a yard across each mast; 'half' draws short sails, 'none' bare masts. */
+function shipTop(x, y, hd, sail, sc) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(hd * Math.PI / 180); ctx.scale(sc, sc); ink(TC.ship, 1.6);
+  ctx.beginPath(); ctx.moveTo(22, 0); ctx.quadraticCurveTo(10, -9, -14, -8); ctx.lineTo(-18, -5); ctx.lineTo(-18, 5); ctx.lineTo(-14, 8); ctx.quadraticCurveTo(10, 9, 22, 0); ctx.closePath();
+  ctx.fillStyle = TC.ship; ctx.fill(); ctx.stroke();
+  ink(C.bronze, 1.6); ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(16, 0); ctx.stroke();
+  // yards trimmed to the wind: the sail turns toward the side the wind comes over
+  const trim = ((S.wind * 60 - hd + 540) % 360 - 180) * 0.35 * Math.PI / 180;
+  [-7, 6].forEach(mx => {
+    ctx.save(); ctx.translate(mx, 0); ctx.rotate(Math.PI / 2 + trim);
+    if (sail !== 'none') {
+      const L = sail === 'full' ? 13 : 8;
+      ctx.beginPath(); ctx.moveTo(-L, 0); ctx.quadraticCurveTo(0, sail === 'full' ? 7 : 4, L, 0); ctx.closePath(); ctx.fillStyle = TC.sail; ctx.fill(); ink(TC.ship, 1.4); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, 2, 0, 6.283); ctx.fillStyle = C.bronze; ctx.fill();
+    ctx.restore();
+  });
+  ctx.restore();
+}
+/** Short ink strokes drifting with the wind across the sea, so the wind can be read off the water. */
+function windStreaks() {
+  const a = S.wind * 60 * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), t = state.t * 38;
+  ink(TC.streak, 1.2);
+  for (let i = 0; i < 22; i++) {
+    const bx = (i * 137 + 31) % VW, by = (i * 263 + 17) % VH;
+    const x = VX + ((bx + dx * t) % VW + VW) % VW, y = VY + ((by + dy * t) % VH + VH) % VH, c = fromScr(x, y);
+    if (onLand(c.x, c.y)) continue;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx * 16, y + dy * 16); ctx.moveTo(x + dx * 22, y + dy * 22); ctx.lineTo(x + dx * 26, y + dy * 26); ctx.stroke();
+  }
+}
+function pathAt(pts, prog) {
+  const i = Math.min(pts.length - 2, Math.floor(prog)), f = clamp(prog - i, 0, 1), a = pts[i], b = pts[i + 1];
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, dx: b.x - a.x };
+}
+const latStr = (lat, lon) => `${Math.abs(lat).toFixed(1)}°${lat >= 0 ? 'N' : 'S'} ${Math.abs(lon).toFixed(1)}°${lon >= 0 ? 'E' : 'W'}`;
+/** A route's line on the chart, from a chart point through its turns. */
+function routeLine(x, y, pts, c, w, dash) {
+  ctx.beginPath(); let s = toScr(x, y), px = x; ctx.moveTo(s.x, s.y);
+  for (const p of pts) {
+    // a leg across the date line is drawn the short way, off the view's edge
+    const e = toScr(p.x, p.y); if (Math.abs(e.x - s.x) > VW) ctx.moveTo(e.x, e.y); else ctx.lineTo(e.x, e.y); s = e; px = p.x;
+  }
+  ctx.setLineDash(dash || []); ink(c, w); ctx.stroke(); ctx.setLineDash([]);
+}
+/** Pick a destination on the chart: an open port sets it; a closed one says what opens it. */
+function pickPort(k) {
+  if (!isOpen(k)) { S.toast = { text: say('closedPick', { port: PORTS[k].n, sea: SEANAME[PORTS[k].tier - 1], need: openNeed(PORTS[k].tier) }), t: 4 }; return; }
+  if (S.mode === 'port') { if (k !== S.loc) { S.sel.dest = k; S.toast = { text: say('destSet', { port: PORTS[k].n, km: fmt(legOf(S.loc, k).km) }), t: 3 }; } return; }
+  const v = S.voy; if (!v || k === v.to) return;
+  v.to = k; v.path = null; v.auto = true; S.auto = true;
+  S.toast = { text: say('destChanged', { port: PORTS[k].n }), t: 3 };
+}
+function drawMap() {
+  const sea = S.mode === 'sail' && S.voy, cv = camView(), z = cv.z;
+  ctx.save(); ctx.beginPath(); ctx.rect(VX, VY, VW, VH); ctx.clip();
+  ctx.fillStyle = TC.sea; ctx.fillRect(VX, VY, VW, VH);
+  // the graticule: every 30° far out, every 10° close in
+  const step = z < 8 ? 30 : 10;
+  ink(TC.grid, 1); ctx.beginPath();
+  for (let lon = -180; lon < 180; lon += step) { const s = toScr(lon, 0); if (s.x >= VX && s.x <= VX + VW) { ctx.moveTo(s.x, VY); ctx.lineTo(s.x, VY + VH); } }
+  for (let lat = -60; lat <= 75; lat += step) { const s = toScr(cam.x, -SEA.mercY(lat)); if (s.y >= VY && s.y <= VY + VH) { ctx.moveTo(VX, s.y); ctx.lineTo(VX + VW, s.y); } }
+  ctx.stroke();
+  // the land, once for each copy of the world the view reaches across the date line
+  const hw = VW / 2 / z, offs = [-360, 0, 360].filter(off => !(cv.x - hw > 180 + off || cv.x + hw < -180 + off));
+  // rhumb lines: drawn before the land, which covers them, so they show on the sea only
+  const rs = ROSES.map(([lon, lat]) => toScr(lon, -SEA.mercY(lat))).filter(s => s.x > -600 && s.x < VW + 600 && s.y > -600 && s.y < H + 600);
+  for (const s of rs) for (let k = 0; k < 32; k++) {
+    const a = k * Math.PI / 16; ink(k % 4 === 0 ? TC.rhumb : k % 2 ? TC.rhumbQuarter : TC.rhumbHalf, k % 4 === 0 ? 1 : 0.8);
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + Math.cos(a) * 2400, s.y + Math.sin(a) * 2400); ctx.stroke();
+  }
+  for (const off of offs) {
+    ctx.save(); ctx.translate(VX + VW / 2, VY + VH / 2); ctx.scale(z, z); ctx.translate(-cv.x + off, -cv.y);
+    ctx.fillStyle = TC.land; ctx.fill(LANDPATH, 'evenodd');
+    ctx.lineWidth = 1.2 / z; ctx.strokeStyle = TC.coast; ctx.stroke(LANDPATH);
+    ctx.lineWidth = Math.max(1.5, Math.min(4, z / 20)) / z; ctx.strokeStyle = TC.sea; ctx.stroke(CANALPATH); // rivers up to inland ports
+    ctx.restore();
+  }
+  for (const s of rs) if (inView(s, 30)) rose(s.x, s.y, 20);
+  // the planned route: at port the one to the picked port; at sea the autopilot's
+  if (!sea && S.sel.dest && routeOf(S.loc, S.sel.dest)) routeLine(PXY[S.loc].x, PXY[S.loc].y, routeOf(S.loc, S.sel.dest).pts, TC.route, 2.5, [7, 5]);
+  if (sea && S.voy.auto && S.voy.path) routeLine(S.voy.x, S.voy.y, S.voy.path.slice(S.voy.wp), TC.route, 2.5, [7, 5]);
+  // ports: a dot, and a name when close enough to read; closed seas' ports in grey
+  const here = sea ? null : S.loc, dest = sea ? S.voy.to : S.sel.dest, labels = z >= 14;
+  for (const k of PK) {
+    const s = toScr(PXY[k].x, PXY[k].y); if (!inView(s, 40)) continue;
+    const open = isOpen(k), cur = k === here, dst = k === dest;
+    if (z >= 30 && open) glyph(k, s.x, s.y - 20);
+    ctx.beginPath(); ctx.arc(s.x, s.y, open ? 4.5 : 3, 0, 6.283); ctx.fillStyle = cur ? TC.dotHere : open ? TC.dot : TC.closed; ctx.fill(); ink(dst ? TC.labelDest : TC.label, dst ? 2.5 : 1.3); ctx.stroke();
+    if ((labels && (open || z >= 30)) || cur || dst) portLabel(PORTS[k].n, s.x + 9, s.y, dst, 'left', open); // closed ports' names wait for a closer look
+    if (!(sea && S.modal)) hitArea(s.x - 12, s.y - 14, labels ? 76 : 28, 28, () => pickPort(k));
+  }
+  // the ship
+  if (sea) {
+    const v = S.voy;
+    windStreaks();
+    ink(TC.wake, 1.4); ctx.setLineDash([3, 6]); ctx.beginPath();
+    v.wake.forEach((p, i) => { const s = toScr(p[0], p[1]); i ? ctx.lineTo(s.x, s.y) : ctx.moveTo(s.x, s.y); });
+    if (v.wake.length) { const s = toScr(v.x, v.y); ctx.lineTo(s.x, s.y); } ctx.stroke(); ctx.setLineDash([]);
+    const s = toScr(v.x, v.y);
+    shipTop(s.x, s.y, v.hd, v.anchor ? 'none' : v.sail, 0.9);
+  } else { const s = toScr(PXY[S.loc].x, PXY[S.loc].y); shipTop(s.x - 12, s.y + 13, 200, 'none', 0.62); }
+  ctx.restore();
+  if (sea) destMarker();
+}
+/** Zoom buttons down the left edge of the chart, clear of the notch. */
+function zoomButtons() {
+  btn(SAFE, 52, 40, 36, '+', () => zoomBy(1.6), { size: 18 });
+  btn(SAFE, 94, 40, 36, '−', () => zoomBy(1 / 1.6), { size: 18 });
+  btn(SAFE, 136, 40, 36, say('world'), () => { S.zoom = tune.zoom_min; }, { size: 12 });
+}
+
+// ---- The top bar and the small windows every screen shares (after play: phone layout) ---------
+/** The bar along the top: crest, date and captain on the left; cash, debt and net worth on the right; the menu. */
+function topBar() {
+  const t = win('topbar');
+  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, TOPH); ctx.fillStyle = t.line; ctx.fillRect(0, TOPH - 1, W, 1);
+  shield(SAFE + 10, 21, 0.24);
+  text(dateStr(), SAFE + 34, 13, 15, t.text, 'left', SERIF);
+  text(say('topSub', { season: SEASN[seasonIdx()], m: Math.floor(S.day / 30) + 1, name: S.name }), SAFE + 34, 30, 11, t.soft, 'left');
+  let x = W - 66;
+  const money = (l, v, c) => { const vw = measure(v, 15, SANS, 700); text(v, x, 20, 15, c, 'right', SANS, 700); text(l, x - vw - 4, 21, 11, t.soft, 'right'); x -= vw + measure(l, 11) + 18; };
+  money(say('netWorth'), fmt(netWorth()), netWorth() < 0 ? T.danger : t.text);
+  if (S.debt) money(say('debt'), fmt(S.debt), T.danger);
+  money(say('cash'), fmt(S.cash), S.cash < 0 ? T.danger : t.text);
+  if (S.gainFx) text(`${S.gainFx.v >= 0 ? '+' : ''}${fmt(S.gainFx.v)}`, x, 20, 13, S.gainFx.v >= 0 ? T.gain : T.danger, 'right', SANS, 700);
+  btn(W - 54, 5, 34, 30, '≡', () => { scene = 'pause'; }, { size: 16 });
+}
+/** The toast: one line of news in a chip under the top bar. */
+function toastBar() {
+  if (!S.toast) return;
+  const t = win('bar'), lines = wrap(S.toast.text, 420, 12), w = Math.max(...lines.map(l => measure(l, 12))) + 28, h = lines.length * 17 + 14;
+  const x = (W - w) / 2 + 30, y = TOPH + 8;
+  rr(x, y, w, h, 8); ctx.fillStyle = t.bg; ctx.fill(); ink(T.accent, 1); ctx.stroke();
+  lines.forEach((l, i) => text(l, x + 14, y + 15 + i * 17, 12, t.text, 'left', SANS, 600));
+}
+/** The hold as one bar: goods, food, water, then free slots. */
+function holdBar(x, y, w, h = 7) {
+  const cap = capOf(S.tier), gs = goodsCount(), fs = Math.ceil(S.food / tune.ups), ws = Math.ceil(S.water / tune.ups);
+  ctx.save(); rr(x, y, w, h, h / 2); ctx.clip(); ctx.fillStyle = T.meter.track; ctx.fillRect(x, y, w, h);
+  let px = x;
+  [[gs, T.meter.goods], [fs, T.meter.food], [ws, T.meter.water]].forEach(([n, c]) => { const pw = w * Math.min(n, cap) / cap; ctx.fillStyle = c; ctx.fillRect(px, y, pw, h); px += pw; });
+  ctx.restore();
+}
+/** Bottom left at port: the hold, the ship's state, and how long the stores last. */
+function cargoBox(x, y, w, h) {
+  const t = panel(x, y, w, h, 'cargo'), used = slotsUsed(), cap = capOf(S.tier);
+  text(say('hold'), x + 10, y + 12, 11, t.soft, 'left');
+  text(say('slots', { u: used, c: cap }), x + w - 10, y + 12, 11, used > cap ? T.danger : t.text, 'right', SANS, 700);
+  holdBar(x + 10, y + 21, w - 20);
+  const d = supplyDays();
+  text(say('cargoLine', { dur: S.dur, dmax: durMax(S.tier), crew: S.crew, cmax: crewMax(S.tier), fat: Math.round(S.fatigue), d }), x + 10, y + 40, 11,
+    S.dur <= 2 || d < 3 ? T.danger : t.soft, 'left', SANS, undefined, w - 20);
+}
+// ---- The port screen: docking leaves the chart for the town; sailing out returns to it ----------
+const TABS = LANG.tabs;
+// After play: a port's picture fills the screen behind the windows. A painting listed in
+// assets/ports/list.js (file names under assets/ports/, by port id) is used; a port with none is
+// drawn in code. The paintings are 1920 x 824: the right 40% sits under the market sheet.
+// After play (memory, for phones): one painting is held at a time, by file, so the ports of a region
+// share theirs and the last port's is let go when the next one loads (each decoded picture is ~6 MB).
+let ART = { file: null, im: null };
+function portArt(k) {
+  // a port's own painting first, then its region's ('style:north' and so on, see ports.js)
+  const A = window.PORT_ART || {}, file = A[k] || A['style:' + PORTS[k].style];
+  if (!file) return null;
+  if (ART.file !== file) {
+    const want = { file, im: null }, im = new Image(); ART = want;
+    im.onload = () => { if (ART === want) want.im = im; }; // a late load for a port already left is dropped
+    im.src = `assets/ports/${file}`;
+  }
+  return ART.im;
+}
+/** The picture behind the port screen: the painting, cropped to fill, or the drawn harbour. */
+function portBackdrop() {
+  const y = TOPH, h = H - TOPH, im = portArt(S.loc);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, h); ctx.clip();
+  if (im) {
+    const s = Math.max(W / im.width, h / im.height);
+    ctx.drawImage(im, (W - im.width * s) / 2, y + (h - im.height * s) / 2, im.width * s, im.height * s);
+  } else {
+    // the drawn harbour was made 768 wide; it is scaled to the height and slid so its landmark sits
+    // in the open space between the rail and the sheet
+    const sc = h / 300; ctx.translate(-150 * sc, y); ctx.scale(sc, sc); drawPortScene(0, 0, 1000, 300);
+  }
+  ctx.restore();
+}
+/** The harbour seen from the water: hills, the town and its landmark, the quay, our ship. */
+function drawPortScene(x, y, w, h) {
+  const k = S.loc, pi = PK.indexOf(k), gy = y + h - 58;
+  ctx.save(); rr(x, y, w, h, 6); ctx.clip();
+  ctx.fillStyle = '#EADFC2'; ctx.fillRect(x, y, w, h);
+  ctx.beginPath(); ctx.arc(x + 318, y + 40, 16, 0, 6.283); ctx.fillStyle = C.deep; ctx.fill();
+  // far hills
+  ctx.beginPath(); ctx.moveTo(x, gy);
+  for (let i = 0; i <= 10; i++) ctx.lineTo(x + i * w / 10, gy - 34 - ((i * 7 + pi * 3) % 4) * 9);
+  ctx.lineTo(x + w, gy); ctx.closePath(); ctx.fillStyle = '#C8C49C'; ctx.fill(); ink(C.soft, 1); ctx.stroke();
+  landmark(k, x, gy, w);
+  // the town: a row of houses, each its own height and roof
+  const fills = [C.cream, C.deep, '#D8C397'];
+  for (let i = 0; i < 13; i++) {
+    const bw = 38 + ((i * 13 + pi * 5) % 3) * 8, bx = x + 24 + i * 40, bh = 34 + ((i * 29 + pi * 17) % 5) * 11;
+    if (bx + bw > x + w - 250) break;
+    ctx.beginPath(); ctx.rect(bx, gy - bh, bw, bh); ctx.fillStyle = fills[(i + pi) % 3]; ctx.fill(); ink(C.ink, 1.3); ctx.stroke();
+    if ((i + pi) % 3 !== 1) { ctx.beginPath(); ctx.moveTo(bx - 3, gy - bh); ctx.lineTo(bx + bw / 2, gy - bh - 14); ctx.lineTo(bx + bw + 3, gy - bh); ctx.closePath(); ctx.fillStyle = C.bronze; ctx.fill(); ctx.stroke(); }
+    for (let r = 0; r < Math.floor(bh / 24); r++) for (let c = 0; c < 2; c++) { ctx.beginPath(); ctx.rect(bx + 8 + c * (bw - 22), gy - bh + 10 + r * 22, 6, 9); ctx.fillStyle = C.ink; ctx.fill(); }
+  }
+  // the quay, cargo on it, the water
+  ctx.fillStyle = C.deep; ctx.fillRect(x, gy, w, 16); ink(C.ink, 1.5); ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.moveTo(x, gy + 16); ctx.lineTo(x + w, gy + 16); ctx.stroke();
+  ink(C.soft, 1); for (let qx = x + 14; qx < x + w; qx += 30) { ctx.beginPath(); ctx.moveTo(qx, gy + 2); ctx.lineTo(qx, gy + 14); ctx.stroke(); }
+  [[x + w - 300, 'crate'], [x + w - 280, 'barrel'], [x + w - 262, 'barrel']].forEach(([cx, t]) => {
+    ink(C.ink, 1.3); ctx.fillStyle = C.bronze;
+    if (t === 'crate') { ctx.beginPath(); ctx.rect(cx - 9, gy - 16, 18, 16); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - 9, gy - 16); ctx.lineTo(cx + 9, gy); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.ellipse(cx, gy - 8, 7, 8, 0, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(cx - 7, gy - 8); ctx.lineTo(cx + 7, gy - 8); ctx.stroke(); }
+  });
+  ctx.fillStyle = C.ocean; ctx.fillRect(x, gy + 16, w, h);
+  ink(C.oceanLine, 1.5); for (let r = 0; r < 3; r++) { ctx.beginPath(); for (let wx = x + (r % 2) * 18; wx < x + w; wx += 36) { ctx.moveTo(wx, gy + 28 + r * 12); ctx.quadraticCurveTo(wx + 9, gy + 23 + r * 12, wx + 18, gy + 28 + r * 12); } ctx.stroke(); }
+  ship(x + w - 150, gy + 22, 0.95, S.tier, true, C.cream);
+  ctx.restore();
+}
+/** Each port's own landmark, behind the houses. */
+function landmark(k, x, gy, w) {
+  ink(C.ink, 1.4);
+  const fill = c => { ctx.fillStyle = c; ctx.fill(); ctx.stroke(); };
+  if (k === 'venice') { // the campanile and a domed basilica
+    const cx = x + 330; ctx.beginPath(); ctx.rect(cx, gy - 118, 24, 118); fill(C.deep);
+    ctx.beginPath(); ctx.rect(cx - 2, gy - 132, 28, 14); fill(C.cream);
+    ctx.beginPath(); ctx.moveTo(cx - 2, gy - 132); ctx.lineTo(cx + 12, gy - 156); ctx.lineTo(cx + 26, gy - 132); ctx.closePath(); fill(C.bronze);
+    const dx = x + 420; ctx.beginPath(); ctx.rect(dx - 44, gy - 70, 88, 70); fill(C.cream);
+    [-26, 0, 26].forEach((o, i) => { ctx.beginPath(); ctx.arc(dx + o, gy - 70, i === 1 ? 22 : 14, Math.PI, 0); ctx.closePath(); fill(C.sea); });
+  } else if (k === 'ragusa') { // the walls and the round Minčeta tower
+    ctx.beginPath(); ctx.rect(x + 10, gy - 30, 520, 30); fill('#D8C397');
+    for (let cx = x + 12; cx < x + 528; cx += 16) { ctx.beginPath(); ctx.rect(cx, gy - 38, 9, 8); fill('#D8C397'); }
+    const tx = x + 470; ctx.beginPath(); ctx.rect(tx - 28, gy - 120, 56, 90); fill(C.deep);
+    for (let c = -28; c < 28; c += 14) { ctx.beginPath(); ctx.rect(tx + c, gy - 130, 9, 10); fill(C.deep); }
+  } else if (k === 'naples') { // Vesuvius and a castle
+    ctx.beginPath(); ctx.moveTo(x + 260, gy); ctx.lineTo(x + 380, gy - 120); ctx.lineTo(x + 410, gy - 120); ctx.lineTo(x + 540, gy); ctx.closePath(); fill('#A59C7C');
+    ink(C.soft, 2); ctx.beginPath(); ctx.moveTo(x + 395, gy - 124); ctx.quadraticCurveTo(x + 380, gy - 140, x + 398, gy - 152); ctx.quadraticCurveTo(x + 416, gy - 164, x + 404, gy - 178); ctx.stroke(); ink(C.ink, 1.4);
+    [x + 120, x + 190].forEach(cx => { ctx.beginPath(); ctx.rect(cx - 18, gy - 104, 36, 104); fill(C.deep); });
+    ctx.beginPath(); ctx.rect(x + 120, gy - 80, 70, 80); fill(C.deep);
+  } else if (k !== 'palermo') landmarkStyle(PORTS[k].style, x, gy, fill);
+  else { // Palermo: red domes and palms
+    [[x + 330, 22], [x + 372, 16], [x + 404, 16]].forEach(([cx, r]) => { ctx.beginPath(); ctx.rect(cx - r, gy - 96, r * 2, 96); fill(C.cream); ctx.beginPath(); ctx.arc(cx, gy - 96, r, Math.PI, 0); ctx.closePath(); fill(C.danger); });
+    [x + 150, x + 470].forEach(px => {
+      ink(C.soft, 3); ctx.beginPath(); ctx.moveTo(px, gy); ctx.quadraticCurveTo(px + 8, gy - 60, px + 4, gy - 110); ctx.stroke(); ink(C.gain, 3);
+      for (let a = 0; a < 5; a++) { const an = Math.PI * (1.05 + a * 0.22); ctx.beginPath(); ctx.moveTo(px + 4, gy - 110); ctx.quadraticCurveTo(px + 4 + Math.cos(an) * 24, gy - 120 + Math.sin(an) * 20, px + 4 + Math.cos(an) * 40, gy - 104 + Math.sin(an) * 16); ctx.stroke(); }
+      ink(C.ink, 1.4);
+    });
+  }
+}
+/** The other ports share a landmark by region: the skyline tells you which sea you are in. */
+function landmarkStyle(st, x, gy, fill) {
+  const palm = px => {
+    ink(C.soft, 3); ctx.beginPath(); ctx.moveTo(px, gy); ctx.quadraticCurveTo(px + 8, gy - 60, px + 4, gy - 110); ctx.stroke(); ink(C.gain, 3);
+    for (let a = 0; a < 5; a++) { const an = Math.PI * (1.05 + a * 0.22); ctx.beginPath(); ctx.moveTo(px + 4, gy - 110); ctx.quadraticCurveTo(px + 4 + Math.cos(an) * 24, gy - 120 + Math.sin(an) * 20, px + 4 + Math.cos(an) * 40, gy - 104 + Math.sin(an) * 16); ctx.stroke(); }
+    ink(C.ink, 1.4);
+  };
+  const pagoda = (cx, n, c) => { for (let i = 0; i < n; i++) { const yy = gy - 30 - i * 30, hw = 46 - i * 8;
+    ctx.beginPath(); ctx.rect(cx - hw + 14, yy, (hw - 14) * 2, 30); fill(C.cream);
+    ctx.beginPath(); ctx.moveTo(cx - hw - 6, yy + 4); ctx.quadraticCurveTo(cx - hw + 6, yy - 2, cx - hw + 12, yy - 10); ctx.lineTo(cx + hw - 12, yy - 10); ctx.quadraticCurveTo(cx + hw - 6, yy - 2, cx + hw + 6, yy + 4); ctx.closePath(); fill(c); } };
+  if (st === 'ottoman' || st === 'med') { // a great dome and two minarets
+    const cx = x + 400; ctx.beginPath(); ctx.rect(cx - 70, gy - 60, 140, 60); fill(C.cream);
+    ctx.beginPath(); ctx.arc(cx, gy - 60, 48, Math.PI, 0); ctx.closePath(); fill(C.sea);
+    [cx - 100, cx + 100].forEach(m => { ctx.beginPath(); ctx.rect(m - 6, gy - 150, 12, 150); fill(C.cream); ctx.beginPath(); ctx.moveTo(m - 6, gy - 150); ctx.lineTo(m, gy - 172); ctx.lineTo(m + 6, gy - 150); ctx.closePath(); fill(C.sea); });
+  } else if (st === 'iberia') { // a cathedral tower and a fortress by the water
+    const cx = x + 360; ctx.beginPath(); ctx.rect(cx, gy - 140, 34, 140); fill('#D8C397');
+    ctx.beginPath(); ctx.rect(cx - 3, gy - 154, 40, 14); fill(C.cream); ctx.beginPath(); ctx.moveTo(cx - 3, gy - 154); ctx.lineTo(cx + 17, gy - 176); ctx.lineTo(cx + 37, gy - 154); ctx.closePath(); fill(C.bronze);
+    ctx.beginPath(); ctx.rect(x + 430, gy - 70, 90, 70); fill(C.deep); for (let c = 430; c < 520; c += 15) { ctx.beginPath(); ctx.rect(x + c, gy - 80, 9, 10); fill(C.deep); }
+  } else if (st === 'north') { // a tall spire and a windmill
+    const cx = x + 360; ctx.beginPath(); ctx.rect(cx, gy - 100, 30, 100); fill(C.deep);
+    ctx.beginPath(); ctx.moveTo(cx - 2, gy - 100); ctx.lineTo(cx + 15, gy - 190); ctx.lineTo(cx + 32, gy - 100); ctx.closePath(); fill(C.sea);
+    const wx = x + 470; ctx.beginPath(); ctx.moveTo(wx - 16, gy); ctx.lineTo(wx - 10, gy - 70); ctx.lineTo(wx + 10, gy - 70); ctx.lineTo(wx + 16, gy); ctx.closePath(); fill(C.cream);
+    ink(C.ink, 2.5); [0.6, 2.17, 3.74, 5.31].forEach(a => { ctx.beginPath(); ctx.moveTo(wx, gy - 72); ctx.lineTo(wx + Math.cos(a) * 46, gy - 72 + Math.sin(a) * 46); ctx.stroke(); }); ink(C.ink, 1.4);
+  } else if (st === 'africa' || st === 'america') { // a white fort over the water, palms
+    ctx.beginPath(); ctx.rect(x + 330, gy - 80, 150, 80); fill(C.paper); for (let c = 330; c < 480; c += 18) { ctx.beginPath(); ctx.rect(x + c, gy - 90, 10, 10); fill(C.paper); }
+    ctx.beginPath(); ctx.rect(x + 380, gy - 130, 44, 50); fill(C.paper); palm(x + 150); palm(x + 520);
+    if (st === 'america') { ink(C.ink, 2); ctx.beginPath(); ctx.moveTo(x + 402, gy - 130); ctx.lineTo(x + 402, gy - 160); ctx.moveTo(x + 392, gy - 150); ctx.lineTo(x + 412, gy - 150); ctx.stroke(); ink(C.ink, 1.4); }
+  } else if (st === 'swahili' || st === 'india' || st === 'seasia') { // a white mosque or temple, palms
+    const cx = x + 400;
+    if (st === 'seasia') { for (let i = 0; i < 4; i++) { const hw = 60 - i * 13; ctx.beginPath(); ctx.rect(cx - hw, gy - 26 - i * 26, hw * 2, 26); fill(i % 2 ? C.cream : '#D8C397'); }
+      ctx.beginPath(); ctx.moveTo(cx - 10, gy - 104); ctx.lineTo(cx, gy - 160); ctx.lineTo(cx + 10, gy - 104); ctx.closePath(); fill(C.bronze); }
+    else { ctx.beginPath(); ctx.rect(cx - 60, gy - 70, 120, 70); fill(C.paper); ctx.beginPath(); ctx.moveTo(cx - 36, gy - 70); ctx.quadraticCurveTo(cx - 36, gy - 120, cx, gy - 136); ctx.quadraticCurveTo(cx + 36, gy - 120, cx + 36, gy - 70); ctx.closePath(); fill(st === 'india' ? C.cream : C.paper);
+      if (st === 'india') [cx - 70, cx + 70].forEach(m => { ctx.beginPath(); ctx.rect(m - 7, gy - 110, 14, 110); fill(C.cream); ctx.beginPath(); ctx.arc(m, gy - 110, 9, Math.PI, 0); ctx.closePath(); fill(C.cream); }); }
+    palm(x + 160); palm(x + 520);
+  } else if (st === 'china') pagoda(x + 400, 5, C.sea);
+  else if (st === 'japan') { pagoda(x + 400, 3, C.ink); ctx.beginPath(); ctx.rect(x + 470, gy - 50, 8, 50); fill(C.danger); ctx.beginPath(); ctx.rect(x + 530, gy - 50, 8, 50); fill(C.danger); ctx.beginPath(); ctx.rect(x + 460, gy - 58, 88, 8); fill(C.danger); }
+  else if (st === 'korea') { pagoda(x + 400, 2, C.gain); ctx.beginPath(); ctx.moveTo(x + 180, gy); ctx.quadraticCurveTo(x + 260, gy - 120, x + 340, gy); ctx.closePath(); fill('#A59C7C'); }
+}
+// Port layout (after play, phone): the rail of places at the left, the market sheet on the right (the
+// other places open a wide sheet), the hold and the sailing buttons along the bottom left.
+const SHEET = { x: 474, y: 52, w: 350, h: 328 };       // the market
+const WIDE = { x: 126, y: 52, w: 698, h: 270 };        // shipyard, shop, tavern
+/** Each place's small figure on the rail. */
+function railIcon(i, x, y, c) {
+  ctx.save(); ctx.translate(x, y);
+  if (i === 0) icon('spice', 0, 0, 0.62);
+  else if (i === 1) ship(0, 4, 0.22, 1, false, T.accentText, c);
+  else if (i === 2) { ctx.scale(0.62, 0.62); itemFig('compass', 0, 0); }
+  else if (i === 3) { ctx.scale(0.62, 0.62); mateFig(0, 0, c); }
+  else { ctx.beginPath(); ctx.arc(0, 0, 7, 0.6, 5.7); ctx.arc(3, -1, 6, 5.5, 0.8, true); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); } // a crescent: the day ends
+  ctx.restore();
+}
+/** The rail: the four places, then 'pass the day'. */
+function drawRail() {
+  const t = win('rail'), names = [...TABS, say('passDay')];
+  names.forEach((n, i) => {
+    const x = SAFE, y = 52 + i * 55, on = i === S.tab;
+    rr(x, y, 62, 50, 10); ctx.fillStyle = on ? T.accent : t.bg; ctx.fill(); ink(on ? T.accent : t.line, 1); ctx.stroke();
+    railIcon(i, x + 31, y + 18, on ? T.accentText : t.soft);
+    text(n, x + 31, y + 39, i === 4 ? 10 : 11, on ? T.accentText : t.soft, 'center', SANS, 600);
+    hitArea(x, y, 62, 50, i < 4 ? () => { S.tab = i; } : () => { clearPend(); endPortDay(); });
+  });
+}
+/** The port's name over its picture, with its goods and our standing there. */
+function portTitle(x, y) {
+  const k = S.loc;
+  ctx.font = fontOf(28, SERIF); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.lineWidth = 5; ctx.strokeStyle = T.backdrop; ctx.strokeText(PORTS[k].n, x, y + 14); ctx.fillStyle = T.accentText; ctx.fillText(PORTS[k].n, x, y + 14);
+  // after play: '특산 유리' read as one name; the label now ends in a colon, and trust has its own chip
+  const cw = chip(say('specChip', { list: SUPPLY[k].map(g => GN[g]).join(' · ') }), x, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
+  chip(say('trustChip', { n: trustLv(k) }), x + cw + 6, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
+}
+/** The actions left today, as dots. */
+/** Width of the "actions today" label and its dots, so callers can place it in any language. */
+const actionDotsW = () => measure(say('todayActs'), 11) + 13 + (tune.actions - 1) * 13 + 5;
+function actionDots(x, y, c) {
+  text(say('todayActs'), x, y, 11, c, 'left');
+  const dx = measure(say('todayActs'), 11) + 13;
+  for (let i = 0; i < tune.actions; i++) { ctx.beginPath(); ctx.arc(x + dx + i * 13, y, 4.5, 0, 6.283); if (i < S.actions) { ctx.fillStyle = T.base.text; ctx.fill(); } else { ink(c, 1.2); ctx.stroke(); } }
+}
+function drawPortScreen() {
+  if (S.pick) { drawChartPick(); return; }
+  portBackdrop();
+  drawRail();
+  if (S.tab === 0) {
+    portTitle(126, 52);
+    const t = panel(SHEET.x, SHEET.y, SHEET.w, SHEET.h, 'sheet');
+    drawMarket(SHEET.x, SHEET.y, SHEET.w, SHEET.h, t);
+  } else {
+    const t = panel(WIDE.x, WIDE.y, WIDE.w, WIDE.h, 'sheet');
+    text(`${PORTS[S.loc].n} ${TABS[S.tab]}`, WIDE.x + 14, WIDE.y + 20, 17, t.text, 'left', SERIF);
+    actionDots(WIDE.x + WIDE.w - 18 - actionDotsW(), WIDE.y + 20, t.soft);
+    const x0 = WIDE.x + 14, y0 = WIDE.y + 40;
+    if (S.tab === 1) drawShipTab(x0, y0, t); else if (S.tab === 2) drawShop(x0, y0, t); else drawTavern(x0, y0, t);
+  }
+  // the bottom left: the hold, the chart, and sailing out
+  cargoBox(SAFE, 330, 222, 50);
+  btn(SAFE + 230, 334, 58, 42, say('chart'), openPick, { size: 14 });
+  const blk = departBlock(), dn = S.sel.dest && S.sel.dest !== S.loc ? PORTS[S.sel.dest].n : '';
+  btn(SAFE + 296, 334, 118, 42, '', () => (blk ? openPick() : depart()), { on: !blk });
+  text(say('depart'), SAFE + 355, dn ? 348 : 355, 15, blk ? T.button.text : T.buttonOn.text, 'center', SANS, 700);
+  if (dn) text(blk ? say('checkChart') : shortFor(S.sel.dest) ? say('shortSupply', { port: dn }) : dn, SAFE + 355, 365, 10, blk ? T.base.soft : T.buttonOn.text, 'center', SANS, 600);
+}
+/** True when the food or water will not last the leg to port k. */
+function shortFor(k) { const g = legOf(S.loc, k); return !!g && Math.min(S.food, S.water) < g.days * eatDay(); }
+/** Open the chart at port, centred on here. */
+function openPick() { S.pick = true; cam.x = PXY[S.loc].x; cam.y = PXY[S.loc].y; cam.jump = true; S.zoom = Math.min(S.zoom, 14); }
+/** The market's rows here: this port's goods, goods under a rumour here, what is aboard, then supplies. */
+function marketRows() {
+  const g = GOODS.filter(r => SUPPLY[S.loc].includes(r) || rumorAt(S.loc, r) || S.hold[r] > 0 || S.pend[r]);
+  return [...g, 'food', 'water'];
+}
+/** The market sheet: one row a good, its price against the fair price, what we hold, the order, and steppers. */
+function drawMarket(sx, sy, sw, sh, t) {
+  text(say('market'), sx + 14, sy + 20, 17, t.text, 'left', SERIF);
+  actionDots(sx + 14 + measure(say('market'), 17, SERIF, 800) + 14, sy + 21, t.soft);
+  const rows = marketRows(), R = 29, top = sy + 52, fit = Math.floor((sh - 52 - 60) / R);
+  // more rows than fit: the list scrolls, and always shows the selected row
+  S.sel.row = clamp(S.sel.row, 0, rows.length - 1);
+  S.mkTop = clamp(S.mkTop || 0, Math.max(0, S.sel.row - fit + 1), Math.min(S.sel.row, Math.max(0, rows.length - fit)));
+  if (rows.length > fit) {
+    btn(sx + sw - 64, sy + 9, 24, 22, '▲', () => { S.sel.row = Math.max(0, S.mkTop - 1); S.mkTop--; }, { size: 10, dis: S.mkTop <= 0 });
+    btn(sx + sw - 36, sy + 9, 24, 22, '▼', () => { S.sel.row = Math.min(rows.length - 1, S.mkTop + fit); S.mkTop++; }, { size: 10, dis: S.mkTop + fit >= rows.length });
+  }
+  text(say('colPrice'), sx + 190, sy + 41, 10, t.soft, 'right'); text(say('colHold'), sx + 220, sy + 41, 10, t.soft, 'right'); text(say('colOrder'), sx + 246, sy + 41, 10, t.soft, 'right');
+  const hint = S.day === 0 && S.voyCount === 0;
+  rows.slice(S.mkTop, S.mkTop + fit).forEach((r, j) => {
+    const i = S.mkTop + j, y = top + j * R, cy = y + R / 2, sel = S.sel.row === i, isG = GOODS.includes(r), buy = canBuy(r);
+    if (j) { ctx.fillStyle = t.line; ctx.fillRect(sx + 8, y, sw - 16, 1); }
+    if (sel) { rr(sx + 6, y + 1, sw - 12, R - 2, 7); ctx.fillStyle = t.rowSel; ctx.fill(); }
+    if (hint && (r === 'silk' || r === 'glass')) { ink(T.gain, 1.2); ctx.setLineDash([4, 3]); rr(sx + 6, y + 1, sw - 12, R - 2, 7); ctx.stroke(); ctx.setLineDash([]); }
+    hitArea(sx + 6, y, 180, R, () => { S.sel.row = i; });
+    icon(r, sx + 20, cy, 0.5);
+    text(GN[r], sx + 34, cy, 13, t.text, 'left', SANS, 600);
+    const nw = measure(GN[r], 13, SANS, 600);
+    if (isG) {
+      const ru = rumorAt(S.loc, r), spec = SUPPLY[S.loc].includes(r);
+      const tag = ru ? say(ru.up ? 'tagShort' : 'tagGlut') : spec ? say('tagSpec') : '';
+      if (tag) chip(tag, sx + 38 + nw, cy, 10, ru ? (ru.up ? T.danger : T.gain) : T.spec, T.button.bg);
+      const pr = priceAt(S.loc, r, S.dem[S.loc][r]), fp = fairPrice(S.loc, r);
+      num(fmt(pr), sx + 184, cy, 14, t.text, 'right', 700);
+      // a small mark: dearer (up) or cheaper (down) than this port's fair price
+      ctx.beginPath(); if (pr >= fp) { ctx.moveTo(sx + 186, cy + 3); ctx.lineTo(sx + 192, cy + 3); ctx.lineTo(sx + 189, cy - 3); } else { ctx.moveTo(sx + 186, cy - 3); ctx.lineTo(sx + 192, cy - 3); ctx.lineTo(sx + 189, cy + 3); }
+      ctx.closePath(); ctx.fillStyle = pr >= fp ? T.danger : T.gain; ctx.fill();
+      num(fmt(S.hold[r]), sx + 220, cy, 11, S.hold[r] ? t.text : t.soft, 'right', 400);
+    } else {
+      num(fmt(r === 'food' ? tune.food_price : tune.water_price), sx + 184, cy, 14, t.text, 'right', 700);
+      num(fmt(r === 'food' ? S.food : S.water), sx + 220, cy, 11, t.text, 'right', 400);
+    }
+    const pv = S.pend[r];
+    num(pv > 0 ? `+${pv}` : `${pv}`, sx + 246, cy, 12, pv > 0 ? t.text : pv < 0 ? T.gain : t.soft);
+    btn(sx + 252, cy - 11, 24, 22, '−', () => { S.sel.row = i; adj(r, -1); }, { size: 14 });
+    btn(sx + 279, cy - 11, 24, 22, '+', () => { S.sel.row = i; adj(r, 1); }, { dis: !buy, size: 14 });
+    // the third button buys the most, or, for a good this port does not sell, sells it all
+    if (buy || !isG) btn(sx + 306, cy - 11, 36, 22, say('max'), () => { S.sel.row = i; maxBuy(r); }, { dis: !buy, size: 11 });
+    else btn(sx + 306, cy - 11, 36, 22, say('all'), () => { S.sel.row = i; S.pend[r] = -S.hold[r]; }, { dis: S.hold[r] === 0, size: 11 });
+  });
+  // the footer: what the order costs, and the buttons
+  const pl = plan(), fy = sy + sh - 54, sr = rows[S.sel.row];
+  ctx.fillStyle = t.line; ctx.fillRect(sx + 8, fy, sw - 16, 1);
+  let l1, l2, c2 = t.text;
+  if (pl.empty) {
+    l1 = say(hint ? 'mkHint1' : 'mkHow');
+    l2 = hint ? say('mkHint2')
+      : GOODS.includes(sr) && S.hold[sr] ? say('avgCost', { good: GN[sr], c: fmt(S.cost[sr]) }) : say('loadFee', { s: pl.slots, c: capOf(S.tier), f: (feeRate(S.loc) * 100).toFixed(1) });
+    c2 = hint ? T.gain : t.soft;
+  } else { l1 = say('tradeSum', { buy: fmt(pl.buy), sell: fmt(pl.sell), fee: fmt(pl.fee) }); l2 = say('cashAfter', { c: fmt(S.cash + pl.net) }); }
+  if (pl.err) { l2 = pl.err; c2 = T.danger; }
+  text(l1, sx + 14, fy + 17, 11, hint && pl.empty ? T.gain : t.soft, 'left', SANS, undefined, sw - 186);
+  text(l2, sx + 14, fy + 36, 12, c2, 'left', SANS, 700, sw - 186);
+  btn(sx + sw - 166, fy + 10, 50, 36, say('clear'), clearPend, { dis: pl.empty, size: 12 });
+  btn(sx + sw - 110, fy + 10, 98, 36, say('confirm'), confirmTrade, { dis: pl.empty || !!pl.err, on: !pl.empty && !pl.err, size: 15 });
+}
+/** The shipyard, in two columns: the ship and crew on the left, money and the road ahead on the right. */
+function drawShipTab(x0, y0, t) {
+  const dis = S.mode !== 'port', CW = 320, x1 = x0 + 348;
+  ink(t.line, 1); ctx.beginPath(); ctx.moveTo(x1 - 14, y0 + 2); ctx.lineTo(x1 - 14, y0 + 218); ctx.stroke();
+  // a row: label, value, then a note or a button on the right of the column
+  const row = (x, y, label, val, note, bt, warn) => {
+    text(label, x, y, 12, t.soft, 'left'); num(val, x + 108, y, 13, warn ? T.danger : t.text);
+    if (bt) btn(x + 118, y - 14, CW - 118, 28, ...bt); else if (note) text(note, x + 118, y, 11, warn ? T.danger : t.soft, 'left');
+  };
+  text(say('captain', { name: S.name }), x0, y0 + 8, 15, t.text, 'left', SERIF);
+  text(say('shipLine', { ship: TIERN[S.tier - 1], tier: S.tier, cap: capOf(S.tier), luck: luck() }), x0, y0 + 28, 11, t.soft, 'left');
+  const rd = durMax(S.tier) - S.dur;
+  row(x0, y0 + 62, say('rowDur'), `${S.dur}/${durMax(S.tier)}`, '', [rd > 0 ? say('repair', { c: fmt(rd * tune.repair_cost) }) : say('noRepair'), repair, { dis: dis || rd <= 0 || S.cash < rd * tune.repair_cost, size: 12 }], S.dur <= 2);
+  row(x0, y0 + 98, say('rowCrew'), `${S.crew}/${crewMax(S.tier)}`, say('mateLine', { mate: S.mate ? MATES[S.mate].n : say('none') }), null, S.crew < crewMax(S.tier));
+  const days = supplyDays();
+  row(x0, y0 + 130, say('rowFood'), `${S.food} · ${S.water}`, say('perDay', { n: eatDay(), d: days }), null, days < 3);
+  row(x0, y0 + 166, say('rowDebt'), fmt(S.debt), '', [say('repay', { c: fmt(Math.min(S.debt, Math.max(0, S.cash), tune.repay_step)) }), repay, { dis: S.debt <= 0 || S.cash <= 0, size: 12 }], S.debt > 0);
+  text(say('ledgerCost', { i: fmt(S.debt * tune.interest), u: fmt(upkeepNow()), w: S.mate ? say('wagePart', { w: mateWage() }) : '' }), x0, y0 + 202, 11, t.soft, 'left');
+  // right column
+  if (S.tier < 3) {
+    const c = S.tier === 1 ? tune.upgrade2 : tune.upgrade3;
+    text(say('growShip'), x1, y0 + 8, 13, t.text, 'left', SANS, 600);
+    ship(x1 + 290, y0 + 16, 0.42, S.tier + 1, false, T.accentText, t.soft);
+    btn(x1, y0 + 22, CW - 60, 32, say('upgradeBtn', { ship: TIERN[S.tier], c: fmt(c), cap: capOf(S.tier + 1) }), upgrade, { dis: dis || S.cash < c, on: !dis && S.cash >= c, size: 12 });
+  } else text(say('maxShip'), x1, y0 + 8, 13, t.text, 'left', SANS, 600);
+  const nw = netWorth(), nx = OPEN[S.open + 1];
+  text(nx ? say('nextSea', { sea: SEANAME[S.open] }) : say('lastGoalH'), x1, y0 + 80, 13, t.text, 'left', SANS, 600);
+  if (nx) {
+    const ok = S.tier >= nx.tier, need = tune[nx.nw];
+    meter(x1, y0 + 94, CW - 10, 7, nw / need, nw >= need ? T.gain : T.meter.fill);
+    text(say('nwNeed', { nw: fmt(nw), need: fmt(need), ship: TIERN[nx.tier - 1], state: say(ok ? 'achieved' : 'needed') }), x1, y0 + 114, 11, nw >= need && ok ? T.gain : t.soft, 'left');
+  } else {
+    meter(x1, y0 + 94, CW - 10, 7, nw / tune.win_nw, T.meter.fill);
+    text(say('nwWin', { nw: fmt(nw), need: fmt(tune.win_nw) }), x1, y0 + 114, 11, t.soft, 'left');
+  }
+  text(say('trustH'), x1, y0 + 150, 13, t.text, 'left', SANS, 600);
+  const tr = PK.filter(p => S.trust[p] > 0).sort((a, b) => S.trust[b] - S.trust[a]).slice(0, 4);
+  text(tr.length ? tr.map(p => `${PORTS[p].n} ${trustLv(p)}`).join(' · ') : say('noTrade'), x1, y0 + 170, 11, t.soft, 'left');
+  text(say('luckHint'), x1, y0 + 202, 11, t.soft, 'left');
+}
+/** A navigator: a figure in a coat and a sailor's cap. */
+function mateFig(x, y, c = C.navyHi) {
+  ctx.save(); ctx.translate(x, y); ink(C.ink, 1.5);
+  ctx.beginPath(); ctx.arc(0, -8, 8, 0, 6.283); ctx.fillStyle = C.deep; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-14, 18); ctx.quadraticCurveTo(-13, 2, 0, 2); ctx.quadraticCurveTo(13, 2, 14, 18); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-10, -14); ctx.lineTo(10, -14); ctx.lineTo(6, -20); ctx.lineTo(-6, -20); ctx.closePath(); ctx.fillStyle = C.ink; ctx.fill();
+  ctx.restore();
+}
+/** The tavern: hire sailors and the port's navigator, hear rumours, buy other ports' prices from merchants. */
+function drawTavern(x0, y0, t) {
+  const LW = 300, can = S.actions > 0;
+  // sailors
+  rr(x0, y0, LW, 42, 8); ctx.fillStyle = T.button.bg; ctx.fill();
+  text(say('crewCount', { n: S.crew, m: crewMax(S.tier) }), x0 + 12, y0 + 14, 13, S.crew < crewMax(S.tier) ? T.danger : t.text, 'left', SANS, 600);
+  text(say('hireCost', { c: tune.crew_hire_cost }), x0 + 12, y0 + 31, 11, t.soft, 'left');
+  btn(x0 + LW - 92, y0 + 7, 84, 28, say('hireBtn'), hire, { dis: S.crew >= crewMax(S.tier) || S.cash < tune.crew_hire_cost || !can, size: 12 });
+  // this port's navigator
+  const m = MATES[S.loc], aboard = S.mate === S.loc, my = y0 + 50;
+  rr(x0, my, LW, 98, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (aboard) { ink(T.accent, 1); ctx.stroke(); }
+  mateFig(x0 + 24, my + 28, t.soft);
+  text(m.n, x0 + 46, my + 14, 13, t.text, 'left', SERIF);
+  text(say('mateTerms', { luck: m.luck, fee: fmt(m.fee), wage: m.wage }), x0 + 46, my + 32, 11, t.soft, 'left');
+  text(wrap(m.note, LW - 56, 11)[0], x0 + 46, my + 48, 11, t.soft, 'left');
+  const lab = aboard ? say('aboard') : say(S.mate ? 'replaceHire' : 'hire', { fee: fmt(m.fee) });
+  btn(x0 + 8, my + 62, LW - 16, 28, lab, hireMate, { dis: aboard || S.cash < m.fee || !can, on: !aboard && S.cash >= m.fee && can, size: 12 });
+  // rumours
+  text(say('rumoursH'), x0, y0 + 164, 13, t.text, 'left', SANS, 600);
+  const rs = S.rumors.filter(r => r.until > S.day);
+  if (!rs.length) text(say('noRumour'), x0, y0 + 184, 11, t.soft, 'left');
+  rs.slice(-2).forEach((r, i) => text(say('rumourRow', { port: PORTS[r.p].n, good: GN[r.g], state: say(r.up ? 'rumourUpS' : 'rumourDownS'), d: r.until - S.day }), x0, y0 + 184 + i * 18, 11, r.up ? T.danger : T.gain, 'left', SANS, 600));
+  // merchants' prices: here and the three nearest open ports by sea
+  const rx = x0 + LW + 26, RWd = 670 - LW - 26, cw = 62, lw = RWd - cw * 4;
+  ink(t.line, 1); ctx.beginPath(); ctx.moveTo(rx - 13, y0 + 2); ctx.lineTo(rx - 13, y0 + 218); ctx.stroke();
+  text(say('intelH'), rx, y0 + 6, 13, t.text, 'left', SANS, 600);
+  text(say('intelNote', { pct: Math.round(tune.intel_cost * 100), d: tune.intel_days }), rx + measure(say('intelH'), 13, SANS, 600) + 12, y0 + 6, 10, t.soft, 'left');
+  const cols = [S.loc, ...nearestPorts(3)];
+  const goods = GOODS.filter(g => S.hold[g] > 0 || cols.some(p => SUPPLY[p].includes(g))).slice(0, 7);
+  const views = cols.map(intelView), c = Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost));
+  cols.forEach((p, i) => {
+    const cx = rx + lw + i * cw + cw / 2, v = views[i];
+    text(PORTS[p].n, cx, y0 + 26, 11, S.loc === p ? t.text : t.soft, 'center', SANS, 600);
+    if (p === S.loc) text(say('priceNow'), cx, y0 + 48, 10, t.soft);
+    else btn(cx - cw / 2 + 3, y0 + 37, cw - 6, 22, v ? v.age : `${fmt(c)}`, () => buyIntel(p), { dis: S.cash < c || !can, size: 10 });
+  });
+  goods.forEach((g, gi) => {
+    const y = y0 + 74 + gi * 19;
+    if (gi % 2 === 0) { ctx.fillStyle = T.button.bg; ctx.fillRect(rx - 4, y - 9, RWd + 4, 18); }
+    icon(g, rx + 8, y, 0.4); text(GN[g], rx + 20, y, 11, t.text, 'left');
+    cols.forEach((p, i) => {
+      const cx = rx + lw + i * cw + cw / 2, v = views[i], ru = rumorAt(p, g);
+      if (SUPPLY[p].includes(g)) { ctx.beginPath(); ctx.arc(cx - 22, y, 2.5, 0, 6.283); ctx.fillStyle = T.spec; ctx.fill(); }
+      if (!v) text('—', cx + 6, y, 11, t.soft);
+      else num(fmt(v.prices[g]), cx + 22, y, 11, ru ? (ru.up ? T.danger : T.gain) : v.fresh ? t.text : t.soft);
+    });
+  });
+  const ly = y0 + 74 + goods.length * 19 + 6;
+  ctx.beginPath(); ctx.arc(rx + 3, ly, 2.5, 0, 6.283); ctx.fillStyle = T.spec; ctx.fill();
+  text(say('legend'), rx + 10, ly, 10, t.soft, 'left');
+}
+/** A small drawing for each luck item. */
+function itemFig(id, x, y) {
+  ctx.save(); ctx.translate(x, y); ink(C.ink, 1.5); ctx.fillStyle = C.deep;
+  if (id === 'icon') { rr(-14, -18, 28, 36, 4); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -6, 8, 0, 6.283); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -6, 4, 0, 6.283); ctx.fillStyle = C.deep; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(0, 4); ctx.lineTo(8, 14); ctx.stroke(); }
+  else if (id === 'compass') { ctx.beginPath(); ctx.arc(0, 0, 17, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(4, 0); ctx.lineTo(0, 13); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fillStyle = C.danger; ctx.fill(); ctx.stroke(); }
+  else if (id === 'medal') { // a medal on a red ribbon
+    ctx.beginPath(); ctx.moveTo(-8, -20); ctx.lineTo(-2, -2); ctx.lineTo(2, -2); ctx.lineTo(8, -20); ctx.closePath(); ctx.fillStyle = C.danger; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 7, 11, 0, 6.283); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 7, 6, 0, 6.283); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, 3); ctx.lineTo(0, 11); ctx.moveTo(-3, 6); ctx.lineTo(3, 6); ctx.stroke(); }
+  else if (id === 'astrolabe') { ctx.beginPath(); ctx.arc(0, 2, 16, 0, 6.283); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 2, 10, 0, 6.283); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -16, 4, 0, 6.283); ctx.stroke(); ink(C.ink, 2.2); ctx.beginPath(); ctx.moveTo(-14, 8); ctx.lineTo(14, -4); ctx.stroke(); }
+  else { ink(C.danger, 3); ctx.beginPath(); ctx.moveTo(0, 16); ctx.lineTo(0, -4); ctx.lineTo(-9, -14); ctx.moveTo(0, -4); ctx.lineTo(8, -16); ctx.moveTo(0, 4); ctx.lineTo(10, -4); ctx.moveTo(0, 6); ctx.lineTo(-11, -2); ctx.stroke(); }
+  ctx.restore();
+}
+/** The shop: luck items, one of each, each sold at one port. */
+function drawShop(x0, y0, t) {
+  text(say('shopLuck', { luck: luck(), flee: Math.round(tune.luck_flee * 100), esc: Math.round(tune.luck_escape * 100) }), x0, y0 + 6, 11, t.soft, 'left');
+  ITEMS.forEach((it, i) => {
+    const x = x0 + (i % 2) * 340, y = y0 + 20 + Math.floor(i / 2) * 68, own = S.items.includes(it.id), here = it.port === S.loc;
+    rr(x, y, 330, 62, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !own) { ink(T.accent, 1); ctx.stroke(); }
+    ctx.save(); ctx.translate(x + 26, y + 31); ctx.scale(0.8, 0.8); itemFig(it.id, 0, 0); ctx.restore();
+    text(it.n, x + 52, y + 15, 13, t.text, 'left', SERIF);
+    text(say('itemLine', { port: PORTS[it.port].n, luck: it.luck, price: fmt(it.price) }), x + 52, y + 33, 11, t.soft, 'left');
+    text(wrap(it.note, 170, 10)[0], x + 52, y + 49, 10, t.soft, 'left');
+    const label = own ? say('owned') : here ? say('buyFor', { p: fmt(it.price) }) : say('buyAt', { port: PORTS[it.port].n });
+    btn(x + 230, y + 15, 92, 32, label, () => buyItem(it.id), { dis: own || !here || S.cash < it.price, on: here && !own && S.cash >= it.price, size: 11 });
+  });
+}
+/** The chart at port: the whole screen is the map; a card at the bottom right sets up the voyage. */
+function drawChartPick() {
+  drawMap(); zoomButtons();
+  const bt = win('bar'), hint = say('chartHint');
+  const hw = measure(hint, 11) + 24; rr(SAFE + 52, H - 38, hw, 28, 8); ctx.fillStyle = bt.bg; ctx.fill(); ink(T.accent, 1); ctx.stroke();
+  text(hint, SAFE + 64, H - 24, 11, bt.text, 'left');
+  const d = S.sel.dest && S.sel.dest !== S.loc && legOf(S.loc, S.sel.dest) ? S.sel.dest : null;
+  const prev = !!d && preventOpen(), cw = 270, ch = d ? (prev ? 200 : 168) : 172, cx = W - 20 - cw, cy = H - 10 - ch;
+  const t = panel(cx, cy, cw, ch, 'card'), ix = cx + 14, iw = cw - 28;
+  if (!d) {
+    // no destination yet: the three nearest open ports
+    text(say('nearPorts'), ix, cy + 20, 15, t.text, 'left', SERIF);
+    nearestPorts(3).forEach((p, i) => {
+      const y = cy + 36 + i * 34, g = legOf(S.loc, p), rw = riskWord(S.loc, p);
+      btn(ix, y, iw, 30, '', () => { S.sel.dest = p; });
+      text(PORTS[p].n, ix + 10, y + 15, 13, t.text, 'left', SERIF);
+      text(say('kmDays', { km: fmt(g.km), d: g.days }), ix + 120, y + 15, 11, t.soft, 'left');
+      text(rw.t, ix + iw - 8, y + 15, 11, rw.c === C.danger ? T.danger : t.soft, 'right', SANS, 600);
+    });
+    btn(ix, cy + ch - 40, iw, 32, say('toPort'), () => { S.pick = false; }, { size: 14 });
+    return;
+  }
+  const g = legOf(S.loc, d), rw = riskWord(S.loc, d), w = windFor(headingDeg(S.loc, d));
+  text(PORTS[d].n, ix, cy + 22, 22, t.text, 'left', SERIF);
+  chip(rw.t, ix + iw, cy + 22, 11, rw.c === C.danger ? T.danger : T.spec, T.button.bg, 'right');
+  text(say('destLine', { km: fmt(g.km), d: g.days, wind: w.label }), ix, cy + 48, 12, t.soft, 'left', SANS, undefined, iw);
+  text(say('specLine', { list: SUPPLY[d].map(x => GN[x]).join(' · ') }), ix, cy + 68, 12, t.text, 'left', SANS, undefined, iw);
+  const need = g.days * eatDay(), have = Math.min(S.food, S.water), short = have < need;
+  text(say(short ? 'supplyShort' : 'supplyOk', { s: supplyDays(), d: g.days }), ix, cy + 88, 12, short ? T.danger : t.soft, 'left', SANS, short ? 600 : 400, iw);
+  let by = cy + 102;
+  if (prev) {
+    // a valuable cargo: an escort and a carpenter each halve one kind of loss
+    const hw2 = (iw - 6) / 2;
+    btn(ix, by, hw2, 28, `${say('escort')} · ${fmt(escortFee())}`, () => { S.sel.escort = !S.sel.escort; }, { on: S.sel.escort, size: 11 });
+    btn(ix + hw2 + 6, by, hw2, 28, `${say('carpenter')} · ${fmt(spareFee())}`, () => { S.sel.spare = !S.sel.spare; }, { on: S.sel.spare, size: 11 });
+    by += 34;
+  }
+  const blk = departBlock();
+  btn(ix, cy + ch - 50, 96, 40, say('toPort'), () => { S.pick = false; }, { size: 14 });
+  btn(ix + 104, cy + ch - 50, iw - 104, 40, blk || (preventFee() ? say('departFee', { c: fmt(preventFee()) }) : say('depart')), () => { if (!departBlock()) { S.pick = false; depart(); } }, { dis: !!blk, on: !blk, size: blk || preventFee() ? 13 : 16 });
+}
+
+// ---- Right column at sea: the instruments while you steer ------------------------------------
+/** A dial: the wind over the ship (kind 'wind') or the bow on a compass card (kind 'helm'). */
+function dial(cx, cy, r, kind, v) {
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.fillStyle = kind === 'wind' ? C.ocean : C.cream; ctx.fill(); ink(C.ink, 1.5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, 6.283); ink(C.bronze, 2.5); ctx.stroke();
+  if (kind === 'wind') {
+    windArrow(cx, cy, S.wind * 60, r * 1.7, C.lane);
+    shipTop(cx, cy, v.hd, v.anchor ? 'none' : v.sail, r / 34);
+    return;
+  }
+  for (let k = 0; k < 16; k++) {
+    const a = k * Math.PI / 8, r0 = k % 4 ? r - 8 : r - 14;
+    ink(C.ink, k % 4 ? 1 : 2); ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2)); ctx.stroke();
+  }
+  LANG.compass.forEach((n, i) => text(n, cx + Math.cos(i * Math.PI / 2) * (r - 26), cy + Math.sin(i * Math.PI / 2) * (r - 26), 12, C.soft));
+  const ha = v.hd * Math.PI / 180, L = r - 12;
+  ink(C.ink, 3); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ha) * L, cy + Math.sin(ha) * L); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx + Math.cos(ha) * L, cy + Math.sin(ha) * L, 5, 0, 6.283); ctx.fillStyle = C.danger; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 6.283); ctx.fillStyle = C.ink; ctx.fill();
+}
+/** At sea: the map fills the screen; the voyage plate top left, wind and stores top right, the commands along the bottom. */
+function drawSeaHud() {
+  const v = S.voy, lat = SEA.latOf(v.y), d = PORTS[v.to];
+  // what is left: by the autopilot's route when it has one, else straight
+  let dist = 0;
+  if (v.auto && v.path) { let px = v.x, py = v.y; for (const p of v.path.slice(v.wp)) { dist += SEA.km(SEA.latOf(py), px, SEA.latOf(p.y), p.x); px = p.x; py = p.y; } }
+  else dist = SEA.km(lat, v.x, d.lat, d.lon);
+  const eta = Math.max(1, Math.ceil(dist / Math.max(30, v.spd)));
+  // the voyage plate
+  const l1 = say('voyage', { from: PORTS[v.from].n, to: d.n }) + say(v.auto ? 'voyAuto' : 'voyHand');
+  const prot = [v.escort && say('escort'), v.spare && say('carpenter')].filter(Boolean).join('·');
+  const l2 = say('voyLine', { day: v.days + 1, lat: latStr(lat, v.x), reg: regionAt(v.x, lat).n, km: fmt(dist), eta, prot: prot ? ' · ' + prot : '' });
+  const pw = Math.max(measure(l1, 15, SERIF), measure(l2, 11)) + 28;
+  const t = panel(SAFE, 50, pw, 48, 'plate');
+  text(l1, SAFE + 14, 68, 15, t.text, 'left', SERIF); text(l2, SAFE + 14, 86, 11, t.soft, 'left');
+  // wind and stores
+  const gx = W - 20 - 184, g = panel(gx, 50, 184, 152, 'gauge'), wf = windFor(v.hd);
+  ctx.beginPath(); ctx.arc(gx + 34, 84, 23, 0, 6.283); ctx.fillStyle = T.button.bg; ctx.fill(); ink(g.line, 1); ctx.stroke();
+  windArrow(gx + 34, 84, S.wind * 60, 38, T.meter.fill);
+  shipTop(gx + 34, 84, v.hd, v.anchor ? 'none' : v.sail, 0.45);
+  text(`${WINDFROM[S.wind]} · ${wf.label}`, gx + 66, 74, 13, g.text, 'left', SANS, 700);
+  text(say('kmDay', { v: fmt(v.spd) }), gx + 66, 93, 13, g.text, 'left', SANS, 600);
+  const days = supplyDays();
+  const meterRow = (y, l, f, val, warn) => { text(l, gx + 12, y, 11, g.text, 'left'); meter(gx + 52, y - 3, 92, 6, f, warn ? T.meter.warn : T.meter.fill); num(val, gx + 172, y, 11, warn ? T.danger : g.text); };
+  meterRow(124, say('mFood'), S.food / Math.max(tune.start_food, S.food), `${S.food}`, days < eta);
+  meterRow(142, say('mWater'), S.water / Math.max(tune.start_water, S.water), `${S.water}`, days < eta);
+  meterRow(160, say('mFatigue'), S.fatigue / 100, `${Math.round(S.fatigue)}`, S.fatigue >= 70);
+  meterRow(178, say('mDur'), S.dur / durMax(S.tier), `${S.dur}`, S.dur <= 2);
+  text(say('seaSub', { d: days, crew: S.crew, luck: luck() }), gx + 12, 194, 10, days < eta ? T.danger : g.soft, 'left');
+  // the commands
+  const y = H - 46, h = 38;
+  btn(SAFE, y, 88, h, say('autoSail'), () => setAuto(v, !v.auto), { on: v.auto, size: 14 });
+  [1, 2, 4, 8].forEach((n, i) => btn(SAFE + 96 + i * 40, y, 38, h, `${n}×`, () => { S.speed = n; }, { on: S.speed === n, size: 13 }));
+  btn(SAFE + 262, y, 50, h, say('sailFull'), () => { v.sail = 'full'; v.anchor = false; }, { on: v.sail === 'full' && !v.anchor, size: 13 });
+  btn(SAFE + 314, y, 50, h, say('sailHalf'), () => { v.sail = 'half'; v.anchor = false; }, { on: v.sail === 'half' && !v.anchor, size: 13 });
+  btn(SAFE + 372, y, 46, h, say('anchor'), () => { v.anchor = !v.anchor; }, { on: v.anchor, size: 14 });
+  btn(W - 20 - 166, y, 40, h, '−', () => zoomBy(1 / 1.6), { size: 18 });
+  btn(W - 20 - 122, y, 40, h, '+', () => zoomBy(1.6), { size: 18 });
+  // the chart button pulls far out to pick another port, and back in to the ship
+  const far = S.zoom < tune.zoom_sea / 2;
+  btn(W - 20 - 76, y, 76, h, say(far ? 'toShip' : 'chart'), () => { S.zoom = far ? tune.zoom_sea : 8; }, { on: far, size: 14 });
+}
+
+// ---- Modals -------------------------------------------------------------------------------
+function drawModal() {
+  const m = S.modal; ctx.fillStyle = 'rgba(20,16,13,0.55)'; ctx.fillRect(0, 0, W, H);
+  const w = 500, x = (W - w) / 2 + 20, pad = 20, tw = w - pad * 2;
+  if (m.type === 'event') {
+    const e = m.ev, body = wrap(e.body, tw, 12), ch = 40, h = 58 + body.length * 18 + 8 + e.choices.length * (ch + 6) + 12, y = Math.max(4, (H - h) / 2);
+    const t = panel(x, y, w, h, 'modal');
+    text(e.title, x + pad, y + 26, 20, t.text, 'left', SERIF);
+    body.forEach((l, i) => text(l, x + pad, y + 54 + i * 18, 12, t.soft, 'left'));
+    e.choices.forEach((c, i) => {
+      const by = y + 58 + body.length * 18 + 8 + i * (ch + 6); btn(x + pad, by, tw, ch, '', () => { c.fn(); });
+      text(`${i + 1}. ${c.label}`, x + pad + 12, by + 13, 13, T.button.text, 'left', SANS, 600); text(c.note, x + pad + 12, by + 29, 10, t.soft, 'left');
+    });
+  } else if (m.type === 'ledger') {
+    const note = wrap(say('ledgerNote', { d: tune.ledger_days, n: tune.deficit_limit }), tw, 11);
+    const res = m.rescueLines.flatMap(l => wrap(l, tw, 12));
+    const h = 52 + m.lines.length * 20 + 64 + note.length * 15 + res.length * 17 + 56, y = Math.max(4, (H - h) / 2);
+    const t = panel(x, y, w, h, 'modal');
+    text(m.title, x + pad, y + 26, 20, t.text, 'left', SERIF);
+    m.lines.forEach((r, i) => { text(r[0], x + pad, y + 56 + i * 20, 12, t.text, 'left'); num(`${r[1] > 0 ? '+' : ''}${fmt(r[1] || 0)}`, x + w - pad, y + 56 + i * 20, 13, r[1] < 0 ? T.danger : t.text); });
+    const ny = y + 56 + m.lines.length * 20 + 6; ctx.fillStyle = t.line; ctx.fillRect(x + pad, ny - 8, tw, 1);
+    text(say(m.net >= 0 ? 'netProfit' : 'deficit'), x + pad, ny + 8, 14, t.text, 'left', SANS, 700); num(`${m.net >= 0 ? '+' : ''}${fmt(m.net)}`, x + w - pad, ny + 8, 15, m.net < 0 ? T.danger : T.gain, 'right', 700);
+    text(say('deficitRun', { n: S.deficits, m: tune.deficit_limit }), x + pad, ny + 30, 12, S.deficits ? T.danger : t.text, 'left', SANS, 600);
+    note.forEach((l, i) => text(l, x + pad, ny + 50 + i * 15, 11, t.soft, 'left'));
+    res.forEach((l, i) => text(l, x + pad, ny + 52 + note.length * 15 + i * 17, 12, T.danger, 'left', SANS, 600));
+    btn(x + w - pad - 120, y + h - 48, 120, 38, say('cont'), () => modalNext(), { on: true, size: 15 });
+  } else {
+    const ls = m.lines.flatMap(l => wrap(l, tw, 13)), h = 52 + ls.length * 20 + 60, y = Math.max(4, (H - h) / 2);
+    const t = panel(x, y, w, h, 'modal');
+    text(m.title, x + pad, y + 26, 20, t.text, 'left', SERIF);
+    ls.forEach((l, i) => text(l, x + pad, y + 58 + i * 20, 13, t.text, 'left'));
+    btn(x + w - pad - 120, y + h - 48, 120, 38, say('cont'), () => modalNext(), { on: true, size: 15 });
+  }
+}
+
+// ---- Scenes --------------------------------------------------------------------------------
+function drawPlay(forceBlock) {
+  frameBg(); const blocked = !!S.modal || !!forceBlock; ui.block = blocked;
+  if (S.mode === 'sail' && S.voy) { drawMap(); drawSeaHud(); }
+  else drawPortScreen();
+  topBar(); toastBar();
+  // a short fade when the screen changes between the port and the chart
+  if (S.fade > 0) { ctx.globalAlpha = clamp(S.fade / 0.45, 0, 1); ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  ui.block = false; if (S.modal) drawModal();
+}
+function startGame() {
+  const nm = nameIn.value.trim(); reset(); S.name = nm || say('defaultName'); scene = 'play'; nameIn.blur(); nameIn.style.display = 'none';
+  newArm = false; SAVED = null; saveT = 0; saveGame(); // the new voyage replaces the old save at once
+}
+function placeInput(show) {
+  if (!show) { nameIn.style.display = 'none'; return; }
+  const r = canvas.getBoundingClientRect(), k = r.width / W;
+  nameIn.style.display = 'block'; nameIn.style.left = (r.left + (W / 2 + 20 - 110) * k) + 'px'; nameIn.style.top = (r.top + 266 * k) + 'px';
+  nameIn.style.width = 220 * k + 'px'; nameIn.style.height = 36 * k + 'px'; nameIn.style.fontSize = 15 * k + 'px';
+}
+function endCard(kind) {
+  const m0 = S.modal; S.modal = null; drawPlay(true); S.modal = m0; ctx.fillStyle = 'rgba(20,16,13,0.6)'; ctx.fillRect(0, 0, W, H);
+  const e = S.ending || { title: '', text: '' }, w = 560, x = (W - w) / 2 + 20, y = 24, h = H - 48, pad = 24;
+  const t = panel(x, y, w, h, 'modal'); shield(x + pad + 14, y + 34, 0.4);
+  text(e.title, x + pad + 40, y + 32, 22, kind === 'win' ? T.gain : T.danger, 'left', SERIF);
+  const ls = wrap(e.text, w - pad * 2, 12); ls.slice(0, 4).forEach((l, i) => text(l, x + pad, y + 70 + i * 18, 12, t.text, 'left'));
+  const best = Object.entries(S.laneProfit).sort((a, b) => b[1] - a[1])[0];
+  const rows = [[say('endCaptain'), S.name], [say('endDays'), say('daysV', { d: S.day })], [say('endVoyages'), say('voyagesV', { n: S.stats.voyages })],
+    [say('endNw'), say('ducats', { v: fmt(netWorth()) })],
+    [say('endBest'), best ? say('routeV', { r: best[0], v: fmt(best[1]) }) : say('none')]];
+  rows.forEach((r, i) => { text(r[0], x + pad, y + 156 + i * 22, 12, t.soft, 'left'); text(r[1], x + w - pad, y + 156 + i * 22, 13, t.text, 'right', SANS, 600); });
+  btn(x + w - pad - 160, y + h - 52, 160, 40, say(kind === 'win' ? 'againWin' : 'again'), () => { reset(); S.name = S.name; scene = 'play'; }, { on: true, size: 15 });
+  text(say(kind === 'win' ? 'enterAgain' : 'rOrEnter'), x + pad, y + h - 32, 11, t.soft, 'left');
+}
+const scenes = {
+  figures: {
+    update(dt) { state.t += dt; },
+    draw() {
+      ctx.save(); ctx.scale(W / 1280, H / 720); // drawn on the old 1280 x 720 sheet
+      paperBg(); text('figures', 1280 / 2, 36, 26, C.ink, 'center', SERIF);
+      [1, 2, 3].forEach((t, i) => { ship(150 + i * 200, 130, 1.3, t, false); text(say('figCaravel', { t }), 150 + i * 200, 200, 15, C.ink); });
+      shield(960, 120, 1.3); text(say('figShield'), 960, 200, 15, C.ink);
+      ROWS.forEach((r, i) => { const x = 50 + (i % 16) * 78, y = 262 + Math.floor(i / 16) * 92; icon(r, x, y, 1.7); text(GN[r], x, y + 40, 13, C.ink); });
+      ITEMS.forEach((it, i) => { itemFig(it.id, 160 + i * 220, 630); text(it.n, 160 + i * 220, 672, 13, C.ink); });
+      PK.slice(0, 4).forEach((p, i) => { glyph(p, 140 + i * 260, 500); text(PORTS[p].n, 140 + i * 260, 545, 15, C.ink); });
+      compass(1160, 500, 44); text(say('figCompass'), 1160, 565, 15, C.ink);
+      ctx.restore();
+    },
+  },
+  title: {
+    update() { if (pressed('Enter')) (SAVED ? continueGame() : startGame()); },
+    draw() {
+      // the Mediterranean on the portolan behind, dimmed; the title on an ink panel
+      ui.b = []; frameBg(); ui.block = true;
+      const z0 = S.zoom, d0 = S.sel.dest; S.zoom = 9; S.sel.dest = null; cam.x = 16; cam.y = -SEA.mercY(39); cam.jump = true;
+      drawMap(); S.zoom = z0; S.sel.dest = d0; cam.jump = true; ui.block = false;
+      ctx.fillStyle = 'rgba(36,30,26,0.45)'; ctx.fillRect(0, 0, W, H);
+      const cx = W / 2 + 20, pw = 460, t = panel(cx - pw / 2, 16, pw, H - 32, 'title');
+      shield(cx, 56, 0.4);
+      // after play: one button per language pack, top right of the panel
+      Object.values(LANGS).forEach((L, i, all) => btn(cx + pw / 2 - 14 - (all.length - i) * 70 + 6, 30, 64, 24, L.label,
+        () => { if (L.code !== LANG.code) setLang(L.code); }, { on: L.code === LANG.code, size: 11 }));
+      text(say('gameName'), cx, 106, 44, t.text, 'center', SERIF); text(say('subtitle'), cx, 144, 18, t.soft, 'center', SERIF, 700);
+      text(say('era'), cx, 170, 12, T.spec, 'center', SANS, 600);
+      wrap(say('blurb'), pw - 60, 12)
+        .forEach((l, i) => text(l, cx, 198 + i * 18, 12, t.soft, 'center'));
+      placeInput(!SAVED || newArm); // the captain's name belongs to a new voyage only
+      if (SAVED) { // after play: a saved voyage comes first; a new one takes a second tap, since it erases the save
+        btn(cx - 170, 316, 160, 38, say('continueBtn'), continueGame, { on: true, size: 15 });
+        btn(cx + 10, 316, 160, 38, say(newArm ? 'newSure' : 'newBtn'), () => { if (newArm) startGame(); else newArm = true; }, { size: newArm ? 12 : 15 });
+        text(newArm ? say('saveNew') : saveSummary(SAVED), cx, 366, 10, newArm ? T.danger : t.soft, 'center', SANS, 400, pw - 40);
+      } else {
+        btn(cx - 80, 316, 160, 38, say('startBtn'), startGame, { on: true, size: 15 });
+        text(say('titleHint'), cx, 366, 10, t.soft, 'center');
+      }
+    },
+  },
+  play: {
+    update(dt) {
+      placeInput(false);
+      if (S.toast) { S.toast.t -= dt; if (S.toast.t <= 0) S.toast = null; }
+      if (S.gainFx) { S.gainFx.t -= dt; if (S.gainFx.t <= 0) S.gainFx = null; }
+      if (S.fade > 0) S.fade -= dt;
+      if (S.ending && !S.modal) { dropSave(); scene = S.ending.kind === 'win' ? 'results' : 'over'; return; }
+      state.t += dt;
+      saveT += dt; if (saveT >= tune.autosave_seconds) { saveT = 0; saveGame(); }
+      if (S.modal) {
+        const m = S.modal;
+        if (m.type === 'event') m.ev.choices.forEach((c, i) => { if (pressed('Digit' + (i + 1))) c.fn(); });
+        else if (pressed('Space') || pressed('Enter')) modalNext();
+        return;
+      }
+      if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
+      if (S.mode === 'sail') {
+        const v = S.voy;
+        if (pressed('ArrowUp') || pressed('KeyW')) v.sail = 'full';
+        if (pressed('ArrowDown') || pressed('KeyS')) v.sail = 'half';
+        if (pressed('Space')) v.anchor = !v.anchor;
+        ['Digit1', 'Digit2', 'Digit3', 'Digit4'].forEach((k, i) => { if (pressed(k)) S.speed = 2 ** i; });
+        if (pressed('Equal') || pressed('NumpadAdd')) zoomBy(1.6);
+        if (pressed('Minus') || pressed('NumpadSubtract')) zoomBy(1 / 1.6);
+        if (pressed('Enter')) { arrive(nearPort(v)); if (S.mode !== 'sail') return; }
+        // time at 1, 2, 4 or 8 times: the same steps, run more often, so the coast still stops the ship
+        for (let n = 0; n < S.speed; n++) {
+          steer(v, dt);
+          if (nearPort(v)) { arrive(nearPort(v)); if (S.mode !== 'sail') return; } // reaching a port's circle enters it
+          v.timer += dt;
+          if (v.timer >= tune.day_seconds) { v.timer -= tune.day_seconds; voyageDay(); }
+          if (S.modal || S.ending) break; // an event stops the clock and the autopilot until it is answered
+        }
+        return;
+      }
+      if (S.pick) { // the chart at port: arrows pan it
+        const pan = 120 / S.zoom * dt * 4;
+        if (down.has('ArrowLeft')) cam.x = SEA.wrap(cam.x - pan); if (down.has('ArrowRight')) cam.x = SEA.wrap(cam.x + pan);
+        if (down.has('ArrowUp')) cam.y -= pan; if (down.has('ArrowDown')) cam.y += pan;
+        if (pressed('Equal') || pressed('NumpadAdd')) zoomBy(1.6);
+        if (pressed('Minus') || pressed('NumpadSubtract')) zoomBy(1 / 1.6);
+        if (pressed('Space')) { S.pick = false; depart(); }
+        return;
+      }
+      ['Digit1', 'Digit2', 'Digit3', 'Digit4'].forEach((k, i) => { if (pressed(k)) S.tab = i; });
+      if (S.tab === 0) {
+        const rows = marketRows(); S.sel.row = Math.min(S.sel.row, rows.length - 1);
+        if (pressed('ArrowUp')) S.sel.row = (S.sel.row + rows.length - 1) % rows.length;
+        if (pressed('ArrowDown')) S.sel.row = (S.sel.row + 1) % rows.length;
+        const step = down.has('ShiftLeft') || down.has('ShiftRight') ? 5 : 1;
+        if (pressed('ArrowRight')) adj(rows[S.sel.row], step);
+        if (pressed('ArrowLeft')) adj(rows[S.sel.row], -step);
+        if (pressed('Enter')) confirmTrade();
+      }
+      if (pressed('KeyM')) { S.pick = true; cam.x = PXY[S.loc].x; cam.y = PXY[S.loc].y; cam.jump = true; S.zoom = Math.min(S.zoom, 14); }
+      if (pressed('KeyN')) { // the next nearest open port
+        const ds = nearestPorts(6);
+        const i = ds.indexOf(S.sel.dest); if (ds.length) S.sel.dest = ds[(i + 1) % ds.length];
+      }
+      if (pressed('Space')) depart();
+    },
+    draw() {
+      ui.b = []; drawPlay();
+      if (S.t < 0.6) { ctx.globalAlpha = 1 - S.t / 0.6; ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; } // the title fades into the port
+    },
+  },
+  pause: {
+    update() { if (pressed('KeyP') || pressed('Escape')) scene = 'play'; },
+    draw() {
+      ui.b = []; drawPlay(true); ctx.fillStyle = 'rgba(20,16,13,0.6)'; ctx.fillRect(0, 0, W, H);
+      const w = 560, x = (W - w) / 2 + 20, t = panel(x, 60, w, 270, 'modal');
+      text(say('pauseT'), x + 24, 88, 20, t.text, 'left', SERIF);
+      CONTROLS.forEach((c, i) => wrap(c, w - 48, 12).forEach((l, j) => text(l, x + 24, 124 + i * 44 + j * 17, 12, t.soft, 'left')));
+      btn(x + w - 184, 270, 160, 40, say('back'), () => { scene = 'play'; }, { on: true, size: 15 });
+      btn(x + 24, 270, 190, 40, say('toTitle'), toTitle, { size: 13 });
+    },
+  },
+  over: {
+    update() { if (pressed('KeyR') || pressed('Enter')) { reset(); scene = 'play'; } },
+    draw() { ui.b = []; endCard('over'); },
+  },
+  results: {
+    update() { if (pressed('Enter')) { reset(); scene = 'play'; } },
+    draw() { ui.b = []; endCard('win'); },
+  },
+};
+
+// ---- Loop: fixed step, frame time clamped ---------------------------------------------
+function step() {
+  scenes[scene].update(STEP); hit.clear();
+}
+let last, acc = 0, ALPHA = 1;
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now;
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP;
+  drawFrame();
+}
+function drawFrame() { scenes[scene].draw(); }
+function frame() { tick(); requestAnimationFrame(frame); }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive (?manual=1 stops the loop; players never see it) ----
+window.game = {
+  get scene() { return scene; },
+  get state() { return state; },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; },
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(); }
+  },
+};
+
+reset();
+SAVED = readSave();
+scene = params.get('scene') || 'title';
+last = clock.now();
+if (params.get('manual') === '1') drawFrame();
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>
