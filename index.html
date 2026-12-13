@@ -16,14 +16,10 @@
   @font-face { font-family: FalierSerif; font-weight: 800; src: url(vendor/fonts/FalierSerif-ExtraBold.woff2) format('woff2'); }
   html, body { margin: 0; height: 100%; background: #241E1A; overflow: hidden; touch-action: manipulation; }
   canvas { display: block; margin: 0 auto; }
-  #nameIn { position: absolute; display: none; box-sizing: border-box; background: #3A3029; color: #F1E6CC;
-    border: 1px solid #4A3E33; border-radius: 8px; padding: 0 10px; text-align: center; outline: none;
-    font-family: FalierSans, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; font-weight: 600; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
-<input id="nameIn" maxlength="12" placeholder="선장의 이름" autocomplete="off">
 <script src="config.js"></script>
 <script src="theme.js"></script>
 <script src="ports.js"></script>
@@ -55,7 +51,6 @@ function say(k, v = {}) {
 /** Switch language: reloads the page with ?lang=code, keeping the other parameters. */
 function setLang(code) { params.set('lang', code); location.search = params.toString(); }
 document.documentElement.lang = LANG.code; document.title = say('title');
-document.getElementById('nameIn').placeholder = say('captainPh');
 const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
 const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
 // After play: laid out for a phone held sideways (844 x 390, the size of a common phone in landscape).
@@ -95,7 +90,6 @@ const win = name => Object.assign({}, T.base, T.windows[name] || {});
 // ---- Screen ---------------------------------------------------------------------------
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const nameIn = document.getElementById('nameIn');
 function fit() {
   const k = Math.min(innerWidth / W, innerHeight / H);
   const r = k * (devicePixelRatio || 1);
@@ -190,7 +184,7 @@ const pressed = code => hit.has(code);
 addEventListener('keydown', e => {
   if (e.isComposing) return;
   if (!e.repeat) { down.add(e.code); hit.add(e.code); }
-  if (e.target !== nameIn && (e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault();
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
 addEventListener('keyup', e => down.delete(e.code));
 addEventListener('blur', () => down.clear());
@@ -305,6 +299,33 @@ const TIERN = LANG.tiers;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => Math.round(n).toLocaleString('en-US');
 
+// ---- The captain (after play): Carlo, the sword, or Elena, the ledger. Picked, not named. ----
+// Name and lines come from the language pack (so they follow the language); force and trade from config.js.
+const HEROES = ['carlo', 'elena'];
+const HERO_IMG = { carlo: 'assets/characters/carlo.jpg', elena: 'assets/characters/elena.jpg' };
+const heroInfo = h => (LANG.heroes || LANGS.ko.heroes)[h];
+const capName = () => heroInfo(S.hero)[0];
+const forceOf = h => tune[h + '_force'], tradeOf = h => tune[h + '_trade'];
+/** Points above (or below, negative) the middle: what a stat changes. */
+const forceD = () => forceOf(S.hero) - tune.stat_mid, tradeD = () => tradeOf(S.hero) - tune.stat_mid;
+const forceFlee = () => forceD() * tune.force_flee;               // added to the chance to outrun pirates
+const forceLossMul = () => Math.max(0, 1 - forceD() * tune.force_loss); // times the cargo pirates take
+const intelMul = () => Math.max(0, 1 - tradeD() * tune.trade_intel);    // times a merchant's quote price
+const intelCost = () => Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost * intelMul()));
+const PORTRAIT = {}; // two small pictures, loaded once
+function portrait(h) {
+  if (!(h in PORTRAIT)) { PORTRAIT[h] = null; const im = new Image(); im.onload = () => { PORTRAIT[h] = im; }; im.src = HERO_IMG[h]; }
+  return PORTRAIT[h];
+}
+/** A portrait cropped to fill x, y, w, h from the top (the faces sit in the upper part). */
+function drawPortrait(h, x, y, w, ht, r = 8) {
+  const im = portrait(h);
+  ctx.save(); rr(x, y, w, ht, r); ctx.clip();
+  if (im) { const s = Math.max(w / im.width, ht / im.height); ctx.drawImage(im, x + (w - im.width * s) / 2, y, im.width * s, im.height * s); }
+  else { ctx.fillStyle = T.backdrop; ctx.fillRect(x, y, w, ht); }
+  ctx.restore();
+}
+
 // ---- State ------------------------------------------------------------------------------
 let scene, state, S;
 const capOf = t => tune['cap' + t];
@@ -318,7 +339,7 @@ const dateStr = () => dateOf(S.day);
 function reset() {
   seed = Number(params.get('seed')) || CONFIG.seed;
   S = state = {
-    t: 0, score: 0, gained: '', name: S && S.name ? S.name : say('defaultName'),
+    t: 0, score: 0, gained: '', hero: S && S.hero ? S.hero : 'carlo',
     day: 0, loc: 'venice', mode: 'port', tier: 1, fatigue: 0, cash: tune.start_cash, debt: tune.start_debt,
     dur: durMax(1), crew: crewMax(1), food: tune.start_food, water: tune.start_water,
     hold: {}, cost: {}, pend: {},
@@ -341,7 +362,7 @@ function logLine(s) { S.log.push(s); if (S.log.length > 5) S.log.shift(); }
 
 // ---- Save: after play, the voyage keeps itself between visits, and when a phone puts the game away ----
 const SAVE_KEY = 'falier.save.1';
-let SAVED = null, saveT = 0, newArm = false; // the save the title offers; the new-voyage button's first tap
+let SAVED = null, saveT = 0; // the save the title offers; time since the last autosave
 /** Writes the voyage to localStorage. Skipped while an event waits on its choice (its choices are
  *  functions, and skipping also keeps an event from being dodged by reloading) and after the end. */
 function saveGame() {
@@ -367,13 +388,13 @@ function loadGame(d) {
 /** The title's line about the saved voyage: captain, date, and where the ship is. */
 function saveSummary(d) {
   const s = d.S, where = s.voy ? `${PORTS[s.voy.from].n} → ${PORTS[s.voy.to].n}` : PORTS[s.loc].n;
-  return say('saveLine', { name: s.name, date: dateOf(s.day), port: where });
+  return say('saveLine', { name: heroInfo(s.hero || 'carlo')[0], date: dateOf(s.day), port: where });
 }
 function continueGame() {
   const d = readSave(); if (!d) { SAVED = null; return; }
-  loadGame(d); scene = 'play'; nameIn.blur(); nameIn.style.display = 'none';
+  loadGame(d); scene = 'play';
 }
-function toTitle() { saveGame(); SAVED = readSave(); newArm = false; scene = 'title'; }
+function toTitle() { saveGame(); SAVED = readSave(); scene = 'title'; }
 // a phone may close the game at any moment once it is put away: save then, and pause
 function putAway() {
   if (scene !== 'play' && scene !== 'pause') return;
@@ -437,7 +458,7 @@ function rollRumor() {
 }
 function snap(p) { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); S.known[p] = { day: S.day, prices: pr }; }
 function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level)); }
-const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p));
+const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - tradeD() * tune.trade_fee);
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
 const slotsFor = (food, water) => Math.ceil(food / tune.ups) + Math.ceil(water / tune.ups);
 const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
@@ -756,13 +777,15 @@ function triggerEvent(forced) {
   }
   let ev;
   if (kind === 'pirate') {
-    const pf = Math.min(0.95, (w.k === 'fair' ? tune.flee_fair : w.k === 'cross' ? tune.flee_cross : tune.flee_head) + luck() * tune.luck_flee);
+    // the captain's force: a better (or worse) chance to outrun them, and less (or more) cargo taken
+    const pf = clamp((w.k === 'fair' ? tune.flee_fair : w.k === 'cross' ? tune.flee_cross : tune.flee_head) + luck() * tune.luck_flee + forceFlee(), 0.05, 0.95);
+    const hp = h * forceLossMul(), pl = Math.min(1, tune.pirate_loss * hp), tl = Math.min(1, tune.tribute_loss * hp);
     ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, luck: luck() ? say('pirateLuck', { n: luck() }) : '', pct: Math.round(pf * 100), half: hn }), choices: [
-      { label: say('flee'), note: say('fleeNote', { pct: Math.round(tune.pirate_loss * h * 100) }), fn: () => {
+      { label: say('flee'), note: say('fleeNote', { pct: Math.round(pl * 100) }), fn: () => {
         if (rng() < pf) return done(say('fledT'), [say('fled')]);
-        done(say('caughtT'), [say('caught'), ...cargoLoss(tune.pirate_loss * h)]); } },
-      { label: say('tribute'), note: say('tributeNote', { pct: Math.round(tune.tribute_loss * h * 100) }), fn: () => {
-        done(say('tributeT'), [say('tributeLine'), ...cargoLoss(tune.tribute_loss * h)]); } },
+        done(say('caughtT'), [say('caught'), ...cargoLoss(pl)]); } },
+      { label: say('tribute'), note: say('tributeNote', { pct: Math.round(tl * 100) }), fn: () => {
+        done(say('tributeT'), [say('tributeLine'), ...cargoLoss(tl)]); } },
     ] };
   } else if (kind === 'storm') {
     const d1 = lossN(tune.storm_dur, h), dl = lossN(2, h);
@@ -796,7 +819,7 @@ function modalNext() { S.modal = null; if (S.voy) S.voy.timer = 0; }
 
 // ---- Info and upkeep actions ----------------------------------------------------------------
 function buyIntel(p) {
-  const c = Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost));
+  const c = intelCost();
   if (S.mode !== 'port' || S.cash < c || S.actions <= 0) return;
   S.cash -= c; S.led.spend += c;
   const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]);
@@ -1161,7 +1184,7 @@ function topBar() {
   ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, TOPH); ctx.fillStyle = t.line; ctx.fillRect(0, TOPH - 1, W, 1);
   shield(SAFE + 10, 21, 0.24);
   text(dateStr(), SAFE + 34, 13, 15, t.text, 'left', SERIF);
-  text(say('topSub', { season: SEASN[seasonIdx()], m: Math.floor(S.day / 30) + 1, name: S.name }), SAFE + 34, 30, 11, t.soft, 'left');
+  text(say('topSub', { season: SEASN[seasonIdx()], m: Math.floor(S.day / 30) + 1, name: capName() }), SAFE + 34, 30, 11, t.soft, 'left');
   let x = W - 66;
   const money = (l, v, c) => { const vw = measure(v, 15, SANS, 700); text(v, x, 20, 15, c, 'right', SANS, 700); text(l, x - vw - 4, 21, 11, t.soft, 'right'); x -= vw + measure(l, 11) + 18; };
   money(say('netWorth'), fmt(netWorth()), netWorth() < 0 ? T.danger : t.text);
@@ -1474,8 +1497,10 @@ function drawShipTab(x0, y0, t) {
     text(label, x, y, 12, t.soft, 'left'); num(val, x + 108, y, 13, warn ? T.danger : t.text);
     if (bt) btn(x + 118, y - 14, CW - 118, 28, ...bt); else if (note) text(note, x + 118, y, 11, warn ? T.danger : t.soft, 'left');
   };
-  text(say('captain', { name: S.name }), x0, y0 + 8, 15, t.text, 'left', SERIF);
-  text(say('shipLine', { ship: TIERN[S.tier - 1], tier: S.tier, cap: capOf(S.tier), luck: luck() }), x0, y0 + 28, 11, t.soft, 'left');
+  // after play: the captain's portrait beside the name, with force and trade
+  drawPortrait(S.hero, x0, y0 - 8, 28, 42, 5);
+  text(say('captain', { name: capName() }), x0 + 36, y0 + 8, 15, t.text, 'left', SERIF);
+  text(say('statLine', { force: forceOf(S.hero), trade: tradeOf(S.hero) }) + ' · ' + say('shipLine', { ship: TIERN[S.tier - 1], tier: S.tier, cap: capOf(S.tier), luck: luck() }), x0 + 36, y0 + 28, 11, t.soft, 'left', SANS, 400, CW - 36);
   const rd = durMax(S.tier) - S.dur;
   row(x0, y0 + 62, say('rowDur'), `${S.dur}/${durMax(S.tier)}`, '', [rd > 0 ? say('repair', { c: fmt(rd * tune.repair_cost) }) : say('noRepair'), repair, { dis: dis || rd <= 0 || S.cash < rd * tune.repair_cost, size: 12 }], S.dur <= 2);
   row(x0, y0 + 98, say('rowCrew'), `${S.crew}/${crewMax(S.tier)}`, say('mateLine', { mate: S.mate ? MATES[S.mate].n : say('none') }), null, S.crew < crewMax(S.tier));
@@ -1539,10 +1564,10 @@ function drawTavern(x0, y0, t) {
   const rx = x0 + LW + 26, RWd = 670 - LW - 26, cw = 62, lw = RWd - cw * 4;
   ink(t.line, 1); ctx.beginPath(); ctx.moveTo(rx - 13, y0 + 2); ctx.lineTo(rx - 13, y0 + 218); ctx.stroke();
   text(say('intelH'), rx, y0 + 6, 13, t.text, 'left', SANS, 600);
-  text(say('intelNote', { pct: Math.round(tune.intel_cost * 100), d: tune.intel_days }), rx + measure(say('intelH'), 13, SANS, 600) + 12, y0 + 6, 10, t.soft, 'left');
+  text(say('intelNote', { pct: +(tune.intel_cost * intelMul() * 100).toFixed(1), d: tune.intel_days }), rx + measure(say('intelH'), 13, SANS, 600) + 12, y0 + 6, 10, t.soft, 'left');
   const cols = [S.loc, ...nearestPorts(3)];
   const goods = GOODS.filter(g => S.hold[g] > 0 || cols.some(p => SUPPLY[p].includes(g))).slice(0, 7);
-  const views = cols.map(intelView), c = Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost));
+  const views = cols.map(intelView), c = intelCost();
   cols.forEach((p, i) => {
     const cx = rx + lw + i * cw + cw / 2, v = views[i];
     text(PORTS[p].n, cx, y0 + 26, 11, S.loc === p ? t.text : t.soft, 'center', SANS, 600);
@@ -1742,15 +1767,38 @@ function drawPlay(forceBlock) {
   if (S.fade > 0) { ctx.globalAlpha = clamp(S.fade / 0.45, 0, 1); ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   ui.block = false; if (S.modal) drawModal();
 }
-function startGame() {
-  const nm = nameIn.value.trim(); reset(); S.name = nm || say('defaultName'); scene = 'play'; nameIn.blur(); nameIn.style.display = 'none';
-  newArm = false; SAVED = null; saveT = 0; saveGame(); // the new voyage replaces the old save at once
+function startGame(h) {
+  reset(); S.hero = h; scene = 'play';
+  SAVED = null; saveT = 0; saveGame(); // the new voyage replaces the old save at once
 }
-function placeInput(show) {
-  if (!show) { nameIn.style.display = 'none'; return; }
-  const r = canvas.getBoundingClientRect(), k = r.width / W;
-  nameIn.style.display = 'block'; nameIn.style.left = (r.left + (W / 2 + 20 - 110) * k) + 'px'; nameIn.style.top = (r.top + 266 * k) + 'px';
-  nameIn.style.width = 220 * k + 'px'; nameIn.style.height = 36 * k + 'px'; nameIn.style.fontSize = 15 * k + 'px';
+let pickSel = 'carlo'; // the card chosen on the pick screen
+function toPick() { pickSel = S.hero || 'carlo'; scene = 'pick'; }
+/** The two lines saying what a captain's force and trade change, each with its colour. */
+function heroEffects(h) {
+  const fd = forceOf(h) - tune.stat_mid, td = tradeOf(h) - tune.stat_mid;
+  return [
+    [say(fd >= 0 ? 'forceUp' : 'forceDown', { flee: Math.round(Math.abs(fd) * tune.force_flee * 100), loss: Math.round(Math.abs(fd) * tune.force_loss * 100) }), fd >= 0 ? T.gain : T.danger],
+    [say(td >= 0 ? 'tradeUp' : 'tradeDown', { fee: +(Math.abs(td) * tune.trade_fee * 100).toFixed(1), intel: Math.round(Math.abs(td) * tune.trade_intel * 100) }), td >= 0 ? T.gain : T.danger],
+  ];
+}
+/** One captain's card on the pick screen: portrait, name, a few lines, force and trade. */
+function heroCard(h, x, y, w, ht) {
+  const on = pickSel === h, t = panel(x, y, w, ht, 'modal'), [name, epithet, bio] = heroInfo(h);
+  drawPortrait(h, x + 12, y + 12, 120, 180);
+  const tx = x + 146, tw = w - 158;
+  text(name, tx, y + 32, 18, t.text, 'left', SERIF, 800, tw);
+  text(epithet, tx, y + 54, 12, T.spec, 'left', SANS, 600, tw);
+  wrap(bio, tw, 11).slice(0, 3).forEach((l, i) => text(l, tx, y + 78 + i * 16, 11, t.soft, 'left'));
+  [[say('statForce'), forceOf(h)], [say('statTrade'), tradeOf(h)]].forEach(([lab, v], r) => {
+    const sy = y + 140 + r * 22;
+    text(lab, tx, sy, 12, t.text, 'left', SANS, 600);
+    for (let i = 0; i < 10; i++) { ctx.fillStyle = i < v ? T.spec : t.line; ctx.fillRect(tx + 40 + i * 11, sy - 8, 8, 8); }
+    num(String(v), tx + tw, sy, 12, t.text);
+  });
+  heroEffects(h).forEach(([s, c], i) => text(s, x + 12, y + 212 + i * 16, 10, c, 'left', SANS, 600, w - 24));
+  if (on) { rr(x - 3, y - 3, w + 6, ht + 6, 11); ctx.strokeStyle = T.spec; ctx.lineWidth = 3; ctx.stroke(); }
+  else { ctx.fillStyle = 'rgba(20,16,13,0.35)'; rr(x, y, w, ht, 8); ctx.fill(); }
+  hitArea(x, y, w, ht, () => { pickSel = h; });
 }
 function endCard(kind) {
   const m0 = S.modal; S.modal = null; drawPlay(true); S.modal = m0; ctx.fillStyle = 'rgba(20,16,13,0.6)'; ctx.fillRect(0, 0, W, H);
@@ -1759,11 +1807,11 @@ function endCard(kind) {
   text(e.title, x + pad + 40, y + 32, 22, kind === 'win' ? T.gain : T.danger, 'left', SERIF);
   const ls = wrap(e.text, w - pad * 2, 12); ls.slice(0, 4).forEach((l, i) => text(l, x + pad, y + 70 + i * 18, 12, t.text, 'left'));
   const best = Object.entries(S.laneProfit).sort((a, b) => b[1] - a[1])[0];
-  const rows = [[say('endCaptain'), S.name], [say('endDays'), say('daysV', { d: S.day })], [say('endVoyages'), say('voyagesV', { n: S.stats.voyages })],
+  const rows = [[say('endCaptain'), capName()],[say('endDays'), say('daysV', { d: S.day })], [say('endVoyages'), say('voyagesV', { n: S.stats.voyages })],
     [say('endNw'), say('ducats', { v: fmt(netWorth()) })],
     [say('endBest'), best ? say('routeV', { r: best[0], v: fmt(best[1]) }) : say('none')]];
   rows.forEach((r, i) => { text(r[0], x + pad, y + 156 + i * 22, 12, t.soft, 'left'); text(r[1], x + w - pad, y + 156 + i * 22, 13, t.text, 'right', SANS, 600); });
-  btn(x + w - pad - 160, y + h - 52, 160, 40, say(kind === 'win' ? 'againWin' : 'again'), () => { reset(); S.name = S.name; scene = 'play'; }, { on: true, size: 15 });
+  btn(x + w - pad - 160, y + h - 52, 160, 40, say(kind === 'win' ? 'againWin' : 'again'), () => { reset(); scene = 'play'; }, { on: true, size: 15 });
   text(say(kind === 'win' ? 'enterAgain' : 'rOrEnter'), x + pad, y + h - 32, 11, t.soft, 'left');
 }
 const scenes = {
@@ -1782,7 +1830,7 @@ const scenes = {
     },
   },
   title: {
-    update() { if (pressed('Enter')) (SAVED ? continueGame() : startGame()); },
+    update() { if (pressed('Enter')) (SAVED ? continueGame() : toPick()); },
     draw() {
       // the Mediterranean on the portolan behind, dimmed; the title on an ink panel
       ui.b = []; frameBg(); ui.block = true;
@@ -1798,20 +1846,35 @@ const scenes = {
       text(say('era'), cx, 170, 12, T.spec, 'center', SANS, 600);
       wrap(say('blurb'), pw - 60, 12)
         .forEach((l, i) => text(l, cx, 198 + i * 18, 12, t.soft, 'center'));
-      placeInput(!SAVED || newArm); // the captain's name belongs to a new voyage only
-      if (SAVED) { // after play: a saved voyage comes first; a new one takes a second tap, since it erases the save
+      if (SAVED) { // after play: a saved voyage comes first; a new one goes to the pick screen, which warns
         btn(cx - 170, 316, 160, 38, say('continueBtn'), continueGame, { on: true, size: 15 });
-        btn(cx + 10, 316, 160, 38, say(newArm ? 'newSure' : 'newBtn'), () => { if (newArm) startGame(); else newArm = true; }, { size: newArm ? 12 : 15 });
-        text(newArm ? say('saveNew') : saveSummary(SAVED), cx, 366, 10, newArm ? T.danger : t.soft, 'center', SANS, 400, pw - 40);
+        btn(cx + 10, 316, 160, 38, say('newBtn'), toPick, { size: 15 });
+        text(saveSummary(SAVED), cx, 366, 10, t.soft, 'center', SANS, 400, pw - 40);
       } else {
-        btn(cx - 80, 316, 160, 38, say('startBtn'), startGame, { on: true, size: 15 });
+        btn(cx - 80, 316, 160, 38, say('startBtn'), toPick, { on: true, size: 15 });
         text(say('titleHint'), cx, 366, 10, t.soft, 'center');
       }
     },
   },
+  // after play: pick the captain, Carlo (force) or Elena (trade)
+  pick: {
+    update() {
+      if (pressed('ArrowLeft') || pressed('ArrowRight')) pickSel = pickSel === 'carlo' ? 'elena' : 'carlo';
+      if (pressed('Enter')) startGame(pickSel);
+      if (pressed('Escape')) scene = 'title';
+    },
+    draw() {
+      ui.b = []; frameBg(); ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H);
+      const cx = W / 2 + 20, cw = 330, gap = 18, y = 46, ht = 246;
+      text(say('pickT'), cx, 28, 18, C.paper, 'center', SERIF, 800);
+      HEROES.forEach((h, i) => heroCard(h, cx - cw - gap / 2 + i * (cw + gap), y, cw, ht));
+      btn(cx - cw - gap / 2, 310, 120, 38, say('pickBack'), () => { scene = 'title'; }, { size: 13 });
+      btn(cx - 110, 310, 220, 38, say('pickGo'), () => startGame(pickSel), { on: true, size: 15 });
+      text(SAVED ? say('saveNew') : say('pickHint'), cx, 368, 10, SAVED ? T.danger : C.deep, 'center', SANS, 400, 600);
+    },
+  },
   play: {
     update(dt) {
-      placeInput(false);
       if (S.toast) { S.toast.t -= dt; if (S.toast.t <= 0) S.toast = null; }
       if (S.gainFx) { S.gainFx.t -= dt; if (S.gainFx.t <= 0) S.gainFx = null; }
       if (S.fade > 0) S.fade -= dt;

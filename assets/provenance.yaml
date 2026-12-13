@@ -151,6 +151,18 @@
   model: "gpt_image_2_6"
   date: 2026-12-13
   ships: true
+# The two captains: made by the user in Genspark (realistic style; an anime-style pair also exists,
+# outside the game), 832x1248 PNG, converted to 512x768 JPG with sips.
+- path: assets/characters/carlo.jpg
+  origin: ai
+  tool: "Genspark, made by the user (male_real.png)"
+  date: 2026-12-13
+  ships: true
+- path: assets/characters/elena.jpg
+  origin: ai
+  tool: "Genspark, made by the user (female_real.png)"
+  date: 2026-12-13
+  ships: true
 # Fonts: subset to the 2,350 common Hangul syllables plus every character the game uses, and renamed
 # (FalierSans, FalierSerif) because the OFL keeps the original names for unmodified fonts only.
 - path: vendor/fonts/FalierSans-Regular.woff2

@@ -8,6 +8,18 @@ const K = (value, min, max, step) => ({ value, min, max, step });
 window.CONFIG = {
   seed: 1, // every gameplay random call reads rng(), seeded from this (or ?seed= in the address)
 
+  // ---- the captain (after play: pick Carlo or Elena instead of typing a name) ----
+  // Force and trade run 1-10; each point above stat_mid helps, each point below costs.
+  carlo_force: K(8, 1, 10, 1),             // Carlo: the sword
+  carlo_trade: K(3, 1, 10, 1),
+  elena_force: K(3, 1, 10, 1),             // Elena: the ledger
+  elena_trade: K(8, 1, 10, 1),
+  stat_mid: K(5, 1, 10, 1),                // the stat that neither helps nor costs
+  force_flee: K(0.05, 0, 0.15, 0.01),      // chance to outrun pirates, per force point
+  force_loss: K(0.08, 0, 0.2, 0.01),       // share less cargo lost to pirates (caught or tribute), per force point
+  trade_fee: K(0.006, 0, 0.02, 0.001),     // sale fee cut, per trade point
+  trade_intel: K(0.15, 0, 0.3, 0.01),      // share off the price of a merchant's quote, per trade point
+
   // ---- start ----
   start_cash: K(1000, 200, 5000, 50),      // ducats
   start_debt: K(800, 0, 5000, 50),         // ducats

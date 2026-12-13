@@ -42,8 +42,6 @@ LANGS.ko = {
   tabs: ['시장', '조선소', '상점', '술집'],
   compass: ['동', '남', '서', '북'],
   date: '{y}년 {m}월 {d}일',
-  defaultName: '카를로',
-  captainPh: '선장의 이름',
 
   riskLow: '잔잔', riskMid: '주의', riskHigh: '위험',
   rumourUp: '소문: {port}에 {good} 품귀 — 값이 뛰었다', rumourDown: '소문: {port}에 {good} 과잉 — 값이 떨어졌다',
@@ -169,7 +167,20 @@ LANGS.ko = {
   blurb: '1355년 반역으로 몰락한 가문의 마지막 혈족이, 향신료 무역이 기울던 지중해에서 배 한 척으로 가문을 다시 일으킨다.',
   startBtn: '출항 준비', titleHint: '손가락이나 마우스로 · P 일시정지 · ≡ 도움말',
   pauseT: '일시정지 · 도움말', back: '돌아가기',
-  continueBtn: '이어하기', newBtn: '새 항해', newSure: '한 번 더 누르면 새로 시작',
+  continueBtn: '이어하기', newBtn: '새 항해',
   saveLine: '저장된 항해 · {name} · {date} · {port}', saveNew: '새로 시작하면 저장된 항해가 지워집니다',
   toTitle: '저장하고 타이틀로',
+  // after play: the captain is picked, not typed
+  heroes: {
+    carlo: ['카를로 팔리에르', '가문의 검', '칼과 함께 자란 장남. 바다에서 해적을 두려워하지 않는다.'],
+    elena: ['엘레나 팔리에르', '가문의 장부', '장부와 함께 자란 장녀. 항구에서 한 푼도 허투루 넘기지 않는다.'],
+  },
+  pickT: '누가 가문을 일으킬 것인가', pickGo: '이 선장으로 출항', pickBack: '돌아가기',
+  pickHint: '카드를 눌러 고른다 · ←→ 고르기 · Enter 출항',
+  statForce: '무력', statTrade: '무역',
+  forceUp: '해적에게서 도망칠 확률 +{flee}%p · 빼앗기는 화물 −{loss}%',
+  forceDown: '해적에게서 도망칠 확률 −{flee}%p · 빼앗기는 화물 +{loss}%',
+  tradeUp: '판매 수수료 −{fee}%p · 시세 정보 −{intel}%',
+  tradeDown: '판매 수수료 +{fee}%p · 시세 정보 +{intel}%',
+  statLine: '무력 {force} · 무역 {trade}',
 };
