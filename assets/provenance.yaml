@@ -317,6 +317,18 @@
   model: "unknown (Genspark's music model)"
   date: 2026-12-13
   ships: true
+- path: assets/crest/crest.js
+  origin: ai
+  tool: "the user's painting crest_fallier.png (1024x1024), shrunk to 384px jpg q88 with sips and packed as a data URL; the game keys out the black ground at load"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: true
+- path: assets/crest/crest.jpg
+  origin: ai
+  tool: "the user's painting crest_fallier.png, shrunk with sips (the source of crest.js)"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: false
 - path: assets/title/title.js
   origin: ai
   tool: "the user's painting title_venice_sunset.png (1360x768, made from a prompt Claude wrote), re-encoded as a jpg at quality 72 with sips and packed as a data URL"
