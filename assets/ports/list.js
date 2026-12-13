@@ -10,6 +10,11 @@ window.PORT_ART = {
   // the Mediterranean: Higgsfield, 1920 x 824 (21:9), all in the style of venice.jpg
   venice: 'venice.jpg',
   ragusa: 'ragusa.jpg',
+  genoa: 'genoa.jpg',
+  ancona: 'ancona.jpg',
+  corfu: 'corfu.jpg',
+  marseille: 'marseille.jpg',
+  tunis: 'tunis.jpg',
   naples: 'naples.jpg',
   palermo: 'palermo.jpg',
   candia: 'candia.jpg',

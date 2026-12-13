@@ -26,6 +26,7 @@
 <script src="assets/world.js"></script>
 <script src="assets/ports/list.js"></script>
 <script src="assets/ships/ships.js"></script>
+<script src="assets/mapart.js"></script>
 <script src="sea.js"></script>
 <script src="lang/ko.js"></script>
 <script src="lang/en.js"></script>
@@ -317,7 +318,8 @@ function addCredit(n) { const was = S.credit; S.credit = clamp(S.credit + n, 0, 
 const intelCost = () => Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost));
 const PORTRAIT = {}; // small pictures, loaded once each, by file
 function portrait(h) {
-  const f = heroImg(h);
+  // the navigator speaks at sea, over the chart: his picture comes as a data URL (assets/mapart.js)
+  const f = h === 'npc_navigator' && window.MAP_ART ? MAP_ART.navigator : heroImg(h);
   if (!(f in PORTRAIT)) { PORTRAIT[f] = null; const im = new Image(); im.onload = () => { PORTRAIT[f] = im; }; im.src = f; }
   return PORTRAIT[f];
 }
@@ -912,7 +914,33 @@ function triggerEvent(forced) {
         S.crew = Math.max(1, S.crew - l2); done(say('feverSpreadT'), [say('feverSpread', { n: l2 })]); } },
     ] };
   }
+  ev.who = 'npc_navigator'; // the navigator brings the news of the sea
   S.modal = { type: 'event', ev };
+}
+/** The navigator asks before putting in at port k: enter it, or sail on (at the autopilot's
+ *  destination, sailing on drops anchor so the ship waits off the port). */
+function askDock(v, k) {
+  const P = PORTS[k];
+  S.modal = { type: 'event', ev: { who: 'npc_navigator', title: say('dockT', { port: P.n }),
+    body: say(k === v.to ? 'dockAskDest' : 'dockAsk', { port: P.n, days: v.days + 1 }), choices: [
+      { label: say('dockYes'), note: say('dockYesNote', { port: P.n }), fight: true, fn: () => { S.modal = null; arrive(k); } },
+      { label: say('dockNo'), note: say(k === v.to ? 'dockNoDest' : 'dockNoNote'), fn: () => { S.modal = null; v.skip = k; if (k === v.to) v.anchor = true; } },
+    ] } };
+}
+/** What the navigator says at sea, the most pressing thing first. */
+function navLine() {
+  const v = S.voy, days = supplyDays(), d = PORTS[v.to];
+  let dist = 0;
+  if (v.auto && v.path) { let px = v.x, py = v.y; for (const p of v.path.slice(v.wp)) { dist += SEA.km(SEA.latOf(py), px, SEA.latOf(p.y), p.x); px = p.x; py = p.y; } }
+  else dist = SEA.km(SEA.latOf(v.y), v.x, d.lat, d.lon);
+  const eta = Math.max(1, Math.ceil(dist / Math.max(30, v.spd)));
+  if (S.dur <= 2) return say('navHull');
+  if (days < eta) return say('navFood', { d: days, eta });
+  if (S.fatigue >= 70) return say('navTired');
+  if (v.anchor) return say('navAnchor');
+  if (windFor(v.hd).k === 'head') return say('navHead');
+  if (eta <= 1) return say('navNear', { port: d.n });
+  return say('navCalm', { port: d.n, d: eta });
 }
 function modalNext() {
   S.modal = null; if (!S.voy) return;
@@ -1191,6 +1219,8 @@ function shipTop(x, y, hd, sail, sc) {
     const L = tune.ship_len * sc, k = L / im.naturalHeight;
     ctx.save(); ctx.translate(x, y); ctx.rotate((hd + 90) * Math.PI / 180);
     if (sail === 'none') ctx.globalAlpha = 0.85;
+    // sat in the water: a soft shadow under the hull (canvas shadows ignore the rotation, so it always falls down-right)
+    ctx.shadowColor = 'rgba(30,40,38,0.45)'; ctx.shadowBlur = 6 * sc; ctx.shadowOffsetX = 2.5 * sc; ctx.shadowOffsetY = 3.5 * sc;
     ctx.drawImage(im, -im.naturalWidth * k / 2, -L / 2, im.naturalWidth * k, L);
     ctx.restore(); return;
   }
@@ -1244,10 +1274,60 @@ function pickPort(k) {
   v.to = k; v.path = null; v.auto = true; S.auto = true;
   S.toast = { text: say('destChanged', { port: PORTS[k].n }), t: 3 };
 }
+// after play: the chart painted like the port pictures (gouache on parchment), not flat
+// A port's medal: a round crop of its painting, or its region's (assets/mapart.js).
+const MEDAL = {};
+function medalOf(k) {
+  const M = (window.MAP_ART || {}).medals || {}, key = M[k] ? k : M['style:' + PORTS[k].style] ? 'style:' + PORTS[k].style : null;
+  if (!key) return null;
+  if (!MEDAL[key]) { MEDAL[key] = new Image(); MEDAL[key].src = M[key]; }
+  return MEDAL[key].complete && MEDAL[key].naturalWidth ? MEDAL[key] : null;
+}
+/** The port's painting in a gilt ring above its point, on a short pin. */
+function medal(im, x, y, r, dst) {
+  const cy = y - r - 7;
+  ink(TC.coast, 1.4); ctx.beginPath(); ctx.moveTo(x, y - 3); ctx.lineTo(x, cy + r); ctx.stroke();
+  ctx.save(); ctx.shadowColor = 'rgba(50,34,20,0.45)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2;
+  ctx.beginPath(); ctx.arc(x, cy, r + 2.5, 0, 6.283); ctx.fillStyle = dst ? TC.labelDest : TC.gilt; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, cy, r, 0, 6.283); ctx.clip(); ctx.drawImage(im, x - r, cy - r, r * 2, r * 2); ctx.restore();
+  ink(TC.coast, 1); ctx.beginPath(); ctx.arc(x, cy, r + 2.5, 0, 6.283); ctx.stroke();
+}
+/** A port with no painting yet: a town as old portolan charts drew one, a walled tower with a red pennant, in ink. */
+function townMark(x, y, sc) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ink(TC.coast, 1.2); ctx.fillStyle = TC.land;
+  ctx.beginPath(); ctx.rect(-11, -9, 22, 9); ctx.fill(); ctx.stroke(); // the wall
+  for (let i = -11; i < 11; i += 4.4) { ctx.beginPath(); ctx.rect(i, -12, 2.6, 3); ctx.fill(); ctx.stroke(); }
+  ctx.beginPath(); ctx.rect(-4, -22, 8, 13); ctx.fill(); ctx.stroke(); // the tower
+  ctx.beginPath(); ctx.moveTo(-5, -22); ctx.lineTo(0, -28); ctx.lineTo(5, -22); ctx.closePath(); ctx.fillStyle = TC.roof; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -28); ctx.lineTo(0, -35); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -35); ctx.lineTo(8, -33); ctx.lineTo(0, -31); ctx.closePath(); ctx.fillStyle = TC.route; ctx.fill();
+  ctx.restore();
+}
+/** Parchment grain, made once in code (no picture file): soft blotches and fibres. */
+let PAPER = null;
+function paper() {
+  if (PAPER) return PAPER;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
+  let h = 1234567; const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x9e3779b9 | 0) >>> 0) / 4294967296; // fixed, not the game's rng
+  for (let i = 0; i < 70; i++) { // blotches, drawn three times so the tile wraps
+    const x = rnd() * 256, y = rnd() * 256, r = 14 + rnd() * 46, a = 0.03 + rnd() * 0.05;
+    for (const dx of [-256, 0, 256]) for (const dy of [-256, 0, 256]) {
+      const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+      gr.addColorStop(0, `rgba(120,86,48,${a})`); gr.addColorStop(1, 'rgba(120,86,48,0)'); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+    }
+  }
+  g.strokeStyle = 'rgba(110,80,46,0.07)'; g.lineWidth = 0.7;
+  for (let i = 0; i < 260; i++) { const x = rnd() * 256, y = rnd() * 256, a = rnd() * 6.283, l = 3 + rnd() * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  return (PAPER = ctx.createPattern(c, 'repeat'));
+}
 function drawMap() {
   const sea = S.mode === 'sail' && S.voy, cv = camView(), z = cv.z;
   ctx.save(); ctx.beginPath(); ctx.rect(VX, VY, VW, VH); ctx.clip();
   ctx.fillStyle = TC.sea; ctx.fillRect(VX, VY, VW, VH);
+  // the open sea a shade deeper toward the middle of the view, as a wash dries darker at its centre
+  const wash = ctx.createRadialGradient(VX + VW / 2, VY + VH / 2, 40, VX + VW / 2, VY + VH / 2, Math.max(VW, VH) * 0.7);
+  wash.addColorStop(0, TC.seaDeep); wash.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = wash; ctx.fillRect(VX, VY, VW, VH);
   // the graticule: every 30° far out, every 10° close in
   const step = z < 8 ? 30 : 10;
   ink(TC.grid, 1); ctx.beginPath();
@@ -1264,11 +1344,25 @@ function drawMap() {
   }
   for (const off of offs) {
     ctx.save(); ctx.translate(VX + VW / 2, VY + VH / 2); ctx.scale(z, z); ctx.translate(-cv.x + off, -cv.y);
+    // shallows: pale bands along the coast, widest first, so the water lightens toward the shore
+    for (const [px, c] of [[16, TC.shoal1], [8, TC.shoal2], [3.5, TC.shoal3]]) { ctx.lineWidth = px / z; ctx.strokeStyle = c; ctx.stroke(LANDPATH); }
     ctx.fillStyle = TC.land; ctx.fill(LANDPATH, 'evenodd');
-    ctx.lineWidth = 1.2 / z; ctx.strokeStyle = TC.coast; ctx.stroke(LANDPATH);
+    // the land browns toward its coast (a band inside the shore), then a soft and a sharp ink line
+    ctx.save(); ctx.clip(LANDPATH, 'evenodd');
+    ctx.lineWidth = 9 / z; ctx.strokeStyle = TC.landEdge; ctx.stroke(LANDPATH);
+    ctx.lineWidth = 3.5 / z; ctx.strokeStyle = TC.landEdge; ctx.stroke(LANDPATH);
+    ctx.restore();
+    ctx.lineWidth = 3 / z; ctx.strokeStyle = TC.coastSoft; ctx.stroke(LANDPATH);
+    ctx.lineWidth = 1.1 / z; ctx.strokeStyle = TC.coast; ctx.stroke(LANDPATH);
     ctx.lineWidth = Math.max(1.5, Math.min(4, z / 20)) / z; ctx.strokeStyle = TC.sea; ctx.stroke(CANALPATH); // rivers up to inland ports
     ctx.restore();
   }
+  // parchment over sea and land alike, and the edges browned like an old sheet
+  const pat = paper(); // the grain moves with the chart as it pans
+  if (pat.setTransform) pat.setTransform(new DOMMatrix().translate(((VX + VW / 2 - cv.x * z) % 256 + 256) % 256, ((VY + VH / 2 - cv.y * z) % 256 + 256) % 256));
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = pat; ctx.fillRect(VX, VY, VW, VH); ctx.restore();
+  const vig = ctx.createRadialGradient(VX + VW / 2, VY + VH / 2, Math.min(VW, VH) * 0.45, VX + VW / 2, VY + VH / 2, Math.max(VW, VH) * 0.75);
+  vig.addColorStop(0, 'rgba(90,60,30,0)'); vig.addColorStop(1, TC.vignette); ctx.fillStyle = vig; ctx.fillRect(VX, VY, VW, VH);
   for (const s of rs) if (inView(s, 30)) rose(s.x, s.y, 20);
   // the planned route: at port the one to the picked port; at sea the autopilot's
   if (!sea && S.sel.dest && routeOf(S.loc, S.sel.dest)) routeLine(PXY[S.loc].x, PXY[S.loc].y, routeOf(S.loc, S.sel.dest).pts, TC.route, 2.5, [7, 5]);
@@ -1277,8 +1371,9 @@ function drawMap() {
   const here = sea ? null : S.loc, dest = sea ? S.voy.to : S.sel.dest, labels = z >= 14;
   for (const k of PK) {
     const s = toScr(PXY[k].x, PXY[k].y); if (!inView(s, 40)) continue;
-    const open = isOpen(k), cur = k === here, dst = k === dest;
-    if (z >= 30 && open) glyph(k, s.x, s.y - 20);
+    const open = isOpen(k), cur = k === here, dst = k === dest, md = open && z >= tune.medal_zoom ? medalOf(k) : null;
+    if (md) medal(md, s.x, s.y, z >= 30 ? 17 : 13, dst);
+    else if (open && z >= tune.medal_zoom) townMark(s.x, s.y - 4, z >= 30 ? 1 : 0.8);
     ctx.beginPath(); ctx.arc(s.x, s.y, open ? 4.5 : 3, 0, 6.283); ctx.fillStyle = cur ? TC.dotHere : open ? TC.dot : TC.closed; ctx.fill(); ink(dst ? TC.labelDest : TC.label, dst ? 2.5 : 1.3); ctx.stroke();
     if ((labels && (open || z >= 30)) || cur || dst) portLabel(PORTS[k].n, s.x + 9, s.y, dst, 'left', open); // closed ports' names wait for a closer look
     if (!(sea && S.modal)) hitArea(s.x - 12, s.y - 14, labels ? 76 : 28, 28, () => pickPort(k));
@@ -1893,6 +1988,13 @@ function drawSeaHud() {
   meterRow(160, say('mFatigue'), S.fatigue / 100, `${Math.round(S.fatigue)}`, S.fatigue >= 70);
   meterRow(178, say('mDur'), S.dur / durMax(S.tier), `${S.dur}`, S.dur <= 2);
   text(say('seaSub', { d: days, crew: S.crew }), gx + 12, 194, 10, days < eta ? T.danger : g.soft, 'left');
+  // after play: the navigator (the user's picture) and what he has to say
+  const n = panel(gx, 210, 184, 100, 'gauge');
+  drawPortrait('npc_navigator', gx + 8, 218, 56, 84, 6, 1.5);
+  text(say('navName'), gx + 72, 230, 11, T.spec, 'left', SANS, 700);
+  wrap(navLine(), 104, 11).slice(0, v.skip ? 2 : 4).forEach((l, i) => text(l, gx + 72, 249 + i * 15, 11, n.text, 'left'));
+  // a port waved past while the ship is still off it: put in after all (Enter does the same)
+  if (v.skip) btn(gx + 72, 280, 104, 24, say('dockBtn', { port: PORTS[v.skip].n }), () => arrive(v.skip), { on: true, size: 11 });
   // the commands
   const y = H - 46, h = 38;
   btn(SAFE, y, 88, h, say('autoSail'), () => setAuto(v, !v.auto), { on: v.auto, size: 14 });
@@ -1915,6 +2017,11 @@ function drawModal() {
     // the body, then (pirates) where the fight odds come from, then the choices
     const e = m.ev, body = wrap(e.body, tw, 12), wy = e.why ? 18 : 0, ch = 40, h = 58 + body.length * 18 + wy + 8 + e.choices.length * (ch + 6) + 12, y = Math.max(4, (H - h) / 2);
     const t = panel(x, y, w, h, 'modal');
+    if (e.who) { // who is speaking, beside the card
+      const pw = 120, ph = Math.min(180, Math.max(h, 150)); drawPortrait(e.who, x - pw - 10, y, pw, ph, 8);
+      ink(T.spec, 1.5); rr(x - pw - 10, y, pw, ph, 8); ctx.stroke();
+      text(say('navName'), x - pw / 2 - 10, y + ph + 14, 11, T.spec, 'center', SANS, 700);
+    }
     text(e.title, x + pad, y + 26, 20, t.text, 'left', SERIF);
     body.forEach((l, i) => text(l, x + pad, y + 54 + i * 18, 12, t.soft, 'left'));
     if (e.why) text(e.why, x + pad, y + 54 + body.length * 18, 11, T.spec, 'left', SANS, 600, tw);
@@ -2076,7 +2183,10 @@ const scenes = {
         // time at 1, 2, 4 or 8 times: the same steps, run more often, so the coast still stops the ship
         for (let n = 0; n < S.speed; n++) {
           steer(v, dt);
-          if (nearPort(v)) { arrive(nearPort(v)); if (S.mode !== 'sail') return; } // reaching a port's circle enters it
+          // after play: reaching a port's circle asks first (the navigator); a port waved past stays quiet until the ship leaves it
+          const np = nearPort(v);
+          if (np !== v.skip) v.skip = null;
+          if (np && np !== v.skip) { askDock(v, np); break; }
           v.timer += dt;
           if (v.timer >= tune.day_seconds) { v.timer -= tune.day_seconds; voyageDay(); }
           if (S.modal || S.ending) break; // an event stops the clock and the autopilot until it is answered

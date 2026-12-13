@@ -42,5 +42,8 @@ window.THEME = {
     rose: '#F7EEDA', roseInk: '#3B2A1C', roseNorth: '#B5442E', roseHalf: '#C9B48A',
     route: '#B5442E', label: '#3B2A1C', labelHalo: '#EFE3C6', labelDest: '#B5442E', closed: '#9A8B73',
     dot: '#F7EEDA', dotHere: '#B5442E', ship: '#3B2A1C', sail: '#F7EEDA', wake: 'rgba(59,42,28,0.4)', streak: 'rgba(59,42,28,0.22)',
+    // after play: painted like the port pictures, gouache on parchment
+    seaDeep: 'rgba(64,104,98,0.20)', shoal1: 'rgba(228,234,214,0.20)', shoal2: 'rgba(234,237,216,0.28)', shoal3: 'rgba(242,240,220,0.45)',
+    landEdge: 'rgba(150,108,58,0.16)', coastSoft: 'rgba(107,79,51,0.26)', vignette: 'rgba(92,62,32,0.30)', gilt: '#C9A24A', roof: '#B8735A',
   },
 };

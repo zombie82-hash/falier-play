@@ -118,6 +118,7 @@ window.CONFIG = {
   accel: K(1.5, 0.3, 5, 0.1),              // how fast speed follows sail and wind
   dock_km: K(30, 10, 120, 2),              // km from a port where the ship enters it
   ship_len: K(48, 20, 120, 2),             // the ship picture's length on screen at scale 1 (after play: pictures from above)
+  medal_zoom: K(24, 8, 80, 1),             // chart scale from which ports show their painting in a medal (after play: realistic marks)
   zoom_sea: K(40, 4, 160, 1),              // chart scale at sea, pixels a degree; the view follows the ship
   zoom_min: K(2.2, 1, 10, 0.1),            // the whole world
   zoom_max: K(160, 40, 400, 5),

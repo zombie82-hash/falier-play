@@ -82,6 +82,46 @@
   model: "gpt_image_2_6"
   date: 2026-12-13
   ships: true
+- path: assets/ports/genoa.jpg
+  origin: ai
+  tool: "Higgsfield job c4a00607-e312-4f65-9a09-dfabbd002338, 21:9 4k high, style reference venice job 69411a8b; 3840x1648 resized to 1920 wide with sips (iteration 26)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/ancona.jpg
+  origin: ai
+  tool: "Higgsfield job 82db122f-72bc-4cd1-a8c9-649697472931, 21:9 4k high, style reference venice job 69411a8b; resized to 1920 wide with sips (iteration 26)"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/corfu.jpg
+  origin: ai
+  tool: "Higgsfield job 4b59dc0e-f571-4683-8354-4613a3d438b6, the same way"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/marseille.jpg
+  origin: ai
+  tool: "Higgsfield job 14bbcb86-365d-4b4b-baf1-ef7f693f258e, the same way"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/ports/tunis.jpg
+  origin: ai
+  tool: "Higgsfield job 33073bfe-2fe1-4b3b-97ed-7ae74c8bee03, the same way"
+  model: "gpt_image_2_6"
+  date: 2026-12-13
+  ships: true
+- path: assets/characters/npc_navigator.jpg
+  origin: ai
+  tool: "Made by the user (npc_navigator_anime.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-13
+  ships: true
+- path: assets/mapart.js
+  origin: ai
+  tool: "Built by tools/make-mapart.py (PIL): round-medal crops of the port paintings and a small copy of npc_navigator.jpg, as JPG data URLs"
+  date: 2026-12-13
+  ships: true
 # Hormuz and the ten region paintings: Higgsfield, 21:9 4k high quality, venice job 69411a8b as the
 # style reference only; each prompt names the region's own 1502 buildings, goods and boats
 # (summarised in art-prompts.md section 6); 3840x1648, resized to 1920 wide with sips.
