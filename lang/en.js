@@ -181,7 +181,12 @@ LANGS.en = {
   tradeUp: 'Sale fee −{fee} pts · quotes {intel}% cheaper',
   tradeDown: 'Sale fee +{fee} pts · quotes {intel}% dearer',
   statLine: 'Force {force} · Trade {trade}',
-  styleLabel: 'Portraits', styleReal: 'Painted', styleAnime: 'Anime',
+  npcs: {
+    merchant: ['Benedetto of the Rialto', ['Good goods never wait long. Today\'s price is not tomorrow\'s.', 'A sack of pepper was once a fistful of gold. It is not too late.', 'Buy cheap, sell far. That is all of trade.']],
+    shipwright: ['Angelo the shipwright', ['A hull never lies. Mend what is hurt, and soon.', 'The Arsenal launches a ship a day. Yours will not take long.', 'Want a bigger ship? Bring the money first.']],
+    instrument: ['Giovanni the instrument maker', ['The sea is wide and luck is narrow. A small charm saves lives.', 'This astrolabe reads the stars, and stars never get lost.', 'The farther a thing comes from, the kinder the sea. Trust me.']],
+    tavern: ['Tonio the innkeeper', ['Drink up, captain! Rumours cost less than wine.', 'Short of hands? Say the word, there are always men here.', 'A ship in yesterday says prices are stirring over the water.']],
+  },
   ports: {
     venice: 'Venice', ragusa: 'Ragusa', naples: 'Naples', palermo: 'Palermo', candia: 'Candia', istanbul: 'Istanbul',
     alexandria: 'Alexandria', izmir: 'Izmir', thessaloniki: 'Thessaloniki',

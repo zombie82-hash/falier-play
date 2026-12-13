@@ -302,18 +302,9 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 // ---- The captain (after play): Carlo, the sword, or Elena, the ledger. Picked, not named. ----
 // Name and lines come from the language pack (so they follow the language); force and trade from config.js.
 const HEROES = ['carlo', 'elena'];
-// after play: the portraits come in two styles, painted (real) and anime; the choice is a setting,
-// remembered like the language, and can be changed on the pick screen or the pause screen
-const ART_STYLES = ['real', 'anime'];
-let artStyle = (() => { try { return localStorage.getItem('falier.portrait') === 'anime' ? 'anime' : 'real'; } catch (e) { return 'real'; } })();
-function setArt(s) { artStyle = s; try { localStorage.setItem('falier.portrait', s); } catch (e) { /* private mode */ } }
-const heroImg = h => `assets/characters/${h}${artStyle === 'anime' ? '_anime' : ''}.jpg`;
-/** The two style buttons, right-aligned to x. */
-function artButtons(x, y) {
-  ART_STYLES.forEach((s, i) => btn(x - (ART_STYLES.length - i) * 62, y, 58, 24, say(s === 'anime' ? 'styleAnime' : 'styleReal'),
-    () => setArt(s), { on: artStyle === s, size: 11 }));
-  text(say('styleLabel'), x - ART_STYLES.length * 62 - 8, y + 16, 11, C.deep, 'right');
-}
+// after play: anime portraits only (the painted pair and the style setting were tried, then dropped).
+// A key is a captain ('carlo', 'elena') or a person of the port ('npc_merchant', ...).
+const heroImg = h => `assets/characters/${h.startsWith('npc_') ? h : h + '_anime'}.jpg`;
 const heroInfo = h => (LANG.heroes || LANGS.ko.heroes)[h];
 const capName = () => heroInfo(S.hero)[0];
 const forceOf = h => tune[h + '_force'], tradeOf = h => tune[h + '_trade'];
@@ -329,11 +320,11 @@ function portrait(h) {
   if (!(f in PORTRAIT)) { PORTRAIT[f] = null; const im = new Image(); im.onload = () => { PORTRAIT[f] = im; }; im.src = f; }
   return PORTRAIT[f];
 }
-/** A portrait cropped to fill x, y, w, h from the top (the faces sit in the upper part). */
-function drawPortrait(h, x, y, w, ht, r = 8) {
+/** A portrait cropped to fill x, y, w, h from the top (the faces sit in the upper part); zoom > 1 closes in on the face. */
+function drawPortrait(h, x, y, w, ht, r = 8, zoom = 1) {
   const im = portrait(h);
   ctx.save(); rr(x, y, w, ht, r); ctx.clip();
-  if (im) { const s = Math.max(w / im.width, ht / im.height); ctx.drawImage(im, x + (w - im.width * s) / 2, y, im.width * s, im.height * s); }
+  if (im) { const s = Math.max(w / im.width, ht / im.height) * zoom; ctx.drawImage(im, x + (w - im.width * s) / 2, y - (zoom > 1 ? im.height * s * 0.04 : 0), im.width * s, im.height * s); }
   else { ctx.fillStyle = T.backdrop; ctx.fillRect(x, y, w, ht); }
   ctx.restore();
 }
@@ -1422,6 +1413,9 @@ function drawPortScreen() {
     const x0 = WIDE.x + 14, y0 = WIDE.y + 40;
     if (S.tab === 1) drawShipTab(x0, y0, t); else if (S.tab === 2) drawShop(x0, y0, t); else drawTavern(x0, y0, t);
   }
+  // after play: the person who keeps this place greets the captain; the market's stands on its picture,
+  // the others under the wide panel
+  if (S.tab === 0) npcBar(126, 266, 340, 56); else npcBar(474, 330, 350, 50);
   // the bottom left: the hold, the chart, and sailing out
   cargoBox(SAFE, 330, 222, 50);
   btn(SAFE + 230, 334, 58, 42, say('chart'), openPick, { size: 14 });
@@ -1429,6 +1423,18 @@ function drawPortScreen() {
   btn(SAFE + 296, 334, 118, 42, '', () => (blk ? openPick() : depart()), { on: !blk });
   text(say('depart'), SAFE + 355, dn ? 348 : 355, 15, blk ? T.button.text : T.buttonOn.text, 'center', SANS, 700);
   if (dn) text(blk ? say('checkChart') : shortFor(S.sel.dest) ? say('shortSupply', { port: dn }) : dn, SAFE + 355, 365, 10, blk ? T.base.soft : T.buttonOn.text, 'center', SANS, 600);
+}
+const NPC_OF = ['npc_merchant', 'npc_shipwright', 'npc_instrument', 'npc_tavern']; // by tab
+/** The keeper of the open tab: a close-up of the face, the name, and a line that changes day to day. */
+function npcBar(x, y, w, h) {
+  const key = NPC_OF[S.tab], who = (LANG.npcs || LANGS.ko.npcs)[key.slice(4)];
+  if (!who) return;
+  const lines = who[1], line = lines[(S.day + S.voyCount) % lines.length];
+  rr(x, y, w, h, 10); ctx.fillStyle = 'rgba(36,30,26,0.9)'; ctx.fill(); ink(T.base.line, 1); ctx.stroke();
+  const pw = Math.round(h * 0.86);
+  drawPortrait(key, x + 4, y + 4, pw, h - 8, 7, 1.9);
+  text(who[0], x + pw + 14, y + h / 2 - 9, 12, T.spec, 'left', SERIF, 800, w - pw - 22);
+  text(line, x + pw + 14, y + h / 2 + 10, 11, T.base.text, 'left', SANS, 400, w - pw - 22);
 }
 /** True when the food or water will not last the leg to port k. */
 function shortFor(k) { const g = legOf(S.loc, k); return !!g && Math.min(S.food, S.water) < g.days * eatDay(); }
@@ -1879,7 +1885,6 @@ const scenes = {
       ui.b = []; frameBg(); ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H);
       const cx = W / 2 + 20, cw = 330, gap = 18, y = 46, ht = 246;
       text(say('pickT'), cx, 28, 18, C.paper, 'center', SERIF, 800);
-      artButtons(cx + 339, 10);
       HEROES.forEach((h, i) => heroCard(h, cx - cw - gap / 2 + i * (cw + gap), y, cw, ht));
       btn(cx - cw - gap / 2, 310, 120, 38, say('pickBack'), () => { scene = 'title'; }, { size: 13 });
       btn(cx - 110, 310, 220, 38, say('pickGo'), () => startGame(pickSel), { on: true, size: 15 });
@@ -1957,7 +1962,6 @@ const scenes = {
       ui.b = []; drawPlay(true); ctx.fillStyle = 'rgba(20,16,13,0.6)'; ctx.fillRect(0, 0, W, H);
       const w = 560, x = (W - w) / 2 + 20, t = panel(x, 60, w, 270, 'modal');
       text(say('pauseT'), x + 24, 88, 20, t.text, 'left', SERIF);
-      artButtons(x + w - 20, 72);
       CONTROLS.forEach((c, i) => wrap(c, w - 48, 12).forEach((l, j) => text(l, x + 24, 124 + i * 44 + j * 17, 12, t.soft, 'left')));
       btn(x + w - 184, 270, 160, 40, say('back'), () => { scene = 'play'; }, { on: true, size: 15 });
       btn(x + 24, 270, 190, 40, say('toTitle'), toTitle, { size: 13 });
