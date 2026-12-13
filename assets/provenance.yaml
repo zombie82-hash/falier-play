@@ -394,3 +394,60 @@
   model: "unknown (the user's image generator)"
   date: 2026-12-13
   ships: false
+- path: assets/goods/gear.js
+  origin: ai
+  tool: "Genspark, made by the user (gear_sheet.jpg, 5 cells of 256 px) from a prompt Claude wrote; cut with sips, shrunk to 96 px jpg q85 and packed as data URLs; the game keys out the black ground"
+  model: "unknown (Genspark image model)"
+  date: 2026-12-13
+  ships: true
+- { path: assets/goods/gear_arms.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/gear_compass.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/gear_chart.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/gear_sails.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/gear_medic.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- path: assets/music/crisis.m4a
+  origin: ai
+  tool: "Genspark music generation (made by the user from prompt 5, crisis, that Claude wrote); 05_Venice1502_Crisis_LoopMaster.wav shrunk to AAC 112 kbps with afconvert"
+  model: "unknown (Genspark's music model)"
+  date: 2026-12-13
+  ships: true
+- path: assets/goods/goods.js
+  origin: ai
+  tool: "Genspark, made by the user (goods_sheet.jpg, 8x4 cells of 256 px) from a prompt Claude wrote; the 32 cells cut with sips, shrunk to 96 px jpg q85 and packed as data URLs; the game keys out the black ground"
+  model: "unknown (Genspark image model)"
+  date: 2026-12-13
+  ships: true
+# the 32 cells below are each one cell of the user's goods_sheet.jpg, cut and shrunk to 96 px with
+# sips; they are the source of goods.js and do not ship themselves
+- { path: assets/goods/wine.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/pepper.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/salt.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/clove.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/wheat.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/nutmeg.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/cloth.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/tin.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/spice.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/cotton.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/glass.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/fur.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/sugar.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/timber.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/oil.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/herring.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/silk.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/pearl.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/porcelain.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/ivory.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/tea.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/indigo.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/silver.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/carpet.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/gold.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/ginseng.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/food.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/lacquer.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/water.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/hide.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/gem.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/aloes.jpg, origin: ai, tool: "cell of goods_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }

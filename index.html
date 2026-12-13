@@ -20,19 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='7a0646a-1797166123'</script><script src="config.js?v=7a0646a-1797166123"></script>
-<script src="theme.js?v=7a0646a-1797166123"></script>
-<script src="ports.js?v=7a0646a-1797166123"></script>
-<script src="assets/world.js?v=7a0646a-1797166123"></script>
-<script src="assets/ports/list.js?v=7a0646a-1797166123"></script>
-<script src="assets/ships/ships.js?v=7a0646a-1797166123"></script>
-<script src="assets/icons/icons.js?v=7a0646a-1797166123"></script>
-<script src="assets/title/title.js?v=7a0646a-1797166123"></script>
-<script src="assets/crest/crest.js?v=7a0646a-1797166123"></script>
-<script src="assets/mapart.js?v=7a0646a-1797166123"></script>
-<script src="sea.js?v=7a0646a-1797166123"></script>
-<script src="lang/ko.js?v=7a0646a-1797166123"></script>
-<script src="lang/en.js?v=7a0646a-1797166123"></script>
+<script>window.BUILD='72788f7-1797167951'</script><script src="config.js?v=72788f7-1797167951"></script>
+<script src="theme.js?v=72788f7-1797167951"></script>
+<script src="ports.js?v=72788f7-1797167951"></script>
+<script src="assets/world.js?v=72788f7-1797167951"></script>
+<script src="assets/ports/list.js?v=72788f7-1797167951"></script>
+<script src="assets/ships/ships.js?v=72788f7-1797167951"></script>
+<script src="assets/icons/icons.js?v=72788f7-1797167951"></script>
+<script src="assets/title/title.js?v=72788f7-1797167951"></script>
+<script src="assets/crest/crest.js?v=72788f7-1797167951"></script>
+<script src="assets/goods/goods.js?v=72788f7-1797167951"></script>
+<script src="assets/goods/gear.js?v=72788f7-1797167951"></script>
+<script src="assets/mapart.js?v=72788f7-1797167951"></script>
+<script src="sea.js?v=72788f7-1797167951"></script>
+<script src="lang/ko.js?v=72788f7-1797167951"></script>
+<script src="lang/en.js?v=72788f7-1797167951"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -437,7 +439,7 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
 // first touch, as an iPhone asks; an iPhone also ignores a player's volume, so a fade is counted
 // here (v) and a player stops when its count reaches nothing, not when its volume does.
 const MUSIC = { on: true, ch: null, id: [null, null], v: [0, 0], cur: 0, pos: {} };
-const TRACKS = { theme: 'assets/music/theme.m4a', harbour: 'assets/music/harbour.m4a', sailing: 'assets/music/sailing.m4a', levant: 'assets/music/levant.m4a' };
+const TRACKS = { theme: 'assets/music/theme.m4a', harbour: 'assets/music/harbour.m4a', sailing: 'assets/music/sailing.m4a', levant: 'assets/music/levant.m4a', crisis: 'assets/music/crisis.m4a' };
 // after play: the Levant piece plays in the ports of the Ottoman, Mamluk and other Muslim rulers of
 // 1502, in the Mediterranean and on the Indian Ocean; the harbour piece everywhere else
 const LEVANT = new Set(['istanbul', 'izmir', 'thessaloniki', 'alexandria', 'tunis', 'hormuz', 'mogadishu', 'kilwa', 'mombasa', 'malindi', 'zanzibar', 'surat', 'cambay', 'malacca', 'aceh', 'banten']);
@@ -445,6 +447,8 @@ try { MUSIC.on = localStorage.getItem('falier.music') !== 'off'; } catch (e) { /
 /** Which piece this moment wants, and how loud. */
 function musicWant() {
   if (scene === 'title' || scene === 'pick') return ['theme', tune.music_title];
+  // after play: the crisis piece while a sea event's card is up (pirates, storm, fever, drift, a legend)
+  if (S && S.mode === 'sail' && S.modal && S.modal.type === 'event') return ['crisis', tune.music_game];
   if (S && S.mode === 'sail') return ['sailing', tune.music_game];
   return [S && LEVANT.has(S.loc) ? 'levant' : 'harbour', tune.music_game];
 }
@@ -1416,6 +1420,12 @@ function ship(x, y, sc, tier, flip, sailC = C.paper, hullC = C.ink) {
   ctx.restore();
 }
 function icon(g, x, y, s = 1) {
+  // after play: the user's painted goods (goods.js); the drawn figure until the picture has loaded
+  const pic = keyed(window.GOODS_PICS && GOODS_PICS[g]);
+  if (pic) { const z = 46 * s; ctx.drawImage(pic, x - z / 2, y - z / 2, z, z); return; }
+  iconDrawn(g, x, y, s);
+}
+function iconDrawn(g, x, y, s = 1) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ink(C.ink, 1.6 / s); ctx.fillStyle = C.deep;
   if (g === 'wine') {
     ctx.beginPath(); ctx.moveTo(-3, -11); ctx.lineTo(3, -11); ctx.lineTo(3, -7); ctx.bezierCurveTo(10, -4, 9, 8, 3, 11);
@@ -1500,23 +1510,33 @@ function icon(g, x, y, s = 1) {
  * ground is keyed out once, on an offscreen canvas, so it sits on the title painting and the top bar
  * alike. Returns false until it has loaded, and the drawn shield stands in.
  */
-let CREST = null;
-function crest(x, y, s) {
-  if (!window.CREST_PIC) return false;
-  if (!CREST) {
-    CREST = { im: new Image(), cv: null }; const c = CREST;
-    c.im.onload = () => {
-      const cv = document.createElement('canvas'); cv.width = c.im.naturalWidth; cv.height = c.im.naturalHeight;
-      const g = cv.getContext('2d'); g.drawImage(c.im, 0, 0);
+const KEYED = {};
+/**
+ * A picture painted on black (a data URL), with the black keyed out once on an offscreen canvas:
+ * the brighter of the three channels sets the alpha, so black is clear and the colours stay.
+ * Returns the canvas, or null until it has loaded.
+ */
+// cut: the brightness below which a pixel is clear. The crest needs a high cut (its painted ground
+// has a dark halo); goods and gear a low one, or dark mail and fur turn see-through.
+function keyed(url, cut = 14) {
+  if (!url) return null;
+  if (!(url in KEYED)) {
+    KEYED[url] = null; const im = new Image();
+    im.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+      const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
       const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data;
-      // the brighter of the three channels sets the alpha: black is clear, the gold and red stay
-      for (let i = 0; i < p.length; i += 4) { const m = Math.max(p[i], p[i + 1], p[i + 2]); p[i + 3] = Math.max(0, Math.min(255, (m - 42) * 5)); }
-      g.putImageData(d, 0, 0); c.cv = cv;
+      for (let i = 0; i < p.length; i += 4) { const m = Math.max(p[i], p[i + 1], p[i + 2]); p[i + 3] = Math.max(0, Math.min(255, (m - cut) * 6)); }
+      g.putImageData(d, 0, 0); KEYED[url] = cv;
     };
-    c.im.src = window.CREST_PIC;
+    im.src = url;
   }
-  if (!CREST.cv) return false;
-  ctx.drawImage(CREST.cv, x - s / 2, y - s / 2, s, s);
+  return KEYED[url];
+}
+function crest(x, y, s) {
+  const cv = keyed(window.CREST_PIC, 42);
+  if (!cv) return false;
+  ctx.drawImage(cv, x - s / 2, y - s / 2, s, s);
   return true;
 }
 function shield(x, y, sc) {
@@ -2467,6 +2487,9 @@ function drawTavPrices(x0, y0, t) {
 }
 /** A small drawing for each piece of gear. */
 function itemFig(id, x, y) {
+  // after play: the user's painted gear (gear.js); the drawn figure until the picture has loaded
+  const pic = keyed(window.GEAR_PICS && GEAR_PICS[id]);
+  if (pic) { ctx.drawImage(pic, x - 22, y - 22, 44, 44); return; }
   ctx.save(); ctx.translate(x, y); ink(C.ink, 1.5); ctx.fillStyle = C.deep;
   if (id === 'compass') { ctx.beginPath(); ctx.arc(0, 0, 17, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(4, 0); ctx.lineTo(0, 13); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fillStyle = C.danger; ctx.fill(); ctx.stroke(); }
   else if (id === 'arms') { // a crossbow over a mail shirt
