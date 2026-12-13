@@ -317,3 +317,63 @@
   model: "unknown (Genspark's music model)"
   date: 2026-12-13
   ships: true
+- path: assets/title/title.js
+  origin: ai
+  tool: "the user's painting title_venice_sunset.png (1360x768, made from a prompt Claude wrote), re-encoded as a jpg at quality 72 with sips and packed as a data URL"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: true
+- path: assets/title/title.jpg
+  origin: ai
+  tool: "the user's painting title_venice_sunset.png, re-encoded with sips (the source of title.js)"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: false
+- path: assets/music/levant.m4a
+  origin: ai
+  tool: "Genspark music generation (made by the user from prompt 4, eastern ports, that Claude wrote); 04_Venice1502_Levant_LoopMaster.wav shrunk to AAC 112 kbps with afconvert"
+  model: "unknown (Genspark's music model)"
+  date: 2026-12-13
+  ships: true
+- path: assets/icons/icons.js
+  origin: ai
+  tool: "the user's six painted place icons (menu_icon_market, shipyard, equipment, tavern, bank, contract .png, 1024 px), shrunk to 128 px jpgs with sips and packed as data URLs by a python one-liner"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: true
+- path: assets/icons/market.jpg
+  origin: ai
+  tool: "the user's painted icon menu_icon_market.png, shrunk to 128 px with sips (the source of icons.js)"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: false
+- path: assets/icons/shipyard.jpg
+  origin: ai
+  tool: "the user's painted icon menu_icon_shipyard.png, shrunk to 128 px with sips (the source of icons.js)"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: false
+- path: assets/icons/equipment.jpg
+  origin: ai
+  tool: "the user's painted icon menu_icon_equipment.png, shrunk to 128 px with sips (the source of icons.js)"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: false
+- path: assets/icons/tavern.jpg
+  origin: ai
+  tool: "the user's painted icon menu_icon_tavern.png, shrunk to 128 px with sips (the source of icons.js)"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: false
+- path: assets/icons/bank.jpg
+  origin: ai
+  tool: "the user's painted icon menu_icon_bank.png, shrunk to 128 px with sips (the source of icons.js)"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: false
+- path: assets/icons/contract.jpg
+  origin: ai
+  tool: "the user's painted icon menu_icon_contract.png, shrunk to 128 px with sips (the source of icons.js)"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-13
+  ships: false

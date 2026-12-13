@@ -265,6 +265,7 @@ window.CONFIG = {
   upkeep2: K(120, 0, 1000, 10),            // tier 2
   upkeep3: K(240, 0, 2000, 10),            // tier 3
   repay_step: K(500, 50, 5000, 50),        // the amount the repay button starts at
+  news_keep: K(20, 5, 60, 1),              // after play: letters and rumours kept in the news, newest last
   music_title: K(0.7, 0, 1, 0.05),         // after play: the theme's volume on the title screen
   music_game: K(0.4, 0, 1, 0.05),          // the harbour and sailing pieces under the game, quieter
   music_fade: K(1.5, 0.1, 6, 0.1),         // seconds one piece takes to fade into the next

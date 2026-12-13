@@ -20,16 +20,18 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='fad7763-1797162680'</script><script src="config.js?v=fad7763-1797162680"></script>
-<script src="theme.js?v=fad7763-1797162680"></script>
-<script src="ports.js?v=fad7763-1797162680"></script>
-<script src="assets/world.js?v=fad7763-1797162680"></script>
-<script src="assets/ports/list.js?v=fad7763-1797162680"></script>
-<script src="assets/ships/ships.js?v=fad7763-1797162680"></script>
-<script src="assets/mapart.js?v=fad7763-1797162680"></script>
-<script src="sea.js?v=fad7763-1797162680"></script>
-<script src="lang/ko.js?v=fad7763-1797162680"></script>
-<script src="lang/en.js?v=fad7763-1797162680"></script>
+<script>window.BUILD='fb86bd7-1797164156'</script><script src="config.js?v=fb86bd7-1797164156"></script>
+<script src="theme.js?v=fb86bd7-1797164156"></script>
+<script src="ports.js?v=fb86bd7-1797164156"></script>
+<script src="assets/world.js?v=fb86bd7-1797164156"></script>
+<script src="assets/ports/list.js?v=fb86bd7-1797164156"></script>
+<script src="assets/ships/ships.js?v=fb86bd7-1797164156"></script>
+<script src="assets/icons/icons.js?v=fb86bd7-1797164156"></script>
+<script src="assets/title/title.js?v=fb86bd7-1797164156"></script>
+<script src="assets/mapart.js?v=fb86bd7-1797164156"></script>
+<script src="sea.js?v=fb86bd7-1797164156"></script>
+<script src="lang/ko.js?v=fb86bd7-1797164156"></script>
+<script src="lang/en.js?v=fb86bd7-1797164156"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -353,7 +355,7 @@ function reset() {
     credit: 0, know: 0, visited: ['venice'], repaid: 0, passSure: false, letters: [], sentAt: {},
     dem: {}, noise: {}, known: {}, trust: {}, wx: {}, laneProfit: {}, lastLane: null, 
     open: 1, speed: 1, auto: true, zoom: tune.zoom_sea, pick: false,
-    led: { profit: 0, spend: 0 }, tab: 0, fade: 0, log: [], toast: null, modal: null, ending: null, voy: null,
+    led: { profit: 0, spend: 0 }, tab: 0, fade: 0, log: [], news: [], newsNew: 0, infoSeen: {}, toast: null, modal: null, ending: null, voy: null,
     sel: { dest: 'ragusa', row: 0 },
     stats: { voyages: 0 },
     // spec v2.1 §2: one partnership contract at a time; Q1 is the lady's first; betrayals are remembered
@@ -409,6 +411,13 @@ function continueGame() {
   const d = readSave(); if (!d) { SAVED = null; return; }
   loadGame(d); scene = 'play';
 }
+/** The main title's painting (a data URL from assets/title/title.js, once the user's art is in), or null. */
+let TITLEIMG = null;
+function titleArt() {
+  if (!window.TITLE_PIC) return null;
+  if (!TITLEIMG) { TITLEIMG = new Image(); TITLEIMG.src = window.TITLE_PIC; }
+  return TITLEIMG.complete && TITLEIMG.naturalWidth ? TITLEIMG : null;
+}
 function toTitle() { saveGame(); SAVED = readSave(); scene = 'title'; }
 // a phone may close the game at any moment once it is put away: save then, and pause
 function putAway() {
@@ -427,12 +436,16 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
 // first touch, as an iPhone asks; an iPhone also ignores a player's volume, so a fade is counted
 // here (v) and a player stops when its count reaches nothing, not when its volume does.
 const MUSIC = { on: true, ch: null, id: [null, null], v: [0, 0], cur: 0, pos: {} };
-const TRACKS = { theme: 'assets/music/theme.m4a', harbour: 'assets/music/harbour.m4a', sailing: 'assets/music/sailing.m4a' };
+const TRACKS = { theme: 'assets/music/theme.m4a', harbour: 'assets/music/harbour.m4a', sailing: 'assets/music/sailing.m4a', levant: 'assets/music/levant.m4a' };
+// after play: the Levant piece plays in the ports of the Ottoman, Mamluk and other Muslim rulers of
+// 1502, in the Mediterranean and on the Indian Ocean; the harbour piece everywhere else
+const LEVANT = new Set(['istanbul', 'izmir', 'thessaloniki', 'alexandria', 'tunis', 'hormuz', 'mogadishu', 'kilwa', 'mombasa', 'malindi', 'zanzibar', 'surat', 'cambay', 'malacca', 'aceh', 'banten']);
 try { MUSIC.on = localStorage.getItem('falier.music') !== 'off'; } catch (e) { /* private mode */ }
 /** Which piece this moment wants, and how loud. */
 function musicWant() {
   if (scene === 'title' || scene === 'pick') return ['theme', tune.music_title];
-  return [S && S.mode === 'sail' ? 'sailing' : 'harbour', tune.music_game];
+  if (S && S.mode === 'sail') return ['sailing', tune.music_game];
+  return [S && LEVANT.has(S.loc) ? 'levant' : 'harbour', tune.music_game];
 }
 /** Puts a piece on a player, from where it last stopped. */
 function musicLoad(i, id) {
@@ -551,7 +564,7 @@ function eraDay() {
   for (const e of ERA) {
     const d = tune['era_' + e.id], st = S.era[e.id] || (S.era[e.id] = {});
     if (!st.w && S.day >= d - tune.era_warn && S.day < d) {
-      st.w = true; const l = say('eraW_' + e.id); logLine(l); S.toast = { text: say('whisper') + ' ' + l, t: 6 };
+      st.w = true; const l = say('eraW_' + e.id); logLine(l); newsAdd(say('whisper') + ' ' + l);
     }
     if (st.h == null && S.day >= d) st.h = d + newsDelay(e.from);
     if (st.h != null && !st.n && S.day >= st.h) { st.n = true; S.queue.push({ k: 'era', id: e.id }); }
@@ -648,7 +661,20 @@ function hearNews() {
     r.told = true;
     lines.push(say(r.up ? 'rumourUp' : 'rumourDown', { port: PORTS[r.p].n, good: GN[r.g], lo: r.lo, hi: r.hi }));
   }
-  if (lines.length) { lines.forEach(logLine); S.toast = { text: lines.join(' · '), t: 5 }; }
+  lines.forEach(l => { logLine(l); newsAdd(l); });
+}
+/**
+ * After play ("too much text"): letters, couriers and rumours no longer pop up over the screen; they
+ * wait in the news, counted on the top bar, and the navigator mentions them at sea.
+ */
+function newsAdd(text) {
+  S.news.push({ text, day: S.day }); if (S.news.length > tune.news_keep) S.news.shift();
+  S.newsNew = Math.min(S.news.length, S.newsNew + 1);
+}
+function newsCard() {
+  const n = S.news.slice().reverse().slice(0, 8);
+  S.modal = { type: 'result', title: say('newsT'), lines: n.length ? n.map(e => `${dateOf(e.day)} · ${e.text}`) : [say('newsNone')] };
+  S.newsNew = 0;
 }
 const pricesNow = p => { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); return pr; };
 function snap(p) { S.known[p] = { day: S.day, prices: pricesNow(p) }; }
@@ -1217,6 +1243,7 @@ function navLine() {
   if (S.dur <= 2) return say('navHull');
   if (days < eta) return say('navFood', { d: days, eta });
   if (S.fatigue >= 70) return say('navTired');
+  if (S.newsNew > 0) return say('navNews', { n: S.newsNew });
   if (v.anchor) return say('navAnchor');
   if (windFor(v.hd).k === 'head') return say('navHead');
   if (eta <= 1) return say('navNear', { port: d.n });
@@ -1830,7 +1857,12 @@ function topBar() {
   money(say('netWorth'), fmt(netWorth()), netWorth() < 0 ? T.danger : t.text);
   if (S.debt) money(say('debt'), fmt(S.debt), T.danger);
   money(say('cash'), fmt(S.cash), S.cash < 0 ? T.danger : t.text);
-  if (S.gainFx) text(`${S.gainFx.v >= 0 ? '+' : ''}${fmt(S.gainFx.v)}`, x, 20, 13, S.gainFx.v >= 0 ? T.gain : T.danger, 'right', SANS, 700);
+  if (S.gainFx) { text(`${S.gainFx.v >= 0 ? '+' : ''}${fmt(S.gainFx.v)}`, x, 20, 13, S.gainFx.v >= 0 ? T.gain : T.danger, 'right', SANS, 700); x -= 60; }
+  // the news: a count of what has come in and not been read; tapped, the last of it in a card
+  if (S.news.length) {
+    const lab = S.newsNew ? say('newsN', { n: S.newsNew }) : say('newsT'), bw = measure(lab, 12, SANS, 700) + 22;
+    btn(x - bw, 5, bw, 30, lab, newsCard, { on: S.newsNew > 0, size: 12 });
+  }
   btn(W - 54, 5, 34, 30, '≡', () => { scene = 'pause'; }, { size: 16 });
 }
 /** The toast: one line of news in a chip under the top bar. */
@@ -2016,7 +2048,17 @@ function landmarkStyle(st, x, gy, fill) {
 const SHEET = { x: 474, y: 52, w: 350, h: 328 };       // the market
 const WIDE = { x: 126, y: 52, w: 698, h: 270 };        // shipyard, shop, tavern
 /** Each place's small figure on the rail. */
+// after play: the user's painted icons for the six places (data URLs from assets/icons/icons.js, as
+// the ships are, so the canvas stays readable); the drawn ones below stay for a moment before a
+// picture has loaded
+const RAILPIC = (window.RAIL_PICS || []).map(u => { const im = new Image(); im.src = u; return im; });
 function railIcon(i, x, y, c) {
+  const im = RAILPIC[i];
+  if (im && im.complete && im.naturalWidth) {
+    // the picture's own gilt frame is rounded; its black corners are cut off
+    const s = 28; ctx.save(); rr(x - s / 2, y - s / 2, s, s, 5); ctx.clip(); ctx.drawImage(im, x - s / 2, y - s / 2, s, s); ctx.restore();
+    return;
+  }
   ctx.save(); ctx.translate(x, y);
   if (i === 0) icon('spice', 0, 0, 0.62);
   else if (i === 1) ship(0, 4, 0.22, 1, false, T.accentText, c);
@@ -2038,8 +2080,10 @@ function drawRail() {
   TABS.forEach((n, i) => {
     const x = SAFE, y = 52 + i * 46, on = i === S.tab;
     rr(x, y, 62, 42, 10); ctx.fillStyle = on ? T.accent : t.bg; ctx.fill(); ink(on ? T.accent : t.line, 1); ctx.stroke();
-    railIcon(i, x + 31, y + 15, on ? T.accentText : t.soft);
-    text(n, x + 31, y + 33, 11, on ? T.accentText : t.soft, 'center', SANS, 600);
+    if (!on) ctx.globalAlpha = 0.82;
+    railIcon(i, x + 31, y + 16, on ? T.accentText : t.soft);
+    ctx.globalAlpha = 1;
+    text(n, x + 31, y + 37, 10, on ? T.accentText : t.soft, 'center', SANS, 700);
     // a gilt dot: an investor here would deal with us (the first time, this is how the lady's offer is found)
     // and on the shipyard: a skill point is waiting to be spent
     if (i === 1 && !on && S.pts > 0) { ctx.beginPath(); ctx.arc(x + 55, y + 7, 4, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
@@ -2096,7 +2140,10 @@ function npcBar(x, y, w, h) {
   const key = NPC_OF[S.tab], who = (LANG.npcs || LANGS.ko.npcs)[key.slice(4)];
   if (!who) return;
   // after play: a different line each day and visit, stepping through the whole list; a tap asks for the next
-  const lines = who[1], line = lines[(S.day * 5 + S.voyCount * 3 + (S.talk || 0)) % lines.length];
+  // after play ("one speaker a screen"): what the screen has to tell is said by its keeper: on the
+  // first day the merchant gives the market's hint
+  const lines = who[1], first = S.tab === 0 && S.day === 0 && S.voyCount === 0 && !S.talk;
+  const line = first ? say('mkHintSay') : lines[(S.day * 5 + S.voyCount * 3 + (S.talk || 0)) % lines.length];
   hitArea(x, y, w, h, () => { S.talk = (S.talk || 0) + 1; });
   rr(x, y, w, h, 10); ctx.fillStyle = 'rgba(36,30,26,0.9)'; ctx.fill(); ink(T.base.line, 1); ctx.stroke();
   const pw = Math.round(h * 0.86);
@@ -2182,12 +2229,13 @@ function drawMarket(sx, sy, sw, sh, t) {
   ctx.fillStyle = t.line; ctx.fillRect(sx + 8, fy, sw - 16, 1);
   let l1, l2, c2 = t.text;
   if (pl.empty) {
-    l1 = say(hint ? 'mkHint1' : 'mkHow');
-    l2 = hint ? say('mkHint2')
-      : GOODS.includes(sr) && heldOf(sr) ? say('entrustedOf', { good: GN[sr], n: heldOf(sr), m: S.hold[sr] - heldOf(sr) })
+    // after play ("too much text"): the first day's hint is the merchant's to say (npcBar); the
+    // how-to line shows on that first day only
+    l1 = hint ? say('mkHow') : '';
+    l2 = GOODS.includes(sr) && heldOf(sr) ? say('entrustedOf', { good: GN[sr], n: heldOf(sr), m: S.hold[sr] - heldOf(sr) })
       : GOODS.includes(sr) && S.hold[sr] ? say('avgCost', { good: GN[sr], c: fmt(S.cost[sr]) })
       : S.con ? say('purseNow', { c: fmt(Math.round(S.con.purse)) }) : say('loadFee', { s: pl.slots, c: capOf(S.tier), f: (feeRate(S.loc) * 100).toFixed(1) });
-    c2 = hint ? T.gain : t.soft;
+    c2 = t.soft;
   } else {
     l1 = say('tradeSum', { buy: fmt(pl.buy), sell: fmt(pl.sell), fee: fmt(pl.fee) });
     l2 = say('cashAfter', { c: fmt(S.cash + pl.net) }) + (S.con ? ' · ' + say('purseAfter', { c: fmt(Math.round(S.con.purse + pl.pnet)) }) : '');
@@ -2220,7 +2268,7 @@ function drawShipTab(x0, y0, t) {
   text(say('gearH'), x0, y0 + 166, 12, t.soft, 'left');
   if (!S.gear.length) text(say('noGear'), x0 + 118, y0 + 166, 11, t.soft, 'left');
   S.gear.forEach((id, i) => { ctx.save(); ctx.translate(x0 + 128 + i * 38, y0 + 168); ctx.scale(0.62, 0.62); itemFig(id, 0, 0); ctx.restore(); });
-  text(say('ledgerCost', { i: fmt(S.debt * interestRate()), u: fmt(upkeepNow()) }), x0, y0 + 202, 11, t.soft, 'left');
+  // after play ("too much text"): the settlement's cost is the bank's; it is no longer said twice
   // right column
   if (S.tier < 3) {
     const c = S.tier === 1 ? tune.upgrade2 : tune.upgrade3;
@@ -2241,7 +2289,7 @@ function drawShipTab(x0, y0, t) {
   // the captain's trait
   const [tt, td] = traitLines(S.hero);
   text(tt, x1, y0 + 150, 13, T.spec, 'left', SANS, 600);
-  text(td, x1, y0 + 170, 11, t.soft, 'left', SANS, 400, CW);
+  infoDot('trait', x1 + measure(tt, 13, SANS, 600) + 14, y0 + 150, td);
   // after play: the captain's rank and the skills its points bought
   // after play: points are spent here, when the player wants, with a + beside each skill
   text(say('rankLine', { n: S.rank, t: LANG.ranks[S.rank - 1], xp: fmt(S.xp), nx: S.rank >= tune.rank_max ? '—' : fmt(needXp(S.rank + 1)) })
@@ -2259,6 +2307,7 @@ function drawBank(x0, y0, t) {
   ink(t.line, 1); ctx.beginPath(); ctx.moveTo(x1 - 14, y0 + 2); ctx.lineTo(x1 - 14, y0 + 218); ctx.stroke();
   // the left column: debt
   text(say('rowDebt'), x0, y0 + 8, 13, t.text, 'left', SANS, 600);
+  infoDot('creditHow', x0 + measure(say('rowDebt'), 13, SANS, 600) + 14, y0 + 8, say('creditHow', { p: tune.credit_per_repay, m: tune.credit_patron }));
   num(fmt(S.debt), x0 + CW - 10, y0 + 8, 18, S.debt > 0 ? T.danger : t.text);
   // after play: the amount is the player's: − and + by repay_unit, 'all' for as much as the cash allows
   const a = repayAmt(), mx = repayMax(), off = dis || mx <= 0;
@@ -2267,19 +2316,18 @@ function drawBank(x0, y0, t) {
   btn(x0 + 218, y0 + 26, 34, 34, '+', () => repayStep(tune.repay_unit), { dis: off || a >= mx, size: 16 });
   btn(x0 + 258, y0 + 26, CW - 268, 34, say('repayAll'), () => { S.repayAmt = mx; }, { dis: off || a >= mx, size: 12 });
   text(say('ledgerCost', { i: fmt(S.debt * interestRate()), u: fmt(upkeepNow()) }), x0, y0 + 76, 11, t.soft, 'left');
-  text(say('creditHow', { p: tune.credit_per_repay, m: tune.credit_patron }), x0, y0 + 96, 11, t.soft, 'left', SANS, 400, CW - 10);
-  // the right column: credit, knowledge, network
-  const stat = (y, lab, v, eff) => {
+  // the right column: credit, knowledge, network; what each does is behind its ⓘ
+  const stat = (y, key, lab, v, eff) => {
     text(lab, x1, y, 13, t.text, 'left', SANS, 600); num(say('creditOf', { n: v }), x1 + CW - 10, y, 13, t.text);
+    infoDot(key, x1 + measure(lab, 13, SANS, 600) + 14, y, eff);
     meter(x1, y + 12, CW - 10, 6, v / 100, T.meter.fill);
-    text(eff, x1, y + 32, 11, t.soft, 'left', SANS, 400, CW - 10);
   };
-  stat(y0 + 8, say('bankCredit'), S.credit, say('creditEff', { r: +(interestRate() * 100).toFixed(2) }));
-  stat(y0 + 64, say('bankKnow'), S.know, say('knowEff', { n: S.visited.length, k: tune.know_new_port, w: Math.round(rumorW() * 100), c: Math.round(tune.know_news_cut * S.know) }));
-  text(say('bankNet'), x1, y0 + 128, 13, t.text, 'left', SANS, 600);
+  stat(y0 + 8, 'creditEff', say('bankCredit'), S.credit, say('creditEff', { r: +(interestRate() * 100).toFixed(2) }));
+  stat(y0 + 52, 'knowEff', say('bankKnow'), S.know, say('knowEff', { n: S.visited.length, k: tune.know_new_port, w: Math.round(rumorW() * 100), c: Math.round(tune.know_news_cut * S.know) }));
+  text(say('bankNet'), x1, y0 + 96, 13, t.text, 'left', SANS, 600);
+  infoDot('netEff', x1 + measure(say('bankNet'), 13, SANS, 600) + 14, y0 + 96, say('netEff', { e: tune.letter_every, f: +(tune.trust_fee_cut * 100).toFixed(1) }));
   const tr = PK.filter(p => S.trust[p] > 0).sort((a, b) => S.trust[b] - S.trust[a]).slice(0, 4);
-  text(tr.length ? tr.map(p => `${PORTS[p].n} ${trustLv(p)}`).join(' · ') : say('noTrade'), x1, y0 + 148, 11, t.text, 'left', SANS, 400, CW - 10);
-  text(say('netEff', { e: tune.letter_every, f: +(tune.trust_fee_cut * 100).toFixed(1) }), x1, y0 + 168, 11, t.soft, 'left', SANS, 400, CW - 10);
+  text(tr.length ? tr.map(p => `${PORTS[p].n} ${trustLv(p)}`).join(' · ') : say('noTrade'), x1, y0 + 116, 11, t.text, 'left', SANS, 400, CW - 10);
 }
 /** Contracts (spec v2.1 §2): the one we hold, with settling or running off, and the four investors below. */
 function drawContracts(x0, y0, t) {
@@ -2287,7 +2335,8 @@ function drawContracts(x0, y0, t) {
   rr(x0, y0, W, 62, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (c) { ink(c.late ? T.danger : TC.gilt, 1.2); ctx.stroke(); }
   if (!c) {
     text(say('conNone'), x0 + 12, y0 + 18, 13, t.text, 'left', SANS, 600, W - 24);
-    text(say('conHow') + (S.veil ? ' · ' + say('veilN', { n: S.veil }) : ''), x0 + 12, y0 + 42, 11, t.soft, 'left', SANS, 400, W - 24);
+    infoDot('conHow', x0 + 12 + measure(say('conNone'), 13, SANS, 600) + 14, y0 + 18, say('conHow'));
+    if (S.veil) text(say('veilN', { n: S.veil }), x0 + 12, y0 + 42, 11, t.soft, 'left', SANS, 400, W - 24);
   } else {
     const left = c.due - S.day, cp = PORTS[c.city].n;
     text(say('conNow', { inv: LANG.invN[c.id], kind: LANG.conKind[c.kind], s: fmt(c.sum), st: c.stake ? say('conStake', { c: fmt(c.stake) }) : '' }), x0 + 12, y0 + 14, 13, t.text, 'left', SANS, 600, W - 180);
@@ -2335,8 +2384,8 @@ function drawTavern(x0, y0, t) {
   rr(x0, my, LW, 98, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (on) { ink(T.accent, 1); ctx.stroke(); }
   ctx.save(); ctx.translate(x0 + 24, my + 28); ctx.scale(0.8, 0.8); itemFig('arms', 0, 0); ctx.restore();
   text(say('archersT'), x0 + 46, my + 14, 13, t.text, 'left', SERIF);
-  text(say('archersTerms', { c: fmt(ac), p: ap, w: tune.archers_wage }), x0 + 46, my + 32, 11, t.soft, 'left', SANS, 400, LW - 54);
-  text(wrap(say('archersNote'), LW - 56, 11)[0], x0 + 46, my + 48, 11, t.soft, 'left');
+  infoDot('archersNote', x0 + 46 + measure(say('archersT'), 13, SERIF, 800) + 14, my + 14, say('archersNote'));
+  text(say('archersTerms', { c: fmt(ac), p: ap, w: tune.archers_wage }), x0 + 46, my + 36, 11, t.soft, 'left', SANS, 400, LW - 54);
   btn(x0 + 8, my + 62, LW - 16, 28, on ? say('archersReady') : say('archersHire', { c: fmt(ac) }), hireArchers, { dis: on || S.cash < ac || !can, on: !on && S.cash >= ac && can, size: 12 });
   // rumours
   text(say('rumoursH'), x0, y0 + 164, 13, t.text, 'left', SANS, 600);
@@ -2344,12 +2393,12 @@ function drawTavern(x0, y0, t) {
   const rs = rumoursHeard();
   if (!rs.length) text(say('noRumour'), x0, y0 + 184, 11, t.soft, 'left');
   rs.slice(-2).forEach((r, i) => text(say('rumourRow', { port: PORTS[r.p].n, good: GN[r.g], state: say(r.up ? 'rumourUpS' : 'rumourDownS'), lo: r.lo ?? '?', hi: r.hi ?? '?', d: S.day - (r.day ?? S.day) }), x0, y0 + 184 + i * 18, 11, r.up ? T.danger : T.gain, 'left', SANS, 600, LW));
-  text(say('rumourW', { w: Math.round(rumorW() * 100) }), x0 + measure(say('rumoursH'), 13, SANS, 600) + 10, y0 + 164, 10, t.soft, 'left');
+  infoDot('rumourW', x0 + measure(say('rumoursH'), 13, SANS, 600) + 14, y0 + 164, say('rumourW', { w: Math.round(rumorW() * 100) }));
   // merchants' prices: here and the three nearest open ports by sea
   const rx = x0 + LW + 26, RWd = 670 - LW - 26, cw = 62, lw = RWd - cw * 4;
   ink(t.line, 1); ctx.beginPath(); ctx.moveTo(rx - 13, y0 + 2); ctx.lineTo(rx - 13, y0 + 218); ctx.stroke();
   text(say('intelH'), rx, y0 + 6, 13, t.text, 'left', SANS, 600);
-  text(say('intelNote', { pct: +(tune.intel_cost * 100).toFixed(1), n: tune.courier_div }), rx + measure(say('intelH'), 13, SANS, 600) + 12, y0 + 6, 10, t.soft, 'left');
+  infoDot('intelNote', rx + measure(say('intelH'), 13, SANS, 600) + 14, y0 + 6, say('intelNote', { pct: +(tune.intel_cost * 100).toFixed(1), n: tune.courier_div }));
   const cols = [S.loc, ...nearestPorts(3)];
   const goods = GOODS.filter(g => S.hold[g] > 0 || cols.some(p => SUPPLY[p].includes(g))).slice(0, 7);
   const views = cols.map(intelView), c = intelCost();
@@ -2403,7 +2452,8 @@ function itemFig(id, x, y) {
 }
 /** Giovanni's shop: the gear, each bought once and kept, each sold at a few ports. */
 function drawShop(x0, y0, t) {
-  text(say('shopGear'), x0, y0 + 6, 11, t.soft, 'left');
+  // after play ("too much text"): the shop's rule sits behind the ⓘ beside the panel's title
+  infoDot('shopGear', x0 + measure(`${PORTS[S.loc].n} ${TABS[S.tab]}`, 17, SERIF, 800) + 14, y0 - 20, say('shopGear'));
   GEAR.forEach((g, i) => {
     const x = x0 + (i % 2) * 340, y = y0 + 18 + Math.floor(i / 2) * 66, own = has(g.id), here = g.ports.includes(S.loc), c = gearPrice(g.id);
     rr(x, y, 330, 60, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !own) { ink(T.accent, 1); ctx.stroke(); }
@@ -2565,11 +2615,34 @@ function drawModal() {
 }
 
 // ---- Scenes --------------------------------------------------------------------------------
+/**
+ * After play ("too much text"): a rule that used to stand under its number is kept behind a small
+ * ⓘ beside it, and shown in a card when tapped. A dot not opened yet is gilt; once read, it greys.
+ */
+function infoDot(key, x, y, body) {
+  S.infoSeen = S.infoSeen || {};
+  const seen = S.infoSeen[key];
+  ctx.beginPath(); ctx.arc(x, y, 7.5, 0, 6.283); ctx.fillStyle = seen ? T.button.bg : TC.gilt; ctx.fill();
+  ink(seen ? T.base.line : TC.gilt, 1); ctx.stroke();
+  text('i', x, y + 0.5, 11, seen ? T.base.soft : '#1C1712', 'center', SERIF, 800);
+  hitArea(x - 12, y - 12, 24, 24, () => { S.infoSeen[key] = true; ui.info = key; });
+  if (ui.info === key) ui.infoHere = { x, y, body };
+}
+/** The open ⓘ's card, over everything; any tap closes it. */
+function infoCard() {
+  const o = ui.infoHere; if (!o) { ui.info = null; return; }
+  const w = 280, ls = wrap(o.body, w - 24, 12), h = ls.length * 18 + 18;
+  const x = clamp(o.x - w / 2, 8, W - w - 8), y = o.y + 14 + h < H - 8 ? o.y + 14 : o.y - 14 - h;
+  rr(x, y, w, h, 8); ctx.fillStyle = 'rgba(28,23,18,0.97)'; ctx.fill(); ink(TC.gilt, 1.2); ctx.stroke();
+  ls.forEach((l, i) => text(l, x + 12, y + 18 + i * 18, 12, T.base.text, 'left'));
+  ui.b.push({ x: 0, y: 0, w: W, h: H, fn: () => { ui.info = null; } });
+}
 function drawPlay(forceBlock) {
-  frameBg(); const blocked = !!S.modal || !!forceBlock; ui.block = blocked;
+  frameBg(); const blocked = !!S.modal || !!forceBlock; ui.block = blocked; ui.infoHere = null;
   if (S.mode === 'sail' && S.voy) { drawMap(); drawSeaHud(); }
   else drawPortScreen();
   topBar(); toastBar();
+  if (!blocked && ui.info) infoCard();
   // a short fade when the screen changes between the port and the chart
   if (S.fade > 0) { ctx.globalAlpha = clamp(S.fade / 0.45, 0, 1); ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   ui.block = false; if (S.modal) drawModal();
@@ -2628,28 +2701,42 @@ const scenes = {
   title: {
     update() { if (pressed('Enter')) (SAVED ? continueGame() : toPick()); },
     draw() {
-      // the Mediterranean on the portolan behind, dimmed; the title on an ink panel
-      ui.b = []; frameBg(); ui.block = true;
-      const z0 = S.zoom, d0 = S.sel.dest; S.zoom = 9; S.sel.dest = null; cam.x = 16; cam.y = -SEA.mercY(39); cam.jump = true;
-      drawMap(); S.zoom = z0; S.sel.dest = d0; cam.jump = true; ui.block = false;
-      ctx.fillStyle = 'rgba(36,30,26,0.45)'; ctx.fillRect(0, 0, W, H);
-      const cx = W / 2 + 20, pw = 460, t = panel(cx - pw / 2, 16, pw, H - 32, 'title');
-      shield(cx, 56, 0.4);
-      // after play: one button per language pack, top right of the panel
-      Object.values(LANGS).forEach((L, i, all) => btn(cx + pw / 2 - 14 - (all.length - i) * 70 + 6, 30, 64, 24, L.label,
-        () => { if (L.code !== LANG.code) setLang(L.code); }, { on: L.code === LANG.code, size: 11 }));
-      btn(cx - pw / 2 + 14, 30, 96, 24, say(MUSIC.on ? 'musicOn' : 'musicOff'), musicToggle, { on: MUSIC.on, size: 11 });
-      text(say('gameName'), cx, 106, 44, t.text, 'center', SERIF); text(say('subtitle'), cx, 144, 18, t.soft, 'center', SERIF, 700);
-      text(say('era'), cx, 170, 12, T.spec, 'center', SANS, 600);
-      wrap(say('blurb'), pw - 60, 12)
-        .forEach((l, i) => text(l, cx, 198 + i * 18, 12, t.soft, 'center'));
-      if (SAVED) { // after play: a saved voyage comes first; a new one goes to the pick screen, which warns
-        btn(cx - 170, 316, 160, 38, say('continueBtn'), continueGame, { on: true, size: 15 });
-        btn(cx + 10, 316, 160, 38, say('newBtn'), toPick, { size: 15 });
-        text(saveSummary(SAVED), cx, 366, 10, t.soft, 'center', SANS, 400, pw - 40);
+      // after play: a main title before the captain pick: the user's painting over the whole screen
+      // (assets/title/title.js), or the portolan until it comes; the name large at the top, the
+      // buttons at the bottom, language and music small in the corners; the story moved to the pick
+      ui.b = []; frameBg();
+      const art = titleArt();
+      if (art) { // cover the screen, cropping the painting's sides or top and bottom
+        const k = Math.max(W / art.naturalWidth, H / art.naturalHeight), iw = art.naturalWidth * k, ih = art.naturalHeight * k;
+        ctx.drawImage(art, (W - iw) / 2, (H - ih) / 2, iw, ih);
       } else {
-        btn(cx - 80, 316, 160, 38, say('startBtn'), toPick, { on: true, size: 15 });
-        text(say('titleHint'), cx, 366, 10, t.soft, 'center');
+        ui.block = true;
+        const z0 = S.zoom, d0 = S.sel.dest; S.zoom = 9; S.sel.dest = null; cam.x = 16; cam.y = -SEA.mercY(39); cam.jump = true;
+        drawMap(); S.zoom = z0; S.sel.dest = d0; cam.jump = true; ui.block = false;
+        ctx.fillStyle = 'rgba(36,30,26,0.35)'; ctx.fillRect(0, 0, W, H);
+      }
+      // shade the top and the bottom so the name and the buttons read over any painting
+      const sh = (y0, y1, a0, a1) => { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, `rgba(20,15,11,${a0})`); g.addColorStop(1, `rgba(20,15,11,${a1})`); ctx.fillStyle = g; ctx.fillRect(0, y0, W, y1 - y0); };
+      sh(0, 190, 0.7, 0); sh(250, H, 0, 0.8);
+      const cx = W / 2;
+      shield(cx, 40, 0.36);
+      const big = (s, y, size, c, font, wt) => { ctx.font = fontOf(size, font, wt); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+        ctx.lineWidth = size / 6; ctx.strokeStyle = 'rgba(20,15,11,0.85)'; ctx.strokeText(s, cx, y); ctx.fillStyle = c; ctx.fillText(s, cx, y); };
+      big(say('gameName'), 98, 56, C.paper, SERIF, 800);
+      // a pale gold, so the subtitle stands off a golden sky
+      big(say('subtitle'), 140, 21, '#F6E4B0', SERIF, 800);
+      big(say('era'), 166, 13, C.paper, SANS, 700);
+      // the corners: music on the left, the languages on the right
+      btn(SAFE, 10, 96, 26, say(MUSIC.on ? 'musicOn' : 'musicOff'), musicToggle, { on: MUSIC.on, size: 11 });
+      Object.values(LANGS).forEach((L, i, all) => btn(W - SAFE - (all.length - i) * 70 + 6, 10, 64, 26, L.label,
+        () => { if (L.code !== LANG.code) setLang(L.code); }, { on: L.code === LANG.code, size: 11 }));
+      if (SAVED) { // a saved voyage comes first; a new one goes to the pick screen, which warns
+        btn(cx - 170, 304, 160, 40, say('continueBtn'), continueGame, { on: true, size: 15 });
+        btn(cx + 10, 304, 160, 40, say('newBtn'), toPick, { size: 15 });
+        text(saveSummary(SAVED), cx, 360, 11, T.base.text, 'center', SANS, 400, 520);
+      } else {
+        btn(cx - 90, 304, 180, 42, say('startBtn'), toPick, { on: true, size: 16 });
+        text(say('titleHint'), cx, 362, 10, T.base.soft, 'center');
       }
     },
   },
@@ -2667,7 +2754,8 @@ const scenes = {
       HEROES.forEach((h, i) => heroCard(h, cx - cw - gap / 2 + i * (cw + gap), y, cw, ht));
       btn(cx - cw - gap / 2, 310, 120, 38, say('pickBack'), () => { scene = 'title'; }, { size: 13 });
       btn(cx - 110, 310, 220, 38, say('pickGo'), () => startGame(pickSel), { on: true, size: 15 });
-      text(SAVED ? say('saveNew') : say('pickHint'), cx, 368, 10, SAVED ? T.danger : C.deep, 'center', SANS, 400, 600);
+      // after play: the story's one line, moved here from the title
+      text(SAVED ? say('saveNew') : say('blurb'), cx, 368, 11, SAVED ? T.danger : T.base.soft, 'center', SANS, 400, 640);
     },
   },
   play: {
