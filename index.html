@@ -347,8 +347,8 @@ function reset() {
     dur: durMax(1), crew: crewMax(1), food: tune.start_food, water: tune.start_water,
     hold: {}, cost: {}, pend: {},
     actions: tune.actions, wind: 1, voyCount: 0, deficits: 0, rescue: 0, gear: [], archers: false, rumors: [],
-    credit: 0, know: 0, visited: ['venice'], repaid: 0, passSure: false,
-    dem: {}, noise: {}, known: {}, intel: {}, trust: {}, wx: {}, laneProfit: {}, lastLane: null, 
+    credit: 0, know: 0, visited: ['venice'], repaid: 0, passSure: false, letters: [], sentAt: {},
+    dem: {}, noise: {}, known: {}, trust: {}, wx: {}, laneProfit: {}, lastLane: null, 
     open: 1, speed: 1, auto: true, zoom: tune.zoom_sea, pick: false,
     led: { profit: 0, spend: 0 }, tab: 0, fade: 0, log: [], toast: null, modal: null, ending: null, voy: null,
     sel: { dest: 'ragusa', row: 0 },
@@ -361,6 +361,8 @@ function reset() {
   rollNoise(); rollWeather();
   S.wx.adriatic.wf = 0.6; // the first crossing is a calm one
   snap('venice');
+  // spec v2.1 §4: a beginner is not left blind; the two nearest ports' prices are known as of yesterday
+  for (const p of ['ragusa', 'ancona']) { snap(p); S.known[p].day = -1; }
   logLine(`베네치아 ${PORTS.venice.lat.toFixed(2)}°N ${PORTS.venice.lon.toFixed(2)}°E · 봄 · 낡은 배 한 척과 빚`);
 }
 function logLine(s) { S.log.push(s); if (S.log.length > 5) S.log.shift(); }
@@ -452,16 +454,54 @@ const rumorAt = (p, g) => S.rumors.find(r => r.p === p && r.g === g && r.until >
 function priceAt(p, g, dem) { const r = rumorAt(p, g); return Math.max(1, Math.round(fairPrice(p, g) * dem * S.noise[p][g] * (r ? r.m : 1))); }
 /** A day's chance of a rumour: one port runs short of (or is flooded with) one good for a while. */
 function rollRumor() {
-  S.rumors = S.rumors.filter(r => r.until > S.day);
+  S.rumors = S.rumors.filter(r => !rumorGone(r));
   if (rng() >= tune.rumor_chance) return;
   const open = PK.filter(isOpen), p = open[Math.floor(rng() * open.length)], g = GOODS[Math.floor(rng() * GOODS.length)];
   if (rumorAt(p, g)) return;
-  const up = rng() < 0.55, n = PORTS[p].n;
-  S.rumors.push({ p, g, m: up ? tune.rumor_up : tune.rumor_down, up, until: S.day + tune.rumor_days });
-  const t = say(up ? 'rumourUp' : 'rumourDown', { port: n, good: GN[g] });
-  logLine(t); S.toast = { text: t, t: 5 };
+  const up = rng() < 0.55;
+  const r = { p, g, m: up ? tune.rumor_up : tune.rumor_down, up, day: S.day, until: S.day + tune.rumor_days };
+  S.rumors.push(r);
+  // spec v2.1 §4: a rumour is heard late, by distance, and only as a price range (narrower with knowledge)
+  const P = priceAt(p, g, S.dem[p][g]), w = rumorW(), s = (rng() * 2 - 1) * w * 0.5;
+  r.lo = Math.max(1, Math.round(P * (1 + s - w))); r.hi = Math.round(P * (1 + s + w));
+  r.heard = S.day + newsDelay(p);
+  hearNews();
 }
-function snap(p) { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); S.known[p] = { day: S.day, prices: pr }; }
+/** A rumour's price range, ± share: narrows from rumor_w_max to rumor_w_min as knowledge grows. */
+const rumorW = () => tune.rumor_w_max - (tune.rumor_w_max - tune.rumor_w_min) * S.know / 100;
+/** Where the captain is now: the port, or the ship at sea. */
+const herePos = () => (S.mode === 'sail' && S.voy ? { lat: SEA.latOf(S.voy.y), lon: S.voy.x } : PORTS[S.loc]);
+/** Days news from port p takes to reach the captain: distance at news_km_day, less with knowledge; div for a courier. */
+function newsDelay(p, div = 1) {
+  if (S.mode === 'port' && p === S.loc) return 0;
+  const h = herePos(), km = SEA.km(h.lat, h.lon, PORTS[p].lat, PORTS[p].lon);
+  return Math.max(1, Math.ceil(km / tune.news_km_day * (1 - tune.know_news_cut * S.know / 100) / div));
+}
+// A rumour moves prices until its 'until'; the news of it is told for rumor_days from the day it is
+// heard, so far news can arrive after the shortage itself has passed (spec v2.1 §4: old news is a risk).
+const rumorGone = r => Math.max(r.until, (r.heard ?? 0) + tune.rumor_days) <= S.day;
+const rumoursHeard = () => S.rumors.filter(r => !rumorGone(r) && (r.heard ?? 0) <= S.day);
+/** The day's news: ports at network level 1+ write; letters, couriers and rumours that have arrived are read. */
+function hearNews() {
+  for (const p of PK) {
+    if (p === S.loc || trustLv(p) < 1 || S.day - (S.sentAt[p] ?? -99) < tune.letter_every) continue;
+    S.sentAt[p] = S.day; S.letters.push({ p, sent: S.day, arrive: S.day + newsDelay(p), prices: pricesNow(p) });
+  }
+  const lines = [];
+  S.letters = S.letters.filter(l => {
+    if (l.arrive > S.day) return true;
+    if (!S.known[l.p] || S.known[l.p].day < l.sent) S.known[l.p] = { day: l.sent, prices: l.prices };
+    lines.push(say(l.courier ? 'courierIn' : 'letterIn', { port: PORTS[l.p].n, d: S.day - l.sent }));
+    return false;
+  });
+  for (const r of rumoursHeard()) if (!r.told) {
+    r.told = true;
+    lines.push(say(r.up ? 'rumourUp' : 'rumourDown', { port: PORTS[r.p].n, good: GN[r.g], lo: r.lo, hi: r.hi }));
+  }
+  if (lines.length) { lines.forEach(logLine); S.toast = { text: lines.join(' · '), t: 5 }; }
+}
+const pricesNow = p => { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); return pr; };
+function snap(p) { S.known[p] = { day: S.day, prices: pricesNow(p) }; }
 function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level)); }
 const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p));
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
@@ -552,7 +592,7 @@ function advanceDay() {
   if (!(S.voyCount === 0 && S.mode === 'sail') && rng() < tune.wind_change) {
     S.wind = (S.wind + (rng() < 0.7 ? (rng() < 0.5 ? 1 : 5) : Math.floor(rng() * 6))) % 6;
   }
-  rollWeather(); rollRumor();
+  rollWeather(); rollRumor(); hearNews();
   if (S.day % tune.ledger_days === 0) doLedger();
   if (S.mode === 'port') snap(S.loc);
 }
@@ -764,6 +804,12 @@ function arrive(k) {
     S.visited.push(k); S.know = Math.min(100, S.know + tune.know_new_port);
     S.toast = { text: say('arrivedNew', { port: t.n, k: tune.know_new_port }), t: 4 };
   }
+  // a rumour heard about this port is now seen for oneself (spec v2.1 §6-3: +1 knowledge each)
+  const seen = rumoursHeard().filter(r => r.p === k && !r.checked);
+  if (seen.length) {
+    seen.forEach(r => { r.checked = true; }); const n = seen.length * tune.know_rumor_check;
+    S.know = Math.min(100, S.know + n); S.toast.text += say('rumourSeen', { n });
+  }
   S.sel.dest = v.from;
   S.voy = null;
   checkGate();
@@ -874,20 +920,24 @@ function modalNext() {
 }
 
 // ---- Info and upkeep actions ----------------------------------------------------------------
+/** A courier (spec v2.1 §4, after the bought quote): pay now, and that port's prices of today arrive
+ *  by fast ship, a third of a letter's delay; one at a time per port. */
+const courierFor = p => S.letters.find(l => l.courier && l.p === p);
 function buyIntel(p) {
   const c = intelCost();
-  if (S.mode !== 'port' || S.cash < c || S.actions <= 0) return;
+  if (S.mode !== 'port' || p === S.loc || courierFor(p) || S.cash < c || S.actions <= 0) return;
   S.cash -= c; S.led.spend += c;
-  const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]);
-  S.intel[p] = { day: S.day, prices: pr };
+  const d = newsDelay(p, tune.courier_div);
+  S.letters.push({ p, sent: S.day, arrive: S.day + d, prices: pricesNow(p), courier: true });
+  S.toast = { text: say('courierSent', { port: PORTS[p].n, d }), t: 4 };
   useAction();
 }
+/** What the captain knows of a port's prices: here, now; elsewhere the last snapshot, with its age. */
 function intelView(p) {
   if (p === S.loc) return { prices: S.known[p].prices, age: say('priceNow'), fresh: true };
-  const i = S.intel[p];
-  if (i && S.day - i.day <= tune.intel_days) return { prices: i.prices, age: say('boughtAgo', { d: S.day - i.day }), fresh: true };
   const k = S.known[p]; if (!k) return null;
-  return { prices: k.prices, age: say('daysAgo', { d: S.day - k.day }), fresh: false };
+  const d = S.day - k.day;
+  return { prices: k.prices, age: say('daysAgo', { d }), fresh: d <= tune.fresh_days };
 }
 function repair() {
   const need = durMax(S.tier) - S.dur, c = need * tune.repair_cost;
@@ -1636,11 +1686,11 @@ function drawBank(x0, y0, t) {
     text(eff, x1, y + 32, 11, t.soft, 'left', SANS, 400, CW - 10);
   };
   stat(y0 + 8, say('bankCredit'), S.credit, say('creditEff', { r: +(interestRate() * 100).toFixed(2) }));
-  stat(y0 + 64, say('bankKnow'), S.know, say('knowEff', { n: S.visited.length, k: tune.know_new_port }));
+  stat(y0 + 64, say('bankKnow'), S.know, say('knowEff', { n: S.visited.length, k: tune.know_new_port, w: Math.round(rumorW() * 100), c: Math.round(tune.know_news_cut * S.know) }));
   text(say('bankNet'), x1, y0 + 128, 13, t.text, 'left', SANS, 600);
   const tr = PK.filter(p => S.trust[p] > 0).sort((a, b) => S.trust[b] - S.trust[a]).slice(0, 4);
   text(tr.length ? tr.map(p => `${PORTS[p].n} ${trustLv(p)}`).join(' · ') : say('noTrade'), x1, y0 + 148, 11, t.text, 'left', SANS, 400, CW - 10);
-  text(say('netEff', { f: +(tune.trust_fee_cut * 100).toFixed(1) }), x1, y0 + 168, 11, t.soft, 'left', SANS, 400, CW - 10);
+  text(say('netEff', { e: tune.letter_every, f: +(tune.trust_fee_cut * 100).toFixed(1) }), x1, y0 + 168, 11, t.soft, 'left', SANS, 400, CW - 10);
 }
 /** A navigator: a figure in a coat and a sailor's cap. */
 function mateFig(x, y, c = C.navyHi) {
@@ -1668,14 +1718,16 @@ function drawTavern(x0, y0, t) {
   btn(x0 + 8, my + 62, LW - 16, 28, on ? say('archersReady') : say('archersHire', { c: fmt(ac) }), hireArchers, { dis: on || S.cash < ac || !can, on: !on && S.cash >= ac && can, size: 12 });
   // rumours
   text(say('rumoursH'), x0, y0 + 164, 13, t.text, 'left', SANS, 600);
-  const rs = S.rumors.filter(r => r.until > S.day);
+  // only what has reached this tavern, as a range, with the age of the news (spec v2.1 §4)
+  const rs = rumoursHeard();
   if (!rs.length) text(say('noRumour'), x0, y0 + 184, 11, t.soft, 'left');
-  rs.slice(-2).forEach((r, i) => text(say('rumourRow', { port: PORTS[r.p].n, good: GN[r.g], state: say(r.up ? 'rumourUpS' : 'rumourDownS'), d: r.until - S.day }), x0, y0 + 184 + i * 18, 11, r.up ? T.danger : T.gain, 'left', SANS, 600));
+  rs.slice(-2).forEach((r, i) => text(say('rumourRow', { port: PORTS[r.p].n, good: GN[r.g], state: say(r.up ? 'rumourUpS' : 'rumourDownS'), lo: r.lo ?? '?', hi: r.hi ?? '?', d: S.day - (r.day ?? S.day) }), x0, y0 + 184 + i * 18, 11, r.up ? T.danger : T.gain, 'left', SANS, 600, LW));
+  text(say('rumourW', { w: Math.round(rumorW() * 100) }), x0 + measure(say('rumoursH'), 13, SANS, 600) + 10, y0 + 164, 10, t.soft, 'left');
   // merchants' prices: here and the three nearest open ports by sea
   const rx = x0 + LW + 26, RWd = 670 - LW - 26, cw = 62, lw = RWd - cw * 4;
   ink(t.line, 1); ctx.beginPath(); ctx.moveTo(rx - 13, y0 + 2); ctx.lineTo(rx - 13, y0 + 218); ctx.stroke();
   text(say('intelH'), rx, y0 + 6, 13, t.text, 'left', SANS, 600);
-  text(say('intelNote', { pct: +(tune.intel_cost * 100).toFixed(1), d: tune.intel_days }), rx + measure(say('intelH'), 13, SANS, 600) + 12, y0 + 6, 10, t.soft, 'left');
+  text(say('intelNote', { pct: +(tune.intel_cost * 100).toFixed(1), n: tune.courier_div }), rx + measure(say('intelH'), 13, SANS, 600) + 12, y0 + 6, 10, t.soft, 'left');
   const cols = [S.loc, ...nearestPorts(3)];
   const goods = GOODS.filter(g => S.hold[g] > 0 || cols.some(p => SUPPLY[p].includes(g))).slice(0, 7);
   const views = cols.map(intelView), c = intelCost();
@@ -1683,14 +1735,18 @@ function drawTavern(x0, y0, t) {
     const cx = rx + lw + i * cw + cw / 2, v = views[i];
     text(PORTS[p].n, cx, y0 + 26, 11, S.loc === p ? t.text : t.soft, 'center', SANS, 600);
     if (p === S.loc) text(say('priceNow'), cx, y0 + 48, 10, t.soft);
-    else btn(cx - cw / 2 + 3, y0 + 37, cw - 6, 22, v ? v.age : `${fmt(c)}`, () => buyIntel(p), { dis: S.cash < c || !can, size: 10 });
+    else {
+      // the age of what we know; tapping sends a courier, whose arrival shows here until he comes
+      const cu = courierFor(p);
+      btn(cx - cw / 2 + 3, y0 + 37, cw - 6, 22, cu ? say('courierOn', { d: cu.arrive - S.day }) : v ? v.age : `${fmt(c)}`, () => buyIntel(p), { dis: !!cu || S.cash < c || !can, size: 10 });
+    }
   });
   goods.forEach((g, gi) => {
     const y = y0 + 74 + gi * 19;
     if (gi % 2 === 0) { ctx.fillStyle = T.button.bg; ctx.fillRect(rx - 4, y - 9, RWd + 4, 18); }
     icon(g, rx + 8, y, 0.4); text(GN[g], rx + 20, y, 11, t.text, 'left');
     cols.forEach((p, i) => {
-      const cx = rx + lw + i * cw + cw / 2, v = views[i], ru = rumorAt(p, g);
+      const cx = rx + lw + i * cw + cw / 2, v = views[i], ru = p === S.loc ? rumorAt(p, g) : rs.find(r => r.p === p && r.g === g);
       if (SUPPLY[p].includes(g)) { ctx.beginPath(); ctx.arc(cx - 22, y, 2.5, 0, 6.283); ctx.fillStyle = T.spec; ctx.fill(); }
       if (!v) text('—', cx + 6, y, 11, t.soft);
       else num(fmt(v.prices[g]), cx + 22, y, 11, ru ? (ru.up ? T.danger : T.gain) : v.fresh ? t.text : t.soft);

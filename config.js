@@ -92,9 +92,16 @@ window.CONFIG = {
 
   // ---- time and action ----
   actions: K(3, 1, 6, 1),                  // port actions a day (doc)
-  intel_cost: K(0.02, 0, 0.1, 0.005),      // share of cash for a price quote (doc 2%)
-  intel_km: K(2500, 500, 20000, 100),      // a quote covers every open port within this distance
-  intel_days: K(3, 1, 14, 1),              // days a bought quote stays current (doc)
+  intel_cost: K(0.02, 0, 0.1, 0.005),      // share of cash for a courier's letter (doc 2%)
+  // spec v2.1 §4 information delay: every price is a dated snapshot; news travels (all estimates)
+  news_km_day: K(150, 50, 600, 10),        // how fast letters and rumours travel, km a day (spec)
+  letter_every: K(7, 1, 30, 1),            // a port at network level 1+ writes every this many days (spec)
+  courier_div: K(3, 1, 10, 1),             // a courier is this many times faster than a letter (spec 1/3)
+  rumor_w_max: K(0.2, 0, 0.5, 0.01),       // a rumour's price range, ± share, at knowledge 0 (spec ±20%)
+  rumor_w_min: K(0.1, 0, 0.5, 0.01),       // at knowledge 100 (spec ±10%)
+  know_news_cut: K(0.1, 0, 0.5, 0.01),     // news delay cut at knowledge 100 (spec −10%)
+  know_rumor_check: K(1, 0, 5, 1),         // knowledge for reaching a port you heard a rumour about (spec)
+  fresh_days: K(3, 0, 14, 1),              // a snapshot this young reads as current, not faded
   ledger_days: K(30, 10, 60, 1),           // days between ledgers (doc); after spec v2.1 a loss no longer ends the run
 
   // ---- sailing ----
