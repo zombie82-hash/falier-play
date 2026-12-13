@@ -15,6 +15,12 @@ window.PORTDATA = /*JSON*/[
   {"id": "alexandria", "n": "알렉산드리아", "lat": 31.2001, "lon": 29.9187, "tier": 1, "style": "ottoman", "supply": ["spice", "cotton", "sugar"]},
   {"id": "izmir", "n": "이즈미르", "lat": 38.4237, "lon": 27.1428, "tier": 1, "style": "ottoman", "supply": ["wheat", "carpet"]},
   {"id": "thessaloniki", "n": "테살로니키", "lat": 40.6401, "lon": 22.9444, "tier": 1, "style": "ottoman", "supply": ["wheat", "timber", "hide"]},
+  {"id": "ancona", "n": "안코나", "lat": 43.6158, "lon": 13.5189, "tier": 1, "style": "med", "supply": ["wheat", "wine"]},
+  {"id": "corfu", "n": "코르푸", "lat": 39.6243, "lon": 19.9217, "tier": 1, "style": "med", "supply": ["oil", "wine"]},
+  {"id": "genoa", "n": "제노바", "lat": 44.4056, "lon": 8.9463, "tier": 1, "style": "med", "supply": ["cloth", "oil"]},
+  {"id": "marseille", "n": "마르세유", "lat": 43.2965, "lon": 5.3698, "tier": 1, "style": "med", "supply": ["wine", "oil", "salt"]},
+  {"id": "barcelona", "n": "바르셀로나", "lat": 41.3851, "lon": 2.1734, "tier": 1, "style": "iberia", "supply": ["oil", "cloth", "wine"]},
+  {"id": "tunis", "n": "튀니스", "lat": 36.8065, "lon": 10.1815, "tier": 1, "style": "ottoman", "supply": ["oil", "wheat", "salt"]},
 
   {"id": "lisbon", "n": "리스본", "lat": 38.7223, "lon": -9.1393, "tier": 2, "style": "iberia", "supply": ["spice", "sugar", "pepper"]},
   {"id": "porto", "n": "포르투", "lat": 41.1579, "lon": -8.6291, "tier": 2, "style": "iberia", "supply": ["wine"]},

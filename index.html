@@ -568,10 +568,8 @@ function doLedger() {
   if (net < 0) S.deficits++; else S.deficits = 0;
   if (S.cash < 0 && cargoBase() < S.debt) rescueLines = patron();
   S.led = { profit: 0, spend: 0 };
+  // spec v2.1: the only defeat is a third brush with ruin (patron); a run of losses is shown, not punished
   S.modal = { type: 'ledger', title: say('ledgerTitle', { n: Math.round(S.day / tune.ledger_days) }), lines, net, rescueLines };
-  if (S.deficits >= tune.deficit_limit && !S.ending) {
-    S.ending = { kind: 'over', title: say('endLedgerT'), text: say('endLedger', { n: tune.deficit_limit }) };
-  }
 }
 function patron() {
   S.rescue++; const out = [];
@@ -580,7 +578,7 @@ function patron() {
     out.push(say('rescueCut', { amt: fmt(cut) }));
     if (S.tier > 1) { S.tier--; S.crew = Math.min(S.crew, crewMax(S.tier)); S.dur = Math.min(S.dur, durMax(S.tier)); fitHold(); out.push(say('rescueTier')); }
   } else if (S.rescue === 2) {
-    S.cash = 0; out.push(say('rescueLast'), ...cargoLoss(0.5));
+    S.cash = 0; out.push(say('rescueLast'), ...cargoLoss(0.5, 'seize'));
   } else {
     S.ending = { kind: 'over', title: say('endSponsorT'), text: say('endSponsor') };
   }
@@ -635,7 +633,9 @@ function depart() {
   const o = PXY[S.loc], hd = (headingDeg(S.loc, S.sel.dest) + 360) % 360, rt = routeOf(S.loc, S.sel.dest);
   S.voy = { from: S.loc, to: S.sel.dest, x: o.x, y: o.y, hd, spd: 0,
     sail: 'full', anchor: false, left: false, wake: [], bump: 0, days: 0, timer: 0,
-    escort, spare, events: 0, cool: 0, auto: S.auto, path: rt ? rt.pts.slice() : null, wp: 0, warned: {} };
+    escort, spare, events: 0, cool: 0, auto: S.auto, path: rt ? rt.pts.slice() : null, wp: 0, warned: {},
+    start: goodsSlots(), lost: 0 }; // cargo at departure and lost since: the voyage's loss cap
+  if (S.dur <= tune.wreck_warn_dur) S.toast = { text: say('wreckWarn', { dur: S.dur, pct: Math.round(Math.min(tune.wreck_loss, tune.loss_voyage_cap) * 100) }), t: 6 };
   S.mode = 'sail'; S.sel.escort = false; S.sel.spare = false; S.fatigue = Math.max(0, S.fatigue - 40); S.tab = 0; S.fade = 0.45;
   cam.jump = true;
   const f = PORTS[S.loc];
@@ -721,8 +721,8 @@ function tire() {
   const short = S.crew < crewMax(S.tier) && work > 0 ? 1.5 : 1; // fewer hands than the ship needs: each tires faster
   S.fatigue = clamp(S.fatigue + work * short, 0, 100);
   if (S.fatigue < 100) return '';
-  S.crew = Math.max(0, S.crew - tune.fat_crew_loss); logLine('지친 선원이 쓰러졌다');
-  if (S.crew <= 0) endGame('over', say('endCrewT'), say('endCrew'));
+  // spec v2.1: no defeat but ruin; one sailor always stays aboard
+  S.crew = Math.max(1, S.crew - tune.fat_crew_loss); logLine('지친 선원이 쓰러졌다');
   return say('fatigueMax');
 }
 function endGame(kind, title, text) { if (!S.ending) S.ending = { kind, title, text }; }
@@ -734,10 +734,7 @@ function voyageDay() {
   const warn = consume() || tire(); if (S.ending) return;
   if (warn) S.toast = { text: warn, t: 4 };
   v.cool = Math.max(0, v.cool - 1);
-  // the captain's fatal roll: a worn-out hull with no carpenter aboard
-  if (S.dur <= 1 && !v.spare && !S.modal && rng() * 100 <= tune.fatal_pct) {
-    endGame('over', say('endSinkT'), say('endSink')); return;
-  }
+  // spec v2.1: the captain never dies; a hull worn to 0 is a half-wreck (halfWreck), not the end
   const forced = S.voyCount + 1 === tune.first_event_voyage && v.events === 0 && v.days === 1;
   if (S.voyCount > 0 && v.events < tune.max_events && v.cool === 0 && (forced || rng() * 100 < riskAt(v.x, v.y) * 100) && !S.modal) triggerEvent(forced);
 }
@@ -753,15 +750,41 @@ function arrive(k) {
   checkGate();
 }
 const lossN = (base, h) => (h >= 1 ? base : Math.max(1, Math.ceil(base * h)));
-function cargoLoss(frac) {
+const goodsSlots = () => GOODS.reduce((a, g) => a + S.hold[g], 0);
+/** Share of the cargo an event may take now (spec v2.1 §13): the event cap, and pirates early in the game. */
+const eventCap = kind => Math.min(tune.loss_event_cap, kind === 'pirate' && S.day < tune.early_days ? tune.early_pirate_cap : 1);
+/**
+ * Lose a share of the cargo, in whole slots spread over the goods held (the biggest first).
+ * kind 'event' is capped per event; 'wreck' only by the voyage; 'seize' (the patron) by nothing.
+ * At sea every loss also counts against the voyage cap: what the voyage has lost stays under
+ * loss_voyage_cap of the cargo it left with.
+ */
+function cargoLoss(frac, kind = 'event') {
+  const total = goodsSlots(), v = S.voy;
+  let n = Math.round(total * (kind === 'event' ? Math.min(frac, tune.loss_event_cap) : frac));
+  if (frac > 0 && total > 0) n = Math.max(1, n);
+  if (v && kind !== 'seize') n = Math.min(n, Math.max(0, Math.floor(v.start * tune.loss_voyage_cap) - v.lost));
+  n = Math.min(n, total);
+  const take = {}; let left = n;
+  for (const g of GOODS) { take[g] = Math.floor(S.hold[g] * n / Math.max(1, total)); left -= take[g]; }
+  for (const g of [...GOODS].sort((a, b) => (S.hold[b] - take[b]) - (S.hold[a] - take[a]))) { if (left <= 0) break; if (S.hold[g] > take[g]) { take[g]++; left--; } }
   const lines = [];
   for (const g of GOODS) {
-    const q = S.hold[g]; if (q <= 0) continue;
-    const l = Math.min(q, Math.max(1, Math.ceil(q * frac)));
+    const l = take[g]; if (!l) continue;
     S.hold[g] -= l; S.led.spend += Math.round(l * S.cost[g]); if (!S.hold[g]) S.cost[g] = 0;
     lines.push(say('lostSlots', { good: GN[g], n: l }));
   }
-  return lines.length ? lines : [say('nothingLost')];
+  if (v && kind !== 'seize') v.lost += n;
+  if (!lines.length) return [say(total && v && kind !== 'seize' ? 'capSpared' : 'nothingLost')];
+  return lines;
+}
+/** Half-wreck (spec v2.1 §13-3): the hull reached 0. Cargo lost inside the voyage cap, cash kept, towed free to the nearest open port with hull 1. */
+function halfWreck() {
+  const v = S.voy; S.dur = 1;
+  let best = null, bd = Infinity;
+  for (const k of PK) { if (!isOpen(k)) continue; const d = kmTo(v, k); if (d < bd) { bd = d; best = k; } }
+  v.tow = best;
+  return [say('wreckLine', { port: PORTS[best].n }), ...cargoLoss(tune.wreck_loss, 'wreck')];
 }
 function triggerEvent(forced) {
   const v = S.voy; v.events++; v.cool = tune.event_cooldown;
@@ -782,7 +805,7 @@ function triggerEvent(forced) {
   if (kind === 'pirate') {
     // the captain's force: a better (or worse) chance to outrun them, and less (or more) cargo taken
     const pf = clamp((w.k === 'fair' ? tune.flee_fair : w.k === 'cross' ? tune.flee_cross : tune.flee_head) + luck() * tune.luck_flee + forceFlee(), 0.05, 0.95);
-    const hp = h * forceLossMul(), pl = Math.min(1, tune.pirate_loss * hp), tl = Math.min(1, tune.tribute_loss * hp);
+    const hp = h * forceLossMul(), pl = Math.min(eventCap('pirate'), tune.pirate_loss * hp), tl = Math.min(eventCap('pirate'), tune.tribute_loss * hp);
     ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, luck: luck() ? say('pirateLuck', { n: luck() }) : '', pct: Math.round(pf * 100), half: hn }), choices: [
       { label: say('flee'), note: say('fleeNote', { pct: Math.round(pl * 100) }), fn: () => {
         if (rng() < pf) return done(say('fledT'), [say('fled')]);
@@ -794,9 +817,13 @@ function triggerEvent(forced) {
     const d1 = lossN(tune.storm_dur, h), dl = lossN(2, h);
     ev = { title: say('stormT'), body: say('storm', { half: hn }), choices: [
       { label: say('stormRun'), note: say('stormRunNote', { d: d1 }), fn: () => {
-        S.dur = Math.max(1, S.dur - d1); done(say('stormRanT'), [say('stormRan', { d: d1, dur: S.dur, max: durMax(S.tier) })]); } },
+        S.dur -= d1;
+        if (S.dur <= 0) return done(say('wreckT'), halfWreck());
+        done(say('stormRanT'), [say('stormRan', { d: d1, dur: S.dur, max: durMax(S.tier) })]); } },
       { label: say('stormHide'), note: say('stormHideNote', { d: dl }), fn: () => {
-        S.dur = Math.max(1, S.dur - 1); passDays(dl); done(say('stormHidT'), [say('stormHid', { d: dl, dur: S.dur, max: durMax(S.tier) })]); } },
+        S.dur -= 1;
+        if (S.dur <= 0) return done(say('wreckT'), halfWreck());
+        passDays(dl); done(say('stormHidT'), [say('stormHid', { d: dl, dur: S.dur, max: durMax(S.tier) })]); } },
     ] };
   } else if (kind === 'drift') {
     const dw = lossN(tune.drift_wait, h);
@@ -811,14 +838,18 @@ function triggerEvent(forced) {
     const l2 = lossN(tune.fever_crew, h);
     ev = { title: say('feverT'), body: say('fever', { half: hn }), choices: [
       { label: say('feverRest'), note: say('feverRestNote'), fn: () => {
-        S.crew = Math.max(0, S.crew - 1); passDays(1); done(say('feverRestedT'), [say('feverRested')]); if (S.crew <= 0) endGame('over', say('endCrewT'), say('feverEnd')); } },
+        S.crew = Math.max(1, S.crew - 1); passDays(1); done(say('feverRestedT'), [say('feverRested')]); } },
       { label: say('feverSail'), note: say('feverSailNote', { n: l2 }), fn: () => {
-        S.crew = Math.max(0, S.crew - l2); done(say('feverSpreadT'), [say('feverSpread', { n: l2 })]); if (S.crew <= 0) endGame('over', say('endCrewT'), say('feverEnd')); } },
+        S.crew = Math.max(1, S.crew - l2); done(say('feverSpreadT'), [say('feverSpread', { n: l2 })]); } },
     ] };
   }
   S.modal = { type: 'event', ev };
 }
-function modalNext() { S.modal = null; if (S.voy) S.voy.timer = 0; }
+function modalNext() {
+  S.modal = null; if (!S.voy) return;
+  S.voy.timer = 0;
+  if (S.voy.tow) arrive(S.voy.tow); // a half-wreck ends the voyage in the port it was towed to
+}
 
 // ---- Info and upkeep actions ----------------------------------------------------------------
 function buyIntel(p) {
@@ -1754,7 +1785,7 @@ function drawModal() {
       text(`${i + 1}. ${c.label}`, x + pad + 12, by + 13, 13, T.button.text, 'left', SANS, 600); text(c.note, x + pad + 12, by + 29, 10, t.soft, 'left');
     });
   } else if (m.type === 'ledger') {
-    const note = wrap(say('ledgerNote', { d: tune.ledger_days, n: tune.deficit_limit }), tw, 11);
+    const note = wrap(say('ledgerNote', { d: tune.ledger_days }), tw, 11);
     const res = m.rescueLines.flatMap(l => wrap(l, tw, 12));
     const h = 52 + m.lines.length * 20 + 64 + note.length * 15 + res.length * 17 + 56, y = Math.max(4, (H - h) / 2);
     const t = panel(x, y, w, h, 'modal');
@@ -1762,7 +1793,7 @@ function drawModal() {
     m.lines.forEach((r, i) => { text(r[0], x + pad, y + 56 + i * 20, 12, t.text, 'left'); num(`${r[1] > 0 ? '+' : ''}${fmt(r[1] || 0)}`, x + w - pad, y + 56 + i * 20, 13, r[1] < 0 ? T.danger : t.text); });
     const ny = y + 56 + m.lines.length * 20 + 6; ctx.fillStyle = t.line; ctx.fillRect(x + pad, ny - 8, tw, 1);
     text(say(m.net >= 0 ? 'netProfit' : 'deficit'), x + pad, ny + 8, 14, t.text, 'left', SANS, 700); num(`${m.net >= 0 ? '+' : ''}${fmt(m.net)}`, x + w - pad, ny + 8, 15, m.net < 0 ? T.danger : T.gain, 'right', 700);
-    text(say('deficitRun', { n: S.deficits, m: tune.deficit_limit }), x + pad, ny + 30, 12, S.deficits ? T.danger : t.text, 'left', SANS, 600);
+    text(say('deficitRun', { n: S.deficits }), x + pad, ny + 30, 12, S.deficits ? T.danger : t.text, 'left', SANS, 600);
     note.forEach((l, i) => text(l, x + pad, ny + 50 + i * 15, 11, t.soft, 'left'));
     res.forEach((l, i) => text(l, x + pad, ny + 52 + note.length * 15 + i * 17, 12, T.danger, 'left', SANS, 600));
     btn(x + w - pad - 120, y + h - 48, 120, 38, say('cont'), () => modalNext(), { on: true, size: 15 });

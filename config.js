@@ -97,8 +97,7 @@ window.CONFIG = {
   intel_cost: K(0.02, 0, 0.1, 0.005),      // share of cash for a price quote (doc 2%)
   intel_km: K(2500, 500, 20000, 100),      // a quote covers every open port within this distance
   intel_days: K(3, 1, 14, 1),              // days a bought quote stays current (doc)
-  ledger_days: K(30, 10, 60, 1),           // days between ledgers (doc)
-  deficit_limit: K(3, 1, 6, 1),            // deficits in a row that end the run (doc)
+  ledger_days: K(30, 10, 60, 1),           // days between ledgers (doc); after spec v2.1 a loss no longer ends the run
 
   // ---- sailing ----
   km_day: K(260, 80, 800, 10),             // km a day under full sail in a cross wind (after play: the world chart)
@@ -142,7 +141,7 @@ window.CONFIG = {
   // after play: the 1–5 forecast and insurance became prevention (paid per voyage) and luck (bought for good)
   prevent_min: K(1500, 0, 20000, 100),     // cargo value (base prices) from which prevention is offered
   escort_cost: K(0.04, 0, 0.2, 0.005),     // escort ship: share of cargo value; pirate damage halved
-  spare_cost: K(0.03, 0, 0.2, 0.005),      // spare sails and a carpenter: storm and drift damage halved, no fatal roll
+  spare_cost: K(0.03, 0, 0.2, 0.005),      // spare sails and a carpenter: storm and drift damage halved
   prevent_halve: K(0.5, 0.1, 1, 0.05),     // damage left under prevention
   luck_flee: K(0.06, 0, 0.2, 0.01),        // flee chance added per point of luck
   luck_escape: K(0.08, 0, 0.3, 0.01),      // chance per point of luck that a storm, drift or fever passes harmlessly
@@ -154,7 +153,13 @@ window.CONFIG = {
   storm_dur: K(3, 1, 8, 1),                // durability lost pushing through a storm
   drift_wait: K(3, 1, 6, 1),               // days lost waiting out a drift
   fever_crew: K(2, 1, 4, 1),               // crew lost when fever is ignored
-  fatal_pct: K(1, 0, 10, 1),               // daily d100 for the captain's fatal roll on a worn hull (doc)
+  // spec v2.1 §13: losses are capped so a bad day can be seen, dodged and survived (all estimates)
+  loss_event_cap: K(0.35, 0.1, 1, 0.05),   // most of the cargo one event can take
+  loss_voyage_cap: K(0.6, 0.1, 1, 0.05),   // most of the cargo at departure a whole voyage can lose (half-wreck included)
+  early_days: K(60, 0, 180, 5),            // the first days of the game: gentler pirates
+  early_pirate_cap: K(0.2, 0, 1, 0.05),    // most of the cargo pirates take in those days
+  wreck_loss: K(0.6, 0, 1, 0.05),          // half-wreck (hull 0): cargo lost, inside the voyage cap; towed free, hull back to 1
+  wreck_warn_dur: K(2, 1, 5, 1),           // hull at or below this: the departure warns of a half-wreck
   start_food: K(50, 0, 100, 1),            // rations at the start (after play: food ran out too fast, 30 to 50)
   start_water: K(50, 0, 100, 1),
   ration: K(0.5, 0.1, 2, 0.1),             // rations each sailor eats (and drinks) a day; after play: 1 to 0.5, two sailors share one
