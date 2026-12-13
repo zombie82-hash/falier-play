@@ -235,6 +235,18 @@ window.CONFIG = {
   flee_fair: K(0.65, 0, 1, 0.05),          // chance to outrun pirates, fair wind
   flee_cross: K(0.45, 0, 1, 0.05),         // cross wind
   flee_head: K(0.2, 0, 1, 0.05),           // head wind
+  // after play ("dice in every pirate encounter"): two dice plus the bonuses must reach the target
+  pirate_target: K(8, 4, 12, 1),           // to beat pirates off: 2d6 + bonus >= this (8 with no help: 42%)
+  flee_t_fair: K(6, 2, 12, 1),             // to outrun them, fair wind (72%)
+  flee_t_cross: K(8, 2, 12, 1),            // cross wind (42%)
+  flee_t_head: K(10, 2, 12, 1),            // head wind (17%)
+  dice_arms: K(1, 0, 3, 1),                // crossbows and mail: added to the fight roll
+  dice_archers: K(1, 0, 3, 1),             // crossbowmen aboard
+  dice_sword: K(1, 0, 3, 1),               // Carlo's trait, the family sword
+  dice_lead_per: K(2, 1, 5, 1),            // every this many points of leading: +1 to the fight roll
+  dice_rout: K(3, 1, 6, 1),                // beat the target by this much: a rout, and loot
+  pirate_loot: K(150, 0, 1000, 10),        // ducats salvaged from a routed pirate's cargo
+  dice_roll_time: K(0.9, 0.2, 3, 0.1),     // seconds the dice tumble before they settle
   storm_dur: K(3, 1, 8, 1),                // durability lost pushing through a storm
   drift_wait: K(3, 1, 6, 1),               // days lost waiting out a drift
   // after play: sailors' legends (a whale, a long shadow at night, a waterspout); never shown to be a real monster

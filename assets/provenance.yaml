@@ -405,6 +405,21 @@
 - { path: assets/goods/gear_chart.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
 - { path: assets/goods/gear_sails.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
 - { path: assets/goods/gear_medic.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- path: assets/music/ledger.m4a
+  origin: ai
+  tool: "Genspark music generation (made by the user from prompt 6, ledger, that Claude wrote); 06_Venice1502_Ledger_LoopMaster.wav shrunk to AAC 112 kbps with afconvert"
+  model: "unknown (Genspark's music model)"
+  date: 2026-12-13
+  ships: true
+# the seven sea-event paintings: the user's, made in Genspark from prompts Claude wrote (1360x768
+# PNG), shrunk to 1280 px jpg q74 with sips; loaded by file when the event first happens
+- { path: assets/events/pirate.jpg, origin: ai, tool: "the user's event_pirate.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
+- { path: assets/events/storm.jpg, origin: ai, tool: "the user's event_storm.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
+- { path: assets/events/drift.jpg, origin: ai, tool: "the user's event_adrift.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
+- { path: assets/events/fever.jpg, origin: ai, tool: "the user's event_sick.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
+- { path: assets/events/whale.jpg, origin: ai, tool: "the user's event_leviathan.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
+- { path: assets/events/shadow.jpg, origin: ai, tool: "the user's event_shadow.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
+- { path: assets/events/spout.jpg, origin: ai, tool: "the user's event_waterspout.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
 - path: assets/music/crisis.m4a
   origin: ai
   tool: "Genspark music generation (made by the user from prompt 5, crisis, that Claude wrote); 05_Venice1502_Crisis_LoopMaster.wav shrunk to AAC 112 kbps with afconvert"

@@ -21,7 +21,7 @@ LANGS.ko = {
     africa: '아프리카 바다', indian: '인도양', asia: '동아시아 바다', america: '신대륙 바다', ocean: '대양' },
   // gear (spec v2.1): [name, what it does]; sold at a few ports, bought once
   gear: {
-    arms: ['석궁과 갑옷', '해적과 맞설 때 성공률 +{p}%p'],
+    arms: ['석궁과 갑옷', '해적과 맞설 때 주사위 +{p}'],
     compass: ['나침반과 아스트롤라베', '표류·폭풍으로 늦어지는 날 −{d}%'],
     chart: ['포르톨라노 해도', '출항할 때 위험의 원인과 하루 확률이 보인다'],
     sails: ['예비 돛과 목수 연장', '폭풍에 상하는 내구 −{d}'],
@@ -75,14 +75,19 @@ LANGS.ko = {
   gearHelps: '{gear} 덕에 피해가 줄었다.',
   pirateT: '해적선',
   pirate: '수평선에서 검은 돛이 다가온다. {wind}으로 도망칠 길은 {pct}퍼센트, 맞서 싸워 이길 길은 {fight}퍼센트다.',
-  flee: '돛을 펴고 도망친다', fleeNote: '성공하면 손실 없음 · 실패하면 화물 {pct}퍼센트',
+  flee: '돛을 펴고 도망친다', fleeNote: '주사위 {t} 이상 ({pct}%) · 성공하면 손실 없음 · 실패하면 화물 {loss}%',
   fledT: '도망쳤다', fled: '바람을 받아 해적선을 따돌렸다.',
   caughtT: '따라잡혔다', caught: '해적이 올라탔다.',
   // spec v2.1 combat: a choice on the card, the odds shown; arms, crossbowmen and Carlo's trait raise them
-  fight: '맞서 싸운다', fightNote: '성공 {pct}% · 이기면 화물 무사 · 지면 화물 {loss}% · 어느 쪽이든 내구 1',
+  fight: '맞서 싸운다', fightNote: '주사위 + {b} ≥ {t} ({pct}%) · 이기면 화물 무사 · 지면 화물 {loss}%',
   foughtT: '물리쳤다', fought: '갑판에서 맞붙어 해적을 밀어냈다. 화물은 무사하다. 내구 1이 상했다.',
   lostFightT: '밀렸다', lostFight: '맞섰지만 밀렸다. 해적이 짐을 가져갔다. 내구 1이 상했다.',
-  fightWhy: '성공률 {base}%{parts}', fightArms: ' + 석궁과 갑옷 {p}', fightArchers: ' + 석궁수 {p}', fightSword: ' + 가문의 검 {p}',
+  routT: '해적을 쫓아냈다', rout: '해적선이 짐을 버리고 달아났다. 떠다니는 짐에서 {c} 두카트어치를 건졌다. 배는 멀쩡하다.',
+  narrowT: '겨우 막아 냈다', narrow: '마지막 한 놈까지 밀어냈지만 배가 크게 상했다. 화물은 무사하다. 내구 2가 상했다.',
+  crushedT: '크게 졌다', crushed: '해적이 갑판을 휩쓸었다. 짐을 빼앗기고 배도 크게 상했다. 내구 2가 상했다.',
+  fightWhy: '목표 {t} · 보너스{parts}', fightNone: ' 없음', fightArms: ' + 석궁과 갑옷 {p}', fightArchers: ' + 석궁수 {p}', fightSword: ' + 가문의 검 {p}', fightLead: ' + 통솔 {p}',
+  diceNeed: '주사위 두 개를 굴려 {t} 이상이면 성공', diceSum: '{a} + {b} + 보너스 {bo} = {s}', diceSum0: '{a} + {b} = {s}',
+  diceMade: '성공! ({t} 이상)', diceMissed: '실패… ({t}에 못 미쳤다)',
   tribute: '화물 일부를 내주고 지나간다', tributeNote: '화물 {pct}퍼센트를 잃는다',
   tributeT: '공물을 바쳤다', tributeLine: '해적은 짐을 가져가고 길을 열었다.',
   stormT: '폭풍', storm: '하늘이 낮아지고 파도가 뱃전을 넘는다. {half}',
@@ -119,7 +124,7 @@ LANGS.ko = {
   priceNow: '현재', daysAgo: '{d}일 전',
   shipBought: '{ship}를 샀다 · 화물칸 {cap}칸',
   gearGot: '{item}을(를) 갖췄다 · {what}',
-  archersHired: '석궁수가 배에 올랐다 · 해적과 한 번 싸울 때까지 탄다 · 맞설 때 +{p}%p',
+  archersHired: '석궁수가 배에 올랐다 · 해적과 한 번 싸울 때까지 탄다 · 맞설 때 주사위 +{p}',
   archersDone: '석궁수들은 제 몫의 싸움을 마쳤다. 다음 항구에서 배를 내린다.',
   destSet: '목적지 {port} · {km} km', destChanged: '목적지를 {port}으로 바꿨다 · 자동 항해',
 
@@ -135,7 +140,7 @@ LANGS.ko = {
   market: '시장', colPrice: '가격', colHold: '보유', colOrder: '주문',
   tagShort: '품귀', tagGlut: '과잉', tagSpec: '특산',
   max: '최대', all: '전량',
-  close: '닫기', skillsH: '솜씨', xpLine: '경력 {xp} / {nx}',
+  close: '닫기', tapOn: '눌러서 계속', skillsH: '솜씨', xpLine: '경력 {xp} / {nx}',
   underWayH: '진행 중', underWayNone: '맺은 계약도 맡은 일도 없다',
   canGrow: '선장, 돈이 모였습니다. 새 배 {ship}, 지금 들일 수 있습니다.',
   tavCrew: '선원', tavRumour: '소문', tavPrice: '시세', conHeldNote: '이 계약을 마쳐야 다른 투자자와 손잡을 수 있다.',
@@ -159,7 +164,7 @@ LANGS.ko = {
   noTrade: '아직 거래한 항구가 없다',
   crewCount: '선원 {n}/{m}명', hireCost: '한 명 {c} 두카트 · 행동 1', hireBtn: '선원 고용',
   // crossbowmen: hired for one voyage at a time
-  archersT: '석궁수 넷', archersTerms: '{c} 두카트 · 결산마다 급료 {w} · 해적과 맞설 때 +{p}%p',
+  archersT: '석궁수 넷', archersTerms: '{c} 두카트 · 결산마다 급료 {w} · 해적과 맞설 때 주사위 +{p}',
   archersNote: '항구를 떠도는 용병들. 해적과 싸울 때까지 탄다.',
   archersHire: '고용 · {c} · 행동 1', archersReady: '배에 타고 있다',
   rumoursH: '소문', noRumour: '아직 이곳까지 닿은 소문이 없다. 소식은 거리만큼 늦게 온다.',
@@ -214,7 +219,7 @@ LANGS.ko = {
   pickHint: '카드를 눌러 고른다 · ←→ 고르기 · Enter 출항',
   // spec v2.1 §6: credit, network, knowledge for both; one trait each
   traits: {
-    sword: ['특기 · 가문의 검', '해적과 맞설 때 성공률 +{p}%p'],
+    sword: ['특기 · 가문의 검', '해적과 맞설 때 주사위 +{p}'],
     ledger: ['특기 · 가문의 장부', '신용 {c}으로 시작 (보통 {base}) · 빚 이자가 낮다'],
   },
   heroStart: '신용 {c} · 견문 0 · 인맥 0으로 시작',

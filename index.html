@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='72788f7-1797167951'</script><script src="config.js?v=72788f7-1797167951"></script>
-<script src="theme.js?v=72788f7-1797167951"></script>
-<script src="ports.js?v=72788f7-1797167951"></script>
-<script src="assets/world.js?v=72788f7-1797167951"></script>
-<script src="assets/ports/list.js?v=72788f7-1797167951"></script>
-<script src="assets/ships/ships.js?v=72788f7-1797167951"></script>
-<script src="assets/icons/icons.js?v=72788f7-1797167951"></script>
-<script src="assets/title/title.js?v=72788f7-1797167951"></script>
-<script src="assets/crest/crest.js?v=72788f7-1797167951"></script>
-<script src="assets/goods/goods.js?v=72788f7-1797167951"></script>
-<script src="assets/goods/gear.js?v=72788f7-1797167951"></script>
-<script src="assets/mapart.js?v=72788f7-1797167951"></script>
-<script src="sea.js?v=72788f7-1797167951"></script>
-<script src="lang/ko.js?v=72788f7-1797167951"></script>
-<script src="lang/en.js?v=72788f7-1797167951"></script>
+<script>window.BUILD='318591b-1797170132'</script><script src="config.js?v=318591b-1797170132"></script>
+<script src="theme.js?v=318591b-1797170132"></script>
+<script src="ports.js?v=318591b-1797170132"></script>
+<script src="assets/world.js?v=318591b-1797170132"></script>
+<script src="assets/ports/list.js?v=318591b-1797170132"></script>
+<script src="assets/ships/ships.js?v=318591b-1797170132"></script>
+<script src="assets/icons/icons.js?v=318591b-1797170132"></script>
+<script src="assets/title/title.js?v=318591b-1797170132"></script>
+<script src="assets/crest/crest.js?v=318591b-1797170132"></script>
+<script src="assets/goods/goods.js?v=318591b-1797170132"></script>
+<script src="assets/goods/gear.js?v=318591b-1797170132"></script>
+<script src="assets/mapart.js?v=318591b-1797170132"></script>
+<script src="sea.js?v=318591b-1797170132"></script>
+<script src="lang/ko.js?v=318591b-1797170132"></script>
+<script src="lang/en.js?v=318591b-1797170132"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -285,7 +285,7 @@ const GEARK = {};
 for (const g of GEAR) { [g.n, g.note] = LANG.gear[g.id]; GEARK[g.id] = g; }
 const gearPrice = id => tune[id + '_price'];
 /** What a piece of gear does, with its numbers. */
-const gearWhat = id => String(GEARK[id].note).replace(/\{(\w+)\}/g, (_, n) => ({ p: Math.round(tune.arms_odds * 100), d: id === 'sails' ? tune.sails_cut : Math.round(tune.compass_cut * 100) })[n]);
+const gearWhat = id => String(GEARK[id].note).replace(/\{(\w+)\}/g, (_, n) => ({ p: tune.dice_arms, d: id === 'sails' ? tune.sails_cut : Math.round(tune.compass_cut * 100) })[n]);
 const has = id => S.gear.includes(id);
 const isOpen = k => PORTS[k].tier <= S.open;
 const SEASN = LANG.seasons;
@@ -307,17 +307,37 @@ const creditStart = h => (h === 'elena' ? tune.elena_credit : tune.credit_start)
 /** The trait's two lines: [title, what it does]. */
 function traitLines(h) {
   const [t, d] = LANG.traits[TRAIT[h]];
-  return [t, String(d).replace(/\{(\w+)\}/g, (_, n) => ({ p: Math.round(tune.carlo_fight * 100), c: tune.elena_credit, base: tune.credit_start })[n])];
+  return [t, String(d).replace(/\{(\w+)\}/g, (_, n) => ({ p: tune.dice_sword, c: tune.elena_credit, base: tune.credit_start })[n])];
 }
 /** Interest share each ledger: falls in a straight line as credit rises (spec v2.1: up to −10%). */
 const interestRate = () => tune.interest * (1 - tune.credit_interest_cut * clamp(S.credit, 0, 100) / 100);
 /** The odds of beating pirates off, and the parts that make them. */
 function fightOdds() {
+  // after play: the fight is two dice plus these bonuses against the pirates' target
   const parts = [];
-  if (has('arms')) parts.push(['fightArms', tune.arms_odds]);
-  if (S.voy && S.voy.archers) parts.push(['fightArchers', tune.archers_odds]);
-  if (S.hero === 'carlo') parts.push(['fightSword', tune.carlo_fight]);
-  return { p: Math.min(tune.fight_cap, tune.fight_base + parts.reduce((a, x) => a + x[1], 0)), parts };
+  if (has('arms')) parts.push(['fightArms', tune.dice_arms]);
+  if (S.voy && S.voy.archers) parts.push(['fightArchers', tune.dice_archers]);
+  if (S.hero === 'carlo') parts.push(['fightSword', tune.dice_sword]);
+  const lead = Math.floor((S.skill.lead || 0) / tune.dice_lead_per);
+  if (lead) parts.push(['fightLead', lead]);
+  const bonus = parts.reduce((a, x) => a + x[1], 0);
+  return { p: diceOdds(tune.pirate_target - bonus), parts, bonus, target: tune.pirate_target };
+}
+/** The chance that two dice reach n or more. */
+function diceOdds(n) {
+  let k = 0;
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + b >= n) k++;
+  return k / 36;
+}
+const d6 = () => 1 + Math.floor(rng() * 6);
+/**
+ * Opens the dice card: the two dice are thrown now (seeded rng), tumble for a moment on screen,
+ * then settle; a tap then hands over to `then(sum)` (sum = dice + bonus), which opens the result.
+ */
+function rollDice(title, bonus, target, parts, then) {
+  const a = d6(), b = d6();
+  const pic = S.modal && S.modal.pic; // the event's painting stays behind the dice
+  S.modal = { type: 'dice', title, a, b, bonus, target, parts, pic, t: 0, then: () => then(a + b + bonus) };
 }
 function addCredit(n) { const was = S.credit; S.credit = clamp(S.credit + n, 0, 100); return S.credit - was; }
 const intelCost = () => Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost));
@@ -439,7 +459,7 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
 // first touch, as an iPhone asks; an iPhone also ignores a player's volume, so a fade is counted
 // here (v) and a player stops when its count reaches nothing, not when its volume does.
 const MUSIC = { on: true, ch: null, id: [null, null], v: [0, 0], cur: 0, pos: {} };
-const TRACKS = { theme: 'assets/music/theme.m4a', harbour: 'assets/music/harbour.m4a', sailing: 'assets/music/sailing.m4a', levant: 'assets/music/levant.m4a', crisis: 'assets/music/crisis.m4a' };
+const TRACKS = { theme: 'assets/music/theme.m4a', harbour: 'assets/music/harbour.m4a', sailing: 'assets/music/sailing.m4a', levant: 'assets/music/levant.m4a', crisis: 'assets/music/crisis.m4a', ledger: 'assets/music/ledger.m4a' };
 // after play: the Levant piece plays in the ports of the Ottoman, Mamluk and other Muslim rulers of
 // 1502, in the Mediterranean and on the Indian Ocean; the harbour piece everywhere else
 const LEVANT = new Set(['istanbul', 'izmir', 'thessaloniki', 'alexandria', 'tunis', 'hormuz', 'mogadishu', 'kilwa', 'mombasa', 'malindi', 'zanzibar', 'surat', 'cambay', 'malacca', 'aceh', 'banten']);
@@ -448,7 +468,9 @@ try { MUSIC.on = localStorage.getItem('falier.music') !== 'off'; } catch (e) { /
 function musicWant() {
   if (scene === 'title' || scene === 'pick') return ['theme', tune.music_title];
   // after play: the crisis piece while a sea event's card is up (pirates, storm, fever, drift, a legend)
-  if (S && S.mode === 'sail' && S.modal && S.modal.type === 'event') return ['crisis', tune.music_game];
+  if (S && S.mode === 'sail' && S.modal && (S.modal.type === 'event' || S.modal.type === 'dice')) return ['crisis', tune.music_game];
+  // after play: the ledger piece while the settlement's ledger is open
+  if (S && S.modal && S.modal.type === 'ledger') return ['ledger', tune.music_game];
   if (S && S.mode === 'sail') return ['sailing', tune.music_game];
   return [S && LEVANT.has(S.loc) ? 'levant' : 'harbour', tune.music_game];
 }
@@ -1142,23 +1164,31 @@ function triggerEvent(forced) {
   // the days lost to storm and drift, the medicine chest the fever
   const delay = d => (has('compass') ? Math.max(1, Math.floor(d * (1 - tune.compass_cut))) : d);
   const helps = id => say('gearHelps', { gear: GEARK[id].n });
-  let ev;
+  let ev, pic = kind; // pic: the painting shown before the card (assets/events)
   if (kind === 'pirate') {
     // run on the wind, fight at the odds shown, or pay
-    const pf = clamp(w.k === 'fair' ? tune.flee_fair : w.k === 'cross' ? tune.flee_cross : tune.flee_head, 0.05, 0.95);
+    // after play: both running and fighting are thrown with two dice, shown on screen
+    const ft = w.k === 'fair' ? tune.flee_t_fair : w.k === 'cross' ? tune.flee_t_cross : tune.flee_t_head, pf = diceOdds(ft);
     const fo = fightOdds(), cap = eventCap('pirate');
     const pl = Math.min(cap, tune.pirate_loss), tl = Math.min(cap, tune.tribute_loss);
-    const why = say('fightWhy', { base: Math.round(tune.fight_base * 100), parts: fo.parts.map(([k, p]) => say(k, { p: Math.round(p * 100) })).join('') });
-    const hurt = () => { S.dur -= 1; return S.dur <= 0; };
+    const why = say('fightWhy', { t: fo.target, parts: fo.parts.map(([k, p]) => say(k, { p })).join('') || say('fightNone') });
+    const hurt = n => { S.dur -= n; return S.dur <= 0; };
     ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, pct: Math.round(pf * 100), fight: Math.round(fo.p * 100) }), why, choices: [
-      { label: say('flee'), note: say('fleeNote', { pct: Math.round(pl * 100) }), fn: () => {
-        if (rng() < pf) return done(say('fledT'), [say('fled')]);
-        done(say('caughtT'), [say('caught'), ...cargoLoss(pl)]); } },
-      { label: say('fight'), note: say('fightNote', { pct: Math.round(fo.p * 100), loss: Math.round(pl * 100) }), fight: true, fn: () => {
-        const won = rng() < fo.p, lines = [say(won ? 'fought' : 'lostFight'), ...(won ? [] : cargoLoss(pl))];
+      { label: say('flee'), note: say('fleeNote', { t: ft, pct: Math.round(pf * 100), loss: Math.round(pl * 100) }), fn: () => rollDice(say('flee'), 0, ft, [], sum => {
+        if (sum >= ft) return done(say('fledT'), [say('fled')]);
+        done(say('caughtT'), [say('caught'), ...cargoLoss(pl)]); }) },
+      { label: say('fight'), note: say('fightNote', { t: fo.target, b: fo.bonus, pct: Math.round(fo.p * 100), loss: Math.round(pl * 100) }), fight: true, fn: () => rollDice(say('fight'), fo.bonus, fo.target, fo.parts, sum => {
+        // five ways it can go, by how far the throw passed or missed the target
+        const m = sum - fo.target, lines = [];
+        let title, dmg;
+        if (m >= tune.dice_rout) { title = 'routT'; dmg = 0; S.cash += tune.pirate_loot; S.led.profit += tune.pirate_loot; lines.push(say('rout', { c: fmt(tune.pirate_loot) })); }
+        else if (m >= 1) { title = 'foughtT'; dmg = 1; lines.push(say('fought')); }
+        else if (m === 0) { title = 'narrowT'; dmg = 2; lines.push(say('narrow')); }
+        else if (m > -tune.dice_rout) { title = 'lostFightT'; dmg = 1; lines.push(say('lostFight'), ...cargoLoss(pl)); }
+        else { title = 'crushedT'; dmg = 2; lines.push(say('crushed'), ...cargoLoss(pl)); }
         if (v.archers) { v.archers = false; S.archers = false; lines.push(say('archersDone')); } // their fight is fought: paid off
-        if (hurt()) return done(say('wreckT'), [...lines, ...halfWreck()]);
-        done(say(won ? 'foughtT' : 'lostFightT'), lines); } },
+        if (dmg && hurt(dmg)) return done(say('wreckT'), [...lines, ...halfWreck()]);
+        done(say(title), lines); }) },
       { label: say('tribute'), note: say('tributeNote', { pct: Math.round(tl * 100) }), fn: () => {
         done(say('tributeT'), [say('tributeLine'), ...cargoLoss(tl)]); } },
     ] };
@@ -1188,7 +1218,7 @@ function triggerEvent(forced) {
     // after play: the sea monsters of sailors' tales; what it really was is never said
     const hurt = n => { S.dur -= n; return S.dur <= 0; }, dd = delay(tune.legend_dodge);
     const tired = n => { S.fatigue = Math.min(100, S.fatigue + n); };
-    const kindL = ['whale', 'shadow', 'spout'][Math.floor(rng() * 3)];
+    const kindL = ['whale', 'shadow', 'spout'][Math.floor(rng() * 3)]; pic = kindL;
     if (kindL === 'whale') {
       const so = clamp(tune.scare_odds + (has('arms') ? tune.arms_odds : 0) + (v.archers ? tune.archers_odds : 0), 0, 0.95);
       ev = { title: say('whaleT'), body: say('whale'), choices: [
@@ -1226,7 +1256,20 @@ function triggerEvent(forced) {
     ] };
   }
   ev.who = 'npc_navigator'; // the navigator brings the news of the sea
-  S.modal = { type: 'event', ev };
+  // after play: the scene's painting first, over the whole screen, until a tap; then the card over it
+  S.modal = { type: 'event', ev, pic, intro: true };
+}
+const EVPIC = {};
+/** The painting of a sea event (assets/events/<key>.jpg), loaded the first time it is wanted. */
+function eventPic(key) {
+  if (!key) return null;
+  if (!(key in EVPIC)) { EVPIC[key] = null; const im = new Image(); im.onload = () => { EVPIC[key] = im; }; im.src = fresh(`assets/events/${key}.jpg`); }
+  return EVPIC[key];
+}
+/** Draws a picture over the whole screen, cropped to cover it. */
+function coverPic(im) {
+  const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), iw = im.naturalWidth * k, ih = im.naturalHeight * k;
+  ctx.drawImage(im, (W - iw) / 2, (H - ih) / 2, iw, ih);
 }
 /** The navigator asks before putting in at port k: enter it, or sail on (at the autopilot's
  *  destination, sailing on drops anchor so the ship waits off the port). */
@@ -1401,7 +1444,7 @@ function buyGear(id) {
 function hireArchers() {
   if (S.mode !== 'port' || S.archers || S.cash < tune.archers_cost || S.actions <= 0) return;
   S.cash -= tune.archers_cost; S.led.spend += tune.archers_cost; S.archers = true;
-  S.toast = { text: say('archersHired', { p: Math.round(tune.archers_odds * 100) }), t: 4 }; useAction();
+  S.toast = { text: say('archersHired', { p: tune.dice_archers }), t: 4 }; useAction();
 }
 
 // ---- Figures (all drawn in code) ------------------------------------------------------------
@@ -2426,7 +2469,7 @@ function drawTavCrew(x0, y0, t) {
   text(say('hireCost', { c: tune.crew_hire_cost }), x0 + 12, y0 + 31, 11, t.soft, 'left');
   btn(x0 + LW - 92, y0 + 7, 84, 28, say('hireBtn'), hire, { dis: S.crew >= crewMax(S.tier) || S.cash < tune.crew_hire_cost || !can, size: 12 });
   // crossbowmen for the next voyage (spec v2.1 combat: they raise the odds when you fight)
-  const on = S.archers, ac = tune.archers_cost, my = y0 + 50, ap = Math.round(tune.archers_odds * 100);
+  const on = S.archers, ac = tune.archers_cost, my = y0 + 50, ap = tune.dice_archers;
   rr(x0, my, LW, 98, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (on) { ink(T.accent, 1); ctx.stroke(); }
   ctx.save(); ctx.translate(x0 + 24, my + 28); ctx.scale(0.8, 0.8); itemFig('arms', 0, 0); ctx.restore();
   text(say('archersT'), x0 + 46, my + 14, 13, t.text, 'left', SERIF);
@@ -2635,6 +2678,37 @@ function drawSeaHud() {
 }
 
 // ---- Modals -------------------------------------------------------------------------------
+/** One die: an ivory square with its pips, centred on (x, y), s wide, turned by rot. */
+function die(x, y, s, n, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  rr(-s / 2, -s / 2, s, s, s * 0.18); ctx.fillStyle = '#F3E6C8'; ctx.fill(); ink('#5A4632', 2); ctx.stroke();
+  const P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+    5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[n];
+  ctx.fillStyle = n === 1 ? '#A8322A' : '#2B211A';
+  P.forEach(([u, v]) => { ctx.beginPath(); ctx.arc(u * s * 0.26, v * s * 0.26, s * (n === 1 ? 0.12 : 0.085), 0, 6.283); ctx.fill(); });
+  ctx.restore();
+}
+/**
+ * The dice card (after play: "dice in every pirate encounter"): the throw tumbles for a moment,
+ * then settles to show dice + bonus against the target, whether it is made, and a tap to go on.
+ */
+function drawDice(m) {
+  const w = 420, h = 250, x = (W - w) / 2, y = (H - h) / 2, t = panel(x, y, w, h, 'modal');
+  text(m.title, x + w / 2, y + 28, 20, t.text, 'center', SERIF);
+  text(say('diceNeed', { t: m.target }), x + w / 2, y + 52, 12, t.soft, 'center', SANS, 600);
+  const done = m.t >= tune.dice_roll_time, k = Math.floor(m.t * 14);
+  // while tumbling, the faces flicker and the dice turn; the faces shown are for the eye only
+  const fa = done ? m.a : 1 + ((k * 5 + 2) % 6), fb = done ? m.b : 1 + ((k * 3 + 4) % 6);
+  const rot = done ? 0 : Math.sin(m.t * 17) * 0.5;
+  die(x + w / 2 - 44, y + 104, 58, fa, rot); die(x + w / 2 + 44, y + 104, 58, fb, -rot);
+  if (!done) return;
+  const sum = m.a + m.b + m.bonus, ok = sum >= m.target;
+  const line = m.bonus ? say('diceSum', { a: m.a, b: m.b, bo: m.bonus, s: sum }) : say('diceSum0', { a: m.a, b: m.b, s: sum });
+  text(line, x + w / 2, y + 152, 14, t.text, 'center', SANS, 700);
+  if (m.parts.length) text(m.parts.map(([kk, p]) => say(kk, { p })).join('').replace(/^ \+ /, ''), x + w / 2, y + 172, 11, t.soft, 'center', SANS, 400, w - 40);
+  text(say(ok ? 'diceMade' : 'diceMissed', { t: m.target }), x + w / 2, y + 196, 16, ok ? T.gain : T.danger, 'center', SANS, 800);
+  btn(x + w / 2 - 70, y + h - 44, 140, 34, say('cont'), () => m.then(), { on: true, size: 14 });
+}
 /** Opens the captain's status (tapped on the top bar's captain line). */
 function openStatus() { if (!S.modal && !S.ending) S.modal = { type: 'status' }; }
 /**
@@ -2703,8 +2777,22 @@ function drawStatus() {
   S.gear.forEach((id, i) => { ctx.save(); ctx.translate(rx + 84 + i * 38, y + 294); ctx.scale(0.62, 0.62); itemFig(id, 0, 0); ctx.restore(); });
 }
 function drawModal() {
-  const m = S.modal; ctx.fillStyle = 'rgba(20,16,13,0.55)'; ctx.fillRect(0, 0, W, H);
+  const m = S.modal, im = m.type === 'event' || m.type === 'dice' ? eventPic(m.pic) : null;
+  if (m.intro) {
+    // the insert: the painting alone, the event's name low on it, and a tap goes on to the card
+    ctx.fillStyle = '#14100d'; ctx.fillRect(0, 0, W, H);
+    if (im) coverPic(im);
+    const g = ctx.createLinearGradient(0, H - 110, 0, H); g.addColorStop(0, 'rgba(20,15,11,0)'); g.addColorStop(1, 'rgba(20,15,11,0.85)'); ctx.fillStyle = g; ctx.fillRect(0, H - 110, W, 110);
+    ctx.font = fontOf(30, SERIF, 800); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,15,11,0.85)'; ctx.strokeText(m.ev.title, W / 2, H - 52); ctx.fillStyle = C.paper; ctx.fillText(m.ev.title, W / 2, H - 52);
+    text(say('tapOn'), W / 2, H - 22, 11, C.paper, 'center', SANS, 600);
+    hitArea(0, 0, W, H, () => { m.intro = false; });
+    return;
+  }
+  if (im) { coverPic(im); ctx.fillStyle = 'rgba(20,16,13,0.62)'; } else ctx.fillStyle = 'rgba(20,16,13,0.55)';
+  ctx.fillRect(0, 0, W, H);
   if (m.type === 'status') { drawStatus(); return; }
+  if (m.type === 'dice') { drawDice(m); return; }
   const w = 500, x = (W - w) / 2 + 20, pad = 20, tw = w - pad * 2;
   if (m.type === 'event') {
     // the body, then (pirates) where the fight odds come from, then the choices
@@ -2900,6 +2988,8 @@ const scenes = {
       saveT += dt; if (saveT >= tune.autosave_seconds) { saveT = 0; saveGame(); }
       if (S.modal) {
         const m = S.modal;
+        if (m.intro) { if (pressed('Space') || pressed('Enter')) m.intro = false; return; }
+        if (m.type === 'dice') { m.t += dt; if (m.t >= tune.dice_roll_time && (pressed('Space') || pressed('Enter'))) m.then(); return; }
         if (m.type === 'event') m.ev.choices.forEach((c, i) => { if (pressed('Digit' + (i + 1))) c.fn(); });
         else if (pressed('Space') || pressed('Enter')) modalNext();
         return;
