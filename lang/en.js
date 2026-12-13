@@ -163,7 +163,7 @@ LANGS.en = {
   rumoursH: 'Rumours', noRumour: 'No rumour has reached this port yet. News travels as far as it must.',
   rumourRow: v => `${v.port} ${v.good} ${v.state} ${v.lo}–${v.hi} · news ${days(v.d)} old`, rumourUpS: 'scarce', rumourDownS: 'glut',
   intelH: 'Merchants\' prices', intelNote: v => `Tap a date to send a courier · ${v.pct}% of cash · ${v.n}× faster than a letter`,
-  legend: 'Local good · red: scarce · green: glut · faded: old prices',
+  legend: 'Local good · red: scarce · green: glut · faded: old · gilt port: destination',
   shopGear: 'Gear is bought once and kept. Only some ports sell it.',
   gearLine: '{ports} · {price} ducats', owned: 'Fitted', buyFor: 'Buy · {p}', buyAt: 'In {port}',
   chartHint: 'Tap a port to make it your destination · grey ports are not open yet',

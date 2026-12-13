@@ -170,7 +170,7 @@ LANGS.ko = {
   rumoursH: '소문', noRumour: '아직 이곳까지 닿은 소문이 없다. 소식은 거리만큼 늦게 온다.',
   rumourRow: '{port} {good} {state} {lo}~{hi} · {d}일 전 소식', rumourUpS: '품귀', rumourDownS: '과잉',
   intelH: '상인의 시세', intelNote: '날짜를 누르면 급사를 보낸다 · 현금의 {pct}% · 편지보다 {n}배 빠르다',
-  legend: '특산지 · 붉은 값: 품귀 · 초록 값: 과잉 · 흐린 값: 지난 시세',
+  legend: '특산지 · 붉은 값: 품귀 · 초록 값: 과잉 · 흐린 값: 지난 시세 · 금색 항구: 목적지',
   shopGear: '장비는 한 번 사면 계속 쓴다. 파는 항구가 정해져 있다.',
   gearLine: '{ports} · {price} 두카트', owned: '갖췄다', buyFor: '산다 · {p}', buyAt: '{port}에서',
   chartHint: '항구를 누르면 목적지로 정한다 · 회색 항구는 아직 갈 수 없다',

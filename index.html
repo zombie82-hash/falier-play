@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='318591b-1797170132'</script><script src="config.js?v=318591b-1797170132"></script>
-<script src="theme.js?v=318591b-1797170132"></script>
-<script src="ports.js?v=318591b-1797170132"></script>
-<script src="assets/world.js?v=318591b-1797170132"></script>
-<script src="assets/ports/list.js?v=318591b-1797170132"></script>
-<script src="assets/ships/ships.js?v=318591b-1797170132"></script>
-<script src="assets/icons/icons.js?v=318591b-1797170132"></script>
-<script src="assets/title/title.js?v=318591b-1797170132"></script>
-<script src="assets/crest/crest.js?v=318591b-1797170132"></script>
-<script src="assets/goods/goods.js?v=318591b-1797170132"></script>
-<script src="assets/goods/gear.js?v=318591b-1797170132"></script>
-<script src="assets/mapart.js?v=318591b-1797170132"></script>
-<script src="sea.js?v=318591b-1797170132"></script>
-<script src="lang/ko.js?v=318591b-1797170132"></script>
-<script src="lang/en.js?v=318591b-1797170132"></script>
+<script>window.BUILD='eda1b2b-1797170447'</script><script src="config.js?v=eda1b2b-1797170447"></script>
+<script src="theme.js?v=eda1b2b-1797170447"></script>
+<script src="ports.js?v=eda1b2b-1797170447"></script>
+<script src="assets/world.js?v=eda1b2b-1797170447"></script>
+<script src="assets/ports/list.js?v=eda1b2b-1797170447"></script>
+<script src="assets/ships/ships.js?v=eda1b2b-1797170447"></script>
+<script src="assets/icons/icons.js?v=eda1b2b-1797170447"></script>
+<script src="assets/title/title.js?v=eda1b2b-1797170447"></script>
+<script src="assets/crest/crest.js?v=eda1b2b-1797170447"></script>
+<script src="assets/goods/goods.js?v=eda1b2b-1797170447"></script>
+<script src="assets/goods/gear.js?v=eda1b2b-1797170447"></script>
+<script src="assets/mapart.js?v=eda1b2b-1797170447"></script>
+<script src="sea.js?v=eda1b2b-1797170447"></script>
+<script src="lang/ko.js?v=eda1b2b-1797170447"></script>
+<script src="lang/en.js?v=eda1b2b-1797170447"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -2500,12 +2500,18 @@ function drawTavPrices(x0, y0, t) {
   const rx = x0, RWd = 322, cw = 62, lw = RWd - cw * 4;
   text(say('intelH'), rx, y0 + 6, 13, t.text, 'left', SANS, 600);
   infoDot('intelNote', rx + measure(say('intelH'), 13, SANS, 600) + 14, y0 + 6, say('intelNote', { pct: +(tune.intel_cost * 100).toFixed(1), n: tune.courier_div }));
-  const cols = [S.loc, ...nearestPorts(3)];
-  const goods = GOODS.filter(g => S.hold[g] > 0 || cols.some(p => SUPPLY[p].includes(g))).slice(0, 7);
+  // after play: the destination set on the chart takes the last column (in gilt), so its prices can
+  // be sent for before sailing; the nearest ports fill the rest
+  const dest = S.sel.dest && S.sel.dest !== S.loc && PORTS[S.sel.dest] ? S.sel.dest : null;
+  const near = nearestPorts(3).filter(p => p !== dest);
+  const cols = dest ? [S.loc, ...near.slice(0, 2), dest] : [S.loc, ...near.slice(0, 3)];
+  // the destination's own goods come first among the rows, then what is aboard, then the rest
+  const pick = g => (dest && SUPPLY[dest].includes(g) ? 0 : S.hold[g] > 0 ? 1 : 2);
+  const goods = GOODS.filter(g => S.hold[g] > 0 || cols.some(p => SUPPLY[p].includes(g))).sort((a, b) => pick(a) - pick(b)).slice(0, 7);
   const views = cols.map(intelView), c = intelCost();
   cols.forEach((p, i) => {
     const cx = rx + lw + i * cw + cw / 2, v = views[i];
-    text(PORTS[p].n, cx, y0 + 26, 11, S.loc === p ? t.text : t.soft, 'center', SANS, 600);
+    text(PORTS[p].n, cx, y0 + 26, 11, p === dest ? TC.gilt : S.loc === p ? t.text : t.soft, 'center', SANS, p === dest ? 800 : 600, cw - 2);
     if (p === S.loc) text(say('priceNow'), cx, y0 + 48, 10, t.soft);
     else {
       // the age of what we know; tapping sends a courier, whose arrival shows here until he comes
