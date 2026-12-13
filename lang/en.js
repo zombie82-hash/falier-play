@@ -189,6 +189,8 @@ LANGS.en = {
   continueBtn: 'Continue', newBtn: 'New voyage',
   saveLine: 'Saved voyage · {name} · {date} · {port}', saveNew: 'Starting over erases the saved voyage',
   toTitle: 'Save and quit to title',
+  musicOn: '♪ Music on',
+  musicOff: '♪ Music off',
   heroes: {
     carlo: ['Carlo Falier', 'the sword of the house', 'The eldest son, raised with a blade. Pirates do not frighten him.'],
     elena: ['Elena Falier', 'the ledger of the house', 'The eldest daughter, raised with the books. No coin slips past her in port.'],

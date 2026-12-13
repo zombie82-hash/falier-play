@@ -265,6 +265,9 @@ window.CONFIG = {
   upkeep2: K(120, 0, 1000, 10),            // tier 2
   upkeep3: K(240, 0, 2000, 10),            // tier 3
   repay_step: K(500, 50, 5000, 50),        // the amount the repay button starts at
+  music_title: K(0.7, 0, 1, 0.05),         // after play: the theme's volume on the title screen
+  music_game: K(0.4, 0, 1, 0.05),          // the harbour and sailing pieces under the game, quieter
+  music_fade: K(1.5, 0.1, 6, 0.1),         // seconds one piece takes to fade into the next
   repay_unit: K(100, 10, 1000, 10),        // after play: the player sets the amount with − and +, by this much
   patron_cut: K(0.5, 0, 1, 0.05),          // share of debt the patron forgives (doc)
   // after play: the chapter gates open the next sea instead of ending the game

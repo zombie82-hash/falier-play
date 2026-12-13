@@ -299,3 +299,21 @@
   licence: {id: "OFL-1.1"}
   date: 2026-12-14
   ships: true
+- path: assets/music/theme.m4a
+  origin: ai
+  tool: "Genspark music generation (made by the user from prompt 1, main theme, that Claude wrote); 01_Venice1502_MainTheme.mp3 shrunk to AAC 112 kbps with afconvert"
+  model: "unknown (Genspark's music model)"
+  date: 2026-12-13
+  ships: true
+- path: assets/music/harbour.m4a
+  origin: ai
+  tool: "Genspark music generation (made by the user from prompt 2, harbour, that Claude wrote); 02_Venice1502_Harbour_LoopMaster.wav shrunk to AAC 112 kbps with afconvert"
+  model: "unknown (Genspark's music model)"
+  date: 2026-12-13
+  ships: true
+- path: assets/music/sailing.m4a
+  origin: ai
+  tool: "Genspark music generation (made by the user from prompt 3, sailing, that Claude wrote); 03_Venice1502_Sailing_LoopMaster.wav shrunk to AAC 112 kbps with afconvert"
+  model: "unknown (Genspark's music model)"
+  date: 2026-12-13
+  ships: true

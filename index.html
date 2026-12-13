@@ -20,16 +20,16 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='e9a5810-1797161398'</script><script src="config.js?v=e9a5810-1797161398"></script>
-<script src="theme.js?v=e9a5810-1797161398"></script>
-<script src="ports.js?v=e9a5810-1797161398"></script>
-<script src="assets/world.js?v=e9a5810-1797161398"></script>
-<script src="assets/ports/list.js?v=e9a5810-1797161398"></script>
-<script src="assets/ships/ships.js?v=e9a5810-1797161398"></script>
-<script src="assets/mapart.js?v=e9a5810-1797161398"></script>
-<script src="sea.js?v=e9a5810-1797161398"></script>
-<script src="lang/ko.js?v=e9a5810-1797161398"></script>
-<script src="lang/en.js?v=e9a5810-1797161398"></script>
+<script>window.BUILD='fad7763-1797162680'</script><script src="config.js?v=fad7763-1797162680"></script>
+<script src="theme.js?v=fad7763-1797162680"></script>
+<script src="ports.js?v=fad7763-1797162680"></script>
+<script src="assets/world.js?v=fad7763-1797162680"></script>
+<script src="assets/ports/list.js?v=fad7763-1797162680"></script>
+<script src="assets/ships/ships.js?v=fad7763-1797162680"></script>
+<script src="assets/mapart.js?v=fad7763-1797162680"></script>
+<script src="sea.js?v=fad7763-1797162680"></script>
+<script src="lang/ko.js?v=fad7763-1797162680"></script>
+<script src="lang/en.js?v=fad7763-1797162680"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -416,6 +416,63 @@ function putAway() {
   saveGame(); if (scene === 'play' && !S.modal) scene = 'pause';
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') putAway(); });
+
+// ---- Music (after play: three pieces the player made, assets/music/) -----------------------
+// The main theme on the title and the captain pick, the harbour piece in port, the sailing piece
+// at sea. A change of scene fades one out as the next fades in, and a piece left resumes where it
+// stopped. A browser plays sound only after the player's first touch or key, so it starts then; a
+// piece is fetched the first time it is wanted; all stop while the game is put away; the player's
+// on or off is remembered.
+// Two players take turns, so one fades out while the other fades in. Both are started inside the
+// first touch, as an iPhone asks; an iPhone also ignores a player's volume, so a fade is counted
+// here (v) and a player stops when its count reaches nothing, not when its volume does.
+const MUSIC = { on: true, ch: null, id: [null, null], v: [0, 0], cur: 0, pos: {} };
+const TRACKS = { theme: 'assets/music/theme.m4a', harbour: 'assets/music/harbour.m4a', sailing: 'assets/music/sailing.m4a' };
+try { MUSIC.on = localStorage.getItem('falier.music') !== 'off'; } catch (e) { /* private mode */ }
+/** Which piece this moment wants, and how loud. */
+function musicWant() {
+  if (scene === 'title' || scene === 'pick') return ['theme', tune.music_title];
+  return [S && S.mode === 'sail' ? 'sailing' : 'harbour', tune.music_game];
+}
+/** Puts a piece on a player, from where it last stopped. */
+function musicLoad(i, id) {
+  const M = MUSIC, a = M.ch[i];
+  if (M.id[i]) M.pos[M.id[i]] = a.currentTime || 0;
+  M.id[i] = id; a.src = TRACKS[id] + (M.pos[id] ? '#t=' + M.pos[id].toFixed(1) : '');
+}
+function musicTick() {
+  const M = MUSIC; if (!M.ch) return;
+  if (document.visibilityState !== 'visible') { M.ch.forEach(a => a.pause()); return; }
+  const [want, vol] = musicWant();
+  if (M.id[M.cur] !== want) {
+    const o = 1 - M.cur;
+    if (M.id[o] !== want) musicLoad(o, want);
+    M.cur = o;
+  }
+  const k = STEP / Math.max(0.05, tune.music_fade);
+  for (let i = 0; i < 2; i++) {
+    const a = M.ch[i], goal = M.on && i === M.cur ? clamp(vol, 0, 1) : 0;
+    M.v[i] = clamp(M.v[i] + clamp(goal - M.v[i], -k, k), 0, 1);
+    a.volume = M.v[i];
+    if (M.v[i] > 0 && a.paused && M.id[i]) a.play().catch(() => {});
+    if (M.v[i] === 0 && !a.paused) a.pause();
+  }
+}
+function musicStart() {
+  const M = MUSIC; if (M.ch || typeof Audio === 'undefined') return;
+  M.ch = [new Audio(), new Audio()]; M.ch.forEach(a => { a.loop = true; a.volume = 0; });
+  // unlock both inside this touch: the second plays silently a moment and stops
+  musicLoad(0, musicWant()[0]); M.ch[0].play().catch(() => {});
+  musicLoad(1, musicWant()[0]); const b = M.ch[1]; b.muted = true;
+  b.play().then(() => { b.pause(); b.muted = false; }).catch(() => { b.muted = false; });
+  musicTick();
+}
+function musicToggle() {
+  MUSIC.on = !MUSIC.on; try { localStorage.setItem('falier.music', MUSIC.on ? 'on' : 'off'); } catch (e) { /* private mode */ }
+  musicStart(); musicTick();
+}
+addEventListener('pointerdown', musicStart); addEventListener('keydown', musicStart);
+addEventListener('visibilitychange', musicTick);
 addEventListener('pagehide', putAway);
 function rollNoise() { for (const p of PK) for (const g of GOODS) S.noise[p][g] = 1 + (rng() * 2 - 1) * tune.noise_amp; }
 /** Each sea's weather for the day: calm (0.6), ordinary (1) or rough (1.5) times its risk. */
@@ -1645,6 +1702,57 @@ function paper() {
   for (let i = 0; i < 260; i++) { const x = rnd() * 256, y = rnd() * 256, a = rnd() * 6.283, l = 3 + rnd() * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
   return (PAPER = ctx.createPattern(c, 'repeat'));
 }
+/**
+ * The chart's still part (graticule, rhumb lines, shallows, land, coast, rivers) on its own layer.
+ * After play (a Windows laptop: the chart still stuttered at sea): the coast is 24,710 points,
+ * stroked seven times and filled every frame, too much for a laptop's built-in graphics. Now it is
+ * drawn once onto a layer a quarter-view larger on every side, which slides under the view; it is
+ * drawn again only when the view nears its edge, or the zoom or the screen changes. The sea under
+ * it is left clear, so the sea's colour and its wash stay put on the screen as before.
+ */
+const CHART = { c: document.createElement('canvas'), z: 0 };
+function chartLayer(cv) {
+  const L = CHART, r = canvas.width / W, mw = Math.round(VW / 4), mh = Math.round(VH / 4), w = VW + 2 * mw, h = VH + 2 * mh, z = cv.z;
+  let dx = SEA.wrap(cv.x - L.x) * z, dy = (cv.y - L.y) * z;
+  if (L.z !== z || L.r !== r || L.w !== w || L.h !== h || !(Math.abs(dx) <= mw && Math.abs(dy) <= mh)) {
+    Object.assign(L, { x: cv.x, y: cv.y, z, r, w, h }); dx = 0; dy = 0;
+    L.c.width = Math.round(w * r); L.c.height = Math.round(h * r);
+    const g = L.c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    const at = (x, y) => ({ x: w / 2 + SEA.wrap(x - L.x) * z, y: h / 2 + (y - L.y) * z });
+    // the graticule: every 30° far out, every 10° close in
+    const step = z < 8 ? 30 : 10;
+    g.strokeStyle = TC.grid; g.lineWidth = 1; g.beginPath();
+    for (let lon = -180; lon < 180; lon += step) { const s = at(lon, 0); if (s.x >= 0 && s.x <= w) { g.moveTo(s.x, 0); g.lineTo(s.x, h); } }
+    for (let lat = -60; lat <= 75; lat += step) { const s = at(L.x, -SEA.mercY(lat)); if (s.y >= 0 && s.y <= h) { g.moveTo(0, s.y); g.lineTo(w, s.y); } }
+    g.stroke();
+    // rhumb lines: drawn before the land, which covers them, so they show on the sea only
+    const rs = ROSES.map(([lon, lat]) => at(lon, -SEA.mercY(lat))).filter(s => s.x > -600 && s.x < w + 600 && s.y > -600 && s.y < h + 600);
+    for (const s of rs) for (let k = 0; k < 32; k++) {
+      const a = k * Math.PI / 16;
+      g.strokeStyle = k % 4 === 0 ? TC.rhumb : k % 2 ? TC.rhumbQuarter : TC.rhumbHalf; g.lineWidth = k % 4 === 0 ? 1 : 0.8;
+      g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x + Math.cos(a) * 2400, s.y + Math.sin(a) * 2400); g.stroke();
+    }
+    // the land, once for each copy of the world the layer reaches across the date line
+    const hw = w / 2 / z, offs = [-360, 0, 360].filter(off => !(L.x - hw > 180 + off || L.x + hw < -180 + off));
+    for (const off of offs) {
+      g.save(); g.translate(w / 2, h / 2); g.scale(z, z); g.translate(-L.x + off, -L.y);
+      // shallows: pale bands along the coast, widest first, so the water lightens toward the shore
+      for (const [px, c] of [[16, TC.shoal1], [8, TC.shoal2], [3.5, TC.shoal3]]) { g.lineWidth = px / z; g.strokeStyle = c; g.stroke(LANDPATH); }
+      g.fillStyle = TC.land; g.fill(LANDPATH, 'evenodd');
+      // the land browns toward its coast (a band inside the shore), then a soft and a sharp ink line
+      g.save(); g.clip(LANDPATH, 'evenodd');
+      g.lineWidth = 9 / z; g.strokeStyle = TC.landEdge; g.stroke(LANDPATH);
+      g.lineWidth = 3.5 / z; g.strokeStyle = TC.landEdge; g.stroke(LANDPATH);
+      g.restore();
+      g.lineWidth = 3 / z; g.strokeStyle = TC.coastSoft; g.stroke(LANDPATH);
+      g.lineWidth = 1.1 / z; g.strokeStyle = TC.coast; g.stroke(LANDPATH);
+      g.lineWidth = Math.max(1.5, Math.min(4, z / 20)) / z; g.strokeStyle = TC.sea; g.stroke(CANALPATH); // rivers up to inland ports
+      g.restore();
+    }
+  }
+  return { c: L.c, w, h, dx, dy };
+}
 function drawMap() {
   const sea = S.mode === 'sail' && S.voy, cv = camView(), z = cv.z;
   ctx.save(); ctx.beginPath(); ctx.rect(VX, VY, VW, VH); ctx.clip();
@@ -1652,35 +1760,10 @@ function drawMap() {
   // the open sea a shade deeper toward the middle of the view, as a wash dries darker at its centre
   const wash = ctx.createRadialGradient(VX + VW / 2, VY + VH / 2, 40, VX + VW / 2, VY + VH / 2, Math.max(VW, VH) * 0.7);
   wash.addColorStop(0, TC.seaDeep); wash.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = wash; ctx.fillRect(VX, VY, VW, VH);
-  // the graticule: every 30° far out, every 10° close in
-  const step = z < 8 ? 30 : 10;
-  ink(TC.grid, 1); ctx.beginPath();
-  for (let lon = -180; lon < 180; lon += step) { const s = toScr(lon, 0); if (s.x >= VX && s.x <= VX + VW) { ctx.moveTo(s.x, VY); ctx.lineTo(s.x, VY + VH); } }
-  for (let lat = -60; lat <= 75; lat += step) { const s = toScr(cam.x, -SEA.mercY(lat)); if (s.y >= VY && s.y <= VY + VH) { ctx.moveTo(VX, s.y); ctx.lineTo(VX + VW, s.y); } }
-  ctx.stroke();
-  // the land, once for each copy of the world the view reaches across the date line
-  const hw = VW / 2 / z, offs = [-360, 0, 360].filter(off => !(cv.x - hw > 180 + off || cv.x + hw < -180 + off));
-  // rhumb lines: drawn before the land, which covers them, so they show on the sea only
-  const rs = ROSES.map(([lon, lat]) => toScr(lon, -SEA.mercY(lat))).filter(s => s.x > -600 && s.x < VW + 600 && s.y > -600 && s.y < H + 600);
-  for (const s of rs) for (let k = 0; k < 32; k++) {
-    const a = k * Math.PI / 16; ink(k % 4 === 0 ? TC.rhumb : k % 2 ? TC.rhumbQuarter : TC.rhumbHalf, k % 4 === 0 ? 1 : 0.8);
-    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + Math.cos(a) * 2400, s.y + Math.sin(a) * 2400); ctx.stroke();
-  }
-  for (const off of offs) {
-    ctx.save(); ctx.translate(VX + VW / 2, VY + VH / 2); ctx.scale(z, z); ctx.translate(-cv.x + off, -cv.y);
-    // shallows: pale bands along the coast, widest first, so the water lightens toward the shore
-    for (const [px, c] of [[16, TC.shoal1], [8, TC.shoal2], [3.5, TC.shoal3]]) { ctx.lineWidth = px / z; ctx.strokeStyle = c; ctx.stroke(LANDPATH); }
-    ctx.fillStyle = TC.land; ctx.fill(LANDPATH, 'evenodd');
-    // the land browns toward its coast (a band inside the shore), then a soft and a sharp ink line
-    ctx.save(); ctx.clip(LANDPATH, 'evenodd');
-    ctx.lineWidth = 9 / z; ctx.strokeStyle = TC.landEdge; ctx.stroke(LANDPATH);
-    ctx.lineWidth = 3.5 / z; ctx.strokeStyle = TC.landEdge; ctx.stroke(LANDPATH);
-    ctx.restore();
-    ctx.lineWidth = 3 / z; ctx.strokeStyle = TC.coastSoft; ctx.stroke(LANDPATH);
-    ctx.lineWidth = 1.1 / z; ctx.strokeStyle = TC.coast; ctx.stroke(LANDPATH);
-    ctx.lineWidth = Math.max(1.5, Math.min(4, z / 20)) / z; ctx.strokeStyle = TC.sea; ctx.stroke(CANALPATH); // rivers up to inland ports
-    ctx.restore();
-  }
+  // the graticule, the rhumb lines and the land: one layer, drawn once and slid with the view
+  const L = chartLayer(cv);
+  ctx.drawImage(L.c, VX + VW / 2 - L.dx - L.w / 2, VY + VH / 2 - L.dy - L.h / 2, L.w, L.h);
+  const rs = ROSES.map(([lon, lat]) => toScr(lon, -SEA.mercY(lat))).filter(s => inView(s, 30));
   // parchment over sea and land alike, and the edges browned like an old sheet
   const pat = paper(); // the grain moves with the chart as it pans
   if (pat.setTransform) pat.setTransform(new DOMMatrix().translate(((VX + VW / 2 - cv.x * z) % 256 + 256) % 256, ((VY + VH / 2 - cv.y * z) % 256 + 256) % 256));
@@ -2555,6 +2638,7 @@ const scenes = {
       // after play: one button per language pack, top right of the panel
       Object.values(LANGS).forEach((L, i, all) => btn(cx + pw / 2 - 14 - (all.length - i) * 70 + 6, 30, 64, 24, L.label,
         () => { if (L.code !== LANG.code) setLang(L.code); }, { on: L.code === LANG.code, size: 11 }));
+      btn(cx - pw / 2 + 14, 30, 96, 24, say(MUSIC.on ? 'musicOn' : 'musicOff'), musicToggle, { on: MUSIC.on, size: 11 });
       text(say('gameName'), cx, 106, 44, t.text, 'center', SERIF); text(say('subtitle'), cx, 144, 18, t.soft, 'center', SERIF, 700);
       text(say('era'), cx, 170, 12, T.spec, 'center', SANS, 600);
       wrap(say('blurb'), pw - 60, 12)
@@ -2665,6 +2749,7 @@ const scenes = {
       CONTROLS.forEach((c, i) => wrap(c, w - 48, 12).forEach((l, j) => text(l, x + 24, 124 + i * 44 + j * 17, 12, t.soft, 'left')));
       btn(x + w - 184, 270, 160, 40, say('back'), () => { scene = 'play'; }, { on: true, size: 15 });
       btn(x + 24, 270, 190, 40, say('toTitle'), toTitle, { size: 13 });
+      btn(x + 222, 270, 130, 40, say(MUSIC.on ? 'musicOn' : 'musicOff'), musicToggle, { on: MUSIC.on, size: 13 });
     },
   },
   over: {
@@ -2682,7 +2767,7 @@ function step() {
   // after play (a Windows laptop: the chart shook while sailing): keep where the ship was before this
   // step, so a frame drawn between two steps can place it in between (see shipAt)
   if (S && S.voy) { S.voy.px = S.voy.x; S.voy.py = S.voy.y; }
-  scenes[scene].update(STEP); hit.clear();
+  scenes[scene].update(STEP); hit.clear(); musicTick();
 }
 let last, acc = 0, ALPHA = 1;
 function tick() {
@@ -2692,7 +2777,22 @@ function tick() {
   ALPHA = acc / STEP;
   drawFrame();
 }
-function drawFrame() { scenes[scene].draw(); }
+function drawFrame() { const t0 = performance.now(); scenes[scene].draw(); if (FPS) fpsMeter(t0); }
+// After play (a Windows laptop's stutter): ?fps=1 in the address shows, once a second, the frames
+// drawn, the longest gap between two, the time one frame takes to draw, and the canvas's pixels
+const FPS = /[?&]fps=1/.test(location.search) ? { last: 0, t: 0, n: 0, worst: 0, draw: 0, line: '' } : null;
+function fpsMeter(t0) {
+  const now = performance.now(), F = FPS;
+  if (F.last) { F.n++; F.worst = Math.max(F.worst, t0 - F.last); F.draw += now - t0; }
+  F.last = t0;
+  if (now - F.t >= 1000) {
+    F.line = `${Math.round(F.n * 1000 / (now - F.t))} fps · worst ${Math.round(F.worst)} ms · draw ${(F.draw / Math.max(1, F.n)).toFixed(1)} ms · ${canvas.width}×${canvas.height} · dpr ${devicePixelRatio}`;
+    F.t = now; F.n = 0; F.worst = 0; F.draw = 0;
+  }
+  ctx.font = `600 11px ${SANS}`; const tw = ctx.measureText(F.line).width;
+  ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(4, H - 20, tw + 12, 16);
+  ctx.fillStyle = '#9f9'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(F.line, 10, H - 12);
+}
 function frame() { tick(); requestAnimationFrame(frame); }
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
 

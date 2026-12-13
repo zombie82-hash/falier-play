@@ -197,6 +197,8 @@ LANGS.ko = {
   continueBtn: '이어하기', newBtn: '새 항해',
   saveLine: '저장된 항해 · {name} · {date} · {port}', saveNew: '새로 시작하면 저장된 항해가 지워집니다',
   toTitle: '저장하고 타이틀로',
+  musicOn: '♪ 음악 켬',
+  musicOff: '♪ 음악 끔',
   // after play: the captain is picked, not typed
   heroes: {
     carlo: ['카를로 팔리에르', '가문의 검', '칼과 함께 자란 장남. 바다에서 해적을 두려워하지 않는다.'],
