@@ -265,33 +265,21 @@ function regionAt(lon, lat) {
   for (const r of REGIONS) { const b = r.b; if (lon >= b[0] && lon <= b[2] && lat >= b[1] && lat <= b[3]) return r; }
   return OCEAN;
 }
-// Luck items: one of each, sold at one port each; luck helps outrun pirates and come through storms.
-const ITEMS = [
-  { id: 'icon', port: 'venice', luck: 1, price: 400 },
-  { id: 'compass', port: 'ragusa', luck: 1, price: 350 },
-  { id: 'medal', port: 'naples', luck: 1, price: 300 },
-  { id: 'charm', port: 'palermo', luck: 1, price: 250 },
-  { id: 'astrolabe', port: 'lisbon', luck: 2, price: 1500 },
+// Gear (spec v2.1, after play: luck items and navigators gave way to it). Giovanni's shop sells it at
+// a few ports each; bought once and kept. What each piece does and costs lives in config.js.
+const GEAR = [
+  { id: 'arms', ports: ['venice', 'genoa', 'barcelona', 'istanbul'] },
+  { id: 'compass', ports: ['venice', 'genoa', 'lisbon'] },
+  { id: 'chart', ports: ['venice', 'ragusa', 'palermo', 'marseille'] },
+  { id: 'sails', ports: ['venice', 'ragusa', 'naples', 'candia', 'corfu'] },
+  { id: 'medic', ports: ['naples', 'ancona', 'alexandria', 'istanbul', 'tunis'] },
 ];
-for (const it of ITEMS) [it.n, it.note] = LANG.items[it.id];
-// Navigators, one waiting in each port's tavern (after play: hired, not bought). One sails with you at
-// a time; each adds luck, costs a signing fee and draws a wage at every ledger.
-const MATES = {
-  venice:  { luck: 1, fee: 300, wage: 20 },
-  ragusa:  { luck: 1, fee: 350, wage: 25 },
-  naples:  { luck: 2, fee: 700, wage: 50 },
-  palermo: { luck: 1, fee: 250, wage: 20 },
-};
-for (const k in MATES) [MATES[k].n, MATES[k].note] = LANG.mates[k];
-// Every other port's tavern has a navigator too: a local name, paid more the farther the sea.
-const MATE_NAMES = LANG.mateNames;
-for (const k of PK) if (!MATES[k]) {
-  const p = PORTS[k], names = MATE_NAMES[p.style] || MATE_NAMES.med, nm = names[Math.floor((jitter(k) - 0.92) * 100) % names.length];
-  MATES[k] = { n: say('mateName', { port: p.n, name: nm }), luck: p.tier >= 3 ? 2 : 1, fee: 250 + p.tier * 200, wage: 15 + p.tier * 10, note: say('mateNote', { port: p.n }) };
-}
-/** Luck now: the items you own plus the navigator aboard. */
-const luck = () => S.luck + (S.mate ? MATES[S.mate].luck : 0);
-const mateWage = () => (S.mate ? MATES[S.mate].wage : 0);
+const GEARK = {};
+for (const g of GEAR) { [g.n, g.note] = LANG.gear[g.id]; GEARK[g.id] = g; }
+const gearPrice = id => tune[id + '_price'];
+/** What a piece of gear does, with its numbers. */
+const gearWhat = id => String(GEARK[id].note).replace(/\{(\w+)\}/g, (_, n) => ({ p: Math.round(tune.arms_odds * 100), d: id === 'sails' ? tune.sails_cut : Math.round(tune.compass_cut * 100) })[n]);
+const has = id => S.gear.includes(id);
 const isOpen = k => PORTS[k].tier <= S.open;
 const SEASN = LANG.seasons;
 const WINDFROM = ['W', 'NW', 'NE', 'E', 'SE', 'SW']; // index = direction the wind blows toward, 60 degrees apart from east
@@ -300,20 +288,32 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = n => Math.round(n).toLocaleString('en-US');
 
 // ---- The captain (after play): Carlo, the sword, or Elena, the ledger. Picked, not named. ----
-// Name and lines come from the language pack (so they follow the language); force and trade from config.js.
+// Name and lines come from the language pack (so they follow the language); each one's trait from config.js.
 const HEROES = ['carlo', 'elena'];
+const TRAIT = { carlo: 'sword', elena: 'ledger' };
 // after play: anime portraits only (the painted pair and the style setting were tried, then dropped).
 // A key is a captain ('carlo', 'elena') or a person of the port ('npc_merchant', ...).
 const heroImg = h => `assets/characters/${h.startsWith('npc_') ? h : h + '_anime'}.jpg`;
 const heroInfo = h => (LANG.heroes || LANGS.ko.heroes)[h];
 const capName = () => heroInfo(S.hero)[0];
-const forceOf = h => tune[h + '_force'], tradeOf = h => tune[h + '_trade'];
-/** Points above (or below, negative) the middle: what a stat changes. */
-const forceD = () => forceOf(S.hero) - tune.stat_mid, tradeD = () => tradeOf(S.hero) - tune.stat_mid;
-const forceFlee = () => forceD() * tune.force_flee;               // added to the chance to outrun pirates
-const forceLossMul = () => Math.max(0, 1 - forceD() * tune.force_loss); // times the cargo pirates take
-const intelMul = () => Math.max(0, 1 - tradeD() * tune.trade_intel);    // times a merchant's quote price
-const intelCost = () => Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost * intelMul()));
+const creditStart = h => (h === 'elena' ? tune.elena_credit : tune.credit_start);
+/** The trait's two lines: [title, what it does]. */
+function traitLines(h) {
+  const [t, d] = LANG.traits[TRAIT[h]];
+  return [t, String(d).replace(/\{(\w+)\}/g, (_, n) => ({ p: Math.round(tune.carlo_fight * 100), c: tune.elena_credit, base: tune.credit_start })[n])];
+}
+/** Interest share each ledger: falls in a straight line as credit rises (spec v2.1: up to −10%). */
+const interestRate = () => tune.interest * (1 - tune.credit_interest_cut * clamp(S.credit, 0, 100) / 100);
+/** The odds of beating pirates off, and the parts that make them. */
+function fightOdds() {
+  const parts = [];
+  if (has('arms')) parts.push(['fightArms', tune.arms_odds]);
+  if (S.voy && S.voy.archers) parts.push(['fightArchers', tune.archers_odds]);
+  if (S.hero === 'carlo') parts.push(['fightSword', tune.carlo_fight]);
+  return { p: Math.min(tune.fight_cap, tune.fight_base + parts.reduce((a, x) => a + x[1], 0)), parts };
+}
+function addCredit(n) { const was = S.credit; S.credit = clamp(S.credit + n, 0, 100); return S.credit - was; }
+const intelCost = () => Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost));
 const PORTRAIT = {}; // small pictures, loaded once each, by file
 function portrait(h) {
   const f = heroImg(h);
@@ -346,16 +346,18 @@ function reset() {
     day: 0, loc: 'venice', mode: 'port', tier: 1, fatigue: 0, cash: tune.start_cash, debt: tune.start_debt,
     dur: durMax(1), crew: crewMax(1), food: tune.start_food, water: tune.start_water,
     hold: {}, cost: {}, pend: {},
-    actions: tune.actions, wind: 1, voyCount: 0, deficits: 0, rescue: 0, luck: 0, items: [], mate: null, rumors: [],
+    actions: tune.actions, wind: 1, voyCount: 0, deficits: 0, rescue: 0, gear: [], archers: false, rumors: [],
+    credit: 0, know: 0, visited: ['venice'], repaid: 0, passSure: false,
     dem: {}, noise: {}, known: {}, intel: {}, trust: {}, wx: {}, laneProfit: {}, lastLane: null, 
     open: 1, speed: 1, auto: true, zoom: tune.zoom_sea, pick: false,
     led: { profit: 0, spend: 0 }, tab: 0, fade: 0, log: [], toast: null, modal: null, ending: null, voy: null,
-    sel: { dest: 'ragusa', row: 0, escort: false, spare: false },
+    sel: { dest: 'ragusa', row: 0 },
     stats: { voyages: 0 },
   };
   for (const g of GOODS) { S.hold[g] = 0; S.cost[g] = 0; }
   for (const r of ROWS) S.pend[r] = 0;
   for (const p of PK) { S.dem[p] = {}; S.noise[p] = {}; S.trust[p] = 0; for (const g of GOODS) { S.dem[p][g] = 1; S.noise[p][g] = 1; } }
+  S.credit = creditStart(S.hero);
   rollNoise(); rollWeather();
   S.wx.adriatic.wf = 0.6; // the first crossing is a calm one
   snap('venice');
@@ -461,7 +463,7 @@ function rollRumor() {
 }
 function snap(p) { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); S.known[p] = { day: S.day, prices: pr }; }
 function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level)); }
-const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - tradeD() * tune.trade_fee);
+const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p));
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
 const slotsFor = (food, water) => Math.ceil(food / tune.ups) + Math.ceil(water / tune.ups);
 const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
@@ -509,7 +511,13 @@ function maxBuy(r) {
 }
 function clearPend() { for (const r of ROWS) S.pend[r] = 0; }
 function useAction() { S.actions--; if (S.actions <= 0) endPortDay(); }
-function endPortDay() { advanceDay(); S.actions = tune.actions; }
+function endPortDay() { advanceDay(); S.actions = tune.actions; S.passSure = false; }
+/** The top bar's 'pass a day': with actions left, the first tap only asks; the second passes the day. */
+function passDay() {
+  if (S.mode !== 'port') return;
+  if (S.actions > 0 && !S.passSure) { S.passSure = true; S.toast = { text: say('passDayLeft', { n: S.actions }), t: 3 }; return; }
+  clearPend(); endPortDay();
+}
 function confirmTrade() {
   const pl = plan(); if (pl.err || pl.empty || S.actions <= 0 || S.mode !== 'port') return;
   const loc = S.loc, profit0 = S.led.profit; let units = 0;
@@ -558,11 +566,11 @@ function windFor(deg) {
   return { m: tune.wind_head, label: say('windHead'), k: 'head' };
 }
 function doLedger() {
-  const interest = Math.round(S.debt * tune.interest), upkeep = upkeepNow() + mateWage(), L = S.led;
+  const interest = Math.round(S.debt * interestRate()), upkeep = upkeepNow(), L = S.led;
   const net = L.profit - L.spend - interest - upkeep;
   S.cash -= interest + upkeep;
   const lines = [
-    [say('ledProfit'), L.profit], [say('ledSpend'), -L.spend], [say('ledInterest'), -interest], [say(S.mate ? 'ledUpkeepWage' : 'ledUpkeep'), -upkeep],
+    [say('ledProfit'), L.profit], [say('ledSpend'), -L.spend], [say('ledInterest'), -interest], [say('ledUpkeep'), -upkeep],
   ];
   let rescueLines = [];
   if (net < 0) S.deficits++; else S.deficits = 0;
@@ -573,6 +581,7 @@ function doLedger() {
 }
 function patron() {
   S.rescue++; const out = [];
+  const lost = -addCredit(-tune.credit_patron); if (lost) out.push(say('creditDown', { n: lost }));
   if (S.rescue === 1) {
     const cut = Math.round(S.debt * tune.patron_cut); S.debt -= cut; S.cash = 0;
     out.push(say('rescueCut', { amt: fmt(cut) }));
@@ -612,31 +621,37 @@ function checkGate() {
 }
 
 // ---- Voyage -----------------------------------------------------------------------------
-/** Prevention is offered once the cargo is worth protecting; each kind costs a share of its value. */
-const preventOpen = () => cargoBase() >= tune.prevent_min;
-const escortFee = () => Math.round(cargoBase() * tune.escort_cost);
-const spareFee = () => Math.round(cargoBase() * tune.spare_cost);
-const preventFee = () => (preventOpen() ? (S.sel.escort ? escortFee() : 0) + (S.sel.spare ? spareFee() : 0) : 0);
 function departBlock() {
   if (S.mode !== 'port') return say('blkSailing');
   if (!S.sel.dest || S.sel.dest === S.loc) return say('blkPick');
   if (!routeOf(S.loc, S.sel.dest)) return say('blkNoRoute');
-  if (S.cash < preventFee()) return say('blkFee');
   return '';
+}
+/** The roughest sea on a route: its region, daily chance and weather (the portolan chart shows it). */
+function riskWhy(a, b) {
+  const rt = routeOf(a, b); if (!rt) return null;
+  let worst = { r: 0 }, px = PXY[a].x, py = PXY[a].y;
+  for (const p of rt.pts) for (let s = 0; s <= 4; s++) {
+    const x = px + SEA.wrap(p.x - px) * s / 4, y = py + (p.y - py) * s / 4, r = riskAt(x, y);
+    if (r > worst.r) worst = { r, reg: regionAt(SEA.wrap(x), SEA.latOf(y)) };
+    if (s === 4) { px = p.x; py = p.y; }
+  }
+  if (!worst.reg) return null;
+  const wf = S.wx[worst.reg.id] ? S.wx[worst.reg.id].wf : 1;
+  return say('chartWhyV', { reg: worst.reg.n, pct: Math.round(worst.r * 100), wx: say(wf < 1 ? 'wxCalm' : wf > 1 ? 'wxRough' : 'wxNormal') });
 }
 function depart() {
   if (departBlock()) return;
   clearPend(); snap(S.loc);
-  const fee = preventFee(), escort = preventOpen() && S.sel.escort, spare = preventOpen() && S.sel.spare;
-  if (fee) { S.cash -= fee; S.led.spend += fee; }
+  const archers = S.archers; S.archers = false;
   // the ship leaves from the port itself, bow on the first leg of the sea route
   const o = PXY[S.loc], hd = (headingDeg(S.loc, S.sel.dest) + 360) % 360, rt = routeOf(S.loc, S.sel.dest);
   S.voy = { from: S.loc, to: S.sel.dest, x: o.x, y: o.y, hd, spd: 0,
     sail: 'full', anchor: false, left: false, wake: [], bump: 0, days: 0, timer: 0,
-    escort, spare, events: 0, cool: 0, auto: S.auto, path: rt ? rt.pts.slice() : null, wp: 0, warned: {},
+    archers, events: 0, cool: 0, auto: S.auto, path: rt ? rt.pts.slice() : null, wp: 0, warned: {},
     start: goodsSlots(), lost: 0 }; // cargo at departure and lost since: the voyage's loss cap
   if (S.dur <= tune.wreck_warn_dur) S.toast = { text: say('wreckWarn', { dur: S.dur, pct: Math.round(Math.min(tune.wreck_loss, tune.loss_voyage_cap) * 100) }), t: 6 };
-  S.mode = 'sail'; S.sel.escort = false; S.sel.spare = false; S.fatigue = Math.max(0, S.fatigue - 40); S.tab = 0; S.fade = 0.45;
+  S.mode = 'sail'; S.fatigue = Math.max(0, S.fatigue - 40); S.tab = 0; S.fade = 0.45;
   cam.jump = true;
   const f = PORTS[S.loc];
   logLine(`${f.n} 출항 ${f.lat.toFixed(2)}°N ${f.lon.toFixed(2)}°E · ${WINDFROM[S.wind]} ${windFor(hd).label}`);
@@ -745,6 +760,10 @@ function arrive(k) {
   const t = PORTS[v.to];
   logLine(`${t.n} 도착 ${t.lat.toFixed(2)}°N ${t.lon.toFixed(2)}°E · ${WINDFROM[S.wind]} ${windFor(v.hd).label} · ${SEASN[seasonIdx()]}`);
   S.toast = { text: say('arrived', { port: t.n, d: Math.max(1, v.days) }), t: 4 };
+  if (!S.visited.includes(k)) { // spec v2.1: knowledge grows with each port seen for the first time
+    S.visited.push(k); S.know = Math.min(100, S.know + tune.know_new_port);
+    S.toast = { text: say('arrivedNew', { port: t.n, k: tune.know_new_port }), t: 4 };
+  }
   S.sel.dest = v.from;
   S.voy = null;
   checkGate();
@@ -792,42 +811,45 @@ function triggerEvent(forced) {
   const kind = kinds[Math.floor(rng() * kinds.length)];
   const w = windFor(v.hd);
   const done = (title, lines) => { S.modal = { type: 'result', title, lines }; };
-  // prevention halves its own kind of damage; luck can let a storm, drift or fever pass by
-  const pirateSide = kind === 'pirate';
-  const h = pirateSide ? (v.escort ? tune.prevent_halve : 1) : (v.spare && kind !== 'fever' ? tune.prevent_halve : 1);
-  const hn = h < 1 ? say(pirateSide ? 'halfEscort' : 'halfSpare') : '';
-  if (!pirateSide && luck() > 0 && rng() < luck() * tune.luck_escape) {
-    const what = say({ storm: 'evStorm', drift: 'evDrift', fever: 'evFever' }[kind]);
-    done(say('luckyT'), [say('lucky', { what }), S.mate ? say('luckyMate', { luck: luck(), mate: MATES[S.mate].n }) : say('luckyItem', { luck: luck() })]);
-    return;
-  }
+  // gear softens its own kind of trouble (spec v2.1): spare sails the storm's hull damage, the compass
+  // the days lost to storm and drift, the medicine chest the fever
+  const delay = d => (has('compass') ? Math.max(1, Math.floor(d * (1 - tune.compass_cut))) : d);
+  const helps = id => say('gearHelps', { gear: GEARK[id].n });
   let ev;
   if (kind === 'pirate') {
-    // the captain's force: a better (or worse) chance to outrun them, and less (or more) cargo taken
-    const pf = clamp((w.k === 'fair' ? tune.flee_fair : w.k === 'cross' ? tune.flee_cross : tune.flee_head) + luck() * tune.luck_flee + forceFlee(), 0.05, 0.95);
-    const hp = h * forceLossMul(), pl = Math.min(eventCap('pirate'), tune.pirate_loss * hp), tl = Math.min(eventCap('pirate'), tune.tribute_loss * hp);
-    ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, luck: luck() ? say('pirateLuck', { n: luck() }) : '', pct: Math.round(pf * 100), half: hn }), choices: [
+    // run on the wind, fight at the odds shown, or pay
+    const pf = clamp(w.k === 'fair' ? tune.flee_fair : w.k === 'cross' ? tune.flee_cross : tune.flee_head, 0.05, 0.95);
+    const fo = fightOdds(), cap = eventCap('pirate');
+    const pl = Math.min(cap, tune.pirate_loss), tl = Math.min(cap, tune.tribute_loss);
+    const why = say('fightWhy', { base: Math.round(tune.fight_base * 100), parts: fo.parts.map(([k, p]) => say(k, { p: Math.round(p * 100) })).join('') });
+    const hurt = () => { S.dur -= 1; return S.dur <= 0; };
+    ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, pct: Math.round(pf * 100), fight: Math.round(fo.p * 100) }), why, choices: [
       { label: say('flee'), note: say('fleeNote', { pct: Math.round(pl * 100) }), fn: () => {
         if (rng() < pf) return done(say('fledT'), [say('fled')]);
         done(say('caughtT'), [say('caught'), ...cargoLoss(pl)]); } },
+      { label: say('fight'), note: say('fightNote', { pct: Math.round(fo.p * 100), loss: Math.round(pl * 100) }), fight: true, fn: () => {
+        const won = rng() < fo.p, lines = [say(won ? 'fought' : 'lostFight'), ...(won ? [] : cargoLoss(pl))];
+        if (hurt()) return done(say('wreckT'), [...lines, ...halfWreck()]);
+        done(say(won ? 'foughtT' : 'lostFightT'), lines); } },
       { label: say('tribute'), note: say('tributeNote', { pct: Math.round(tl * 100) }), fn: () => {
         done(say('tributeT'), [say('tributeLine'), ...cargoLoss(tl)]); } },
     ] };
   } else if (kind === 'storm') {
-    const d1 = lossN(tune.storm_dur, h), dl = lossN(2, h);
-    ev = { title: say('stormT'), body: say('storm', { half: hn }), choices: [
+    const sails = has('sails'), d1 = Math.max(0, tune.storm_dur - (sails ? tune.sails_cut : 0)), hd = Math.max(0, 1 - (sails ? tune.sails_cut : 0)), dl = delay(2);
+    const notes = [sails && helps('sails'), has('compass') && helps('compass')].filter(Boolean).join(' ');
+    ev = { title: say('stormT'), body: say('storm', { half: notes }), choices: [
       { label: say('stormRun'), note: say('stormRunNote', { d: d1 }), fn: () => {
         S.dur -= d1;
         if (S.dur <= 0) return done(say('wreckT'), halfWreck());
         done(say('stormRanT'), [say('stormRan', { d: d1, dur: S.dur, max: durMax(S.tier) })]); } },
-      { label: say('stormHide'), note: say('stormHideNote', { d: dl }), fn: () => {
-        S.dur -= 1;
+      { label: say('stormHide'), note: say(hd ? 'stormHideNote' : 'stormHideNote0', { d: dl }), fn: () => {
+        S.dur -= hd;
         if (S.dur <= 0) return done(say('wreckT'), halfWreck());
         passDays(dl); done(say('stormHidT'), [say('stormHid', { d: dl, dur: S.dur, max: durMax(S.tier) })]); } },
     ] };
   } else if (kind === 'drift') {
-    const dw = lossN(tune.drift_wait, h);
-    ev = { title: say('driftT'), body: say('drift', { half: hn }), choices: [
+    const dw = delay(tune.drift_wait);
+    ev = { title: say('driftT'), body: say('drift', { half: has('compass') ? helps('compass') : '' }), choices: [
       { label: say('driftRow'), note: say('driftRowNote'), fn: () => {
         passDays(1); const lines = [say('driftRowed')];
         if (rng() < 0.35 && S.crew > 1) { S.crew--; lines.push(say('driftFaint')); }
@@ -835,8 +857,8 @@ function triggerEvent(forced) {
       { label: say('driftWait'), note: say('driftWaitNote', { d: dw }), fn: () => { passDays(dw); done(say('driftTurnedT'), [say('driftTurned', { d: dw })]); } },
     ] };
   } else {
-    const l2 = lossN(tune.fever_crew, h);
-    ev = { title: say('feverT'), body: say('fever', { half: hn }), choices: [
+    const l2 = lossN(tune.fever_crew, has('medic') ? tune.medic_cut : 1);
+    ev = { title: say('feverT'), body: say('fever', { half: has('medic') ? helps('medic') : '' }), choices: [
       { label: say('feverRest'), note: say('feverRestNote'), fn: () => {
         S.crew = Math.max(1, S.crew - 1); passDays(1); done(say('feverRestedT'), [say('feverRested')]); } },
       { label: say('feverSail'), note: say('feverSailNote', { n: l2 }), fn: () => {
@@ -876,26 +898,32 @@ function hire() {
   if (S.mode !== 'port' || S.crew >= crewMax(S.tier) || S.cash < tune.crew_hire_cost || S.actions <= 0) return;
   S.cash -= tune.crew_hire_cost; S.led.spend += tune.crew_hire_cost; S.crew++; useAction();
 }
-function repay() { if (S.mode !== 'port') return; const a =Math.min(S.debt, Math.max(0, S.cash), tune.repay_step); S.cash -= a; S.debt -= a; }
+/** Repay a step of the debt; every 1,000 repaid adds credit (spec v2.1: repaying builds trust). */
+function repay() {
+  if (S.mode !== 'port') return;
+  const a = Math.min(S.debt, Math.max(0, S.cash), tune.repay_step); if (a <= 0) return;
+  S.cash -= a; S.debt -= a;
+  const before = Math.floor(S.repaid / 1000); S.repaid += a;
+  const up = addCredit((Math.floor(S.repaid / 1000) - before) * tune.credit_per_repay);
+  if (up) S.toast = { text: say('creditUp', { n: up }), t: 3 };
+}
 function upgrade() {
   const c = S.tier === 1 ? tune.upgrade2 : tune.upgrade3;
   if (S.mode !== 'port' || S.tier >= 3 || S.cash < c) return;
   S.cash -= c; S.tier++; S.dur = durMax(S.tier); S.toast = { text: say('shipBought', { ship: TIERN[S.tier - 1], cap: capOf(S.tier) }), t: 4 }; checkGate();
 }
-/** Buy a luck item at the port that sells it; each can be owned once. */
-function buyItem(id) {
-  const it = ITEMS.find(i => i.id === id);
-  if (!it || S.mode !== 'port' || it.port !== S.loc || S.items.includes(id) || S.cash < it.price) return;
-  S.cash -= it.price; S.led.spend += it.price; S.items.push(id); S.luck += it.luck;
-  S.toast = { text: say('itemGot', { item: it.n, luck: luck() }), t: 4 }; logLine(`${PORTS[S.loc].n}에서 ${it.n} · 행운 +${it.luck}`);
+/** Buy a piece of gear at a port that sells it; each is bought once and kept. */
+function buyGear(id) {
+  const g = GEARK[id], c = gearPrice(id);
+  if (!g || S.mode !== 'port' || !g.ports.includes(S.loc) || has(id) || S.cash < c) return;
+  S.cash -= c; S.led.spend += c; S.gear.push(id);
+  S.toast = { text: say('gearGot', { item: g.n, what: gearWhat(id) }), t: 4 }; logLine(`${PORTS[S.loc].n}에서 ${g.n}`);
 }
-/** Sign on this port's navigator; one sails at a time, so the one aboard stays ashore here. */
-function hireMate() {
-  const m = MATES[S.loc];
-  if (S.mode !== 'port' || S.mate === S.loc || S.cash < m.fee || S.actions <= 0) return;
-  const old = S.mate; S.cash -= m.fee; S.led.spend += m.fee; S.mate = S.loc;
-  S.toast = { text: say('mateHired', { mate: m.n, left: old ? say('mateLeft', { mate: MATES[old].n }) : '', luck: luck() }), t: 4 };
-  logLine(`${PORTS[S.loc].n} 술집에서 ${m.n} 고용 · 행운 +${m.luck}`); useAction();
+/** Crossbowmen from the tavern: paid now, they sail the next voyage only. */
+function hireArchers() {
+  if (S.mode !== 'port' || S.archers || S.cash < tune.archers_cost || S.actions <= 0) return;
+  S.cash -= tune.archers_cost; S.led.spend += tune.archers_cost; S.archers = true;
+  S.toast = { text: say('archersHired', { p: Math.round(tune.archers_odds * 100) }), t: 4 }; useAction();
 }
 
 // ---- Figures (all drawn in code) ------------------------------------------------------------
@@ -1218,7 +1246,13 @@ function topBar() {
   ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, TOPH); ctx.fillStyle = t.line; ctx.fillRect(0, TOPH - 1, W, 1);
   shield(SAFE + 10, 21, 0.24);
   text(dateStr(), SAFE + 34, 13, 15, t.text, 'left', SERIF);
-  text(say('topSub', { season: SEASN[seasonIdx()], m: Math.floor(S.day / 30) + 1, name: capName() }), SAFE + 34, 30, 11, t.soft, 'left');
+  const sub = say('topSub', { season: SEASN[seasonIdx()], m: Math.floor(S.day / 30) + 1, name: capName() });
+  text(sub, SAFE + 34, 30, 11, t.soft, 'left');
+  // after play: 'pass a day' sits by the date, in port only; with actions left it asks once first
+  if (S.mode === 'port' && !S.pick) {
+    const bx = SAFE + 34 + Math.max(measure(dateStr(), 15, SERIF), measure(sub, 11)) + 12, lab = say(S.passSure ? 'passDaySure' : 'passDay');
+    btn(bx, 5, measure(lab, 12, SANS, 600) + 24, 30, lab, passDay, { size: 12, on: S.passSure });
+  }
   let x = W - 66;
   const money = (l, v, c) => { const vw = measure(v, 15, SANS, 700); text(v, x, 20, 15, c, 'right', SANS, 700); text(l, x - vw - 4, 21, 11, t.soft, 'right'); x -= vw + measure(l, 11) + 18; };
   money(say('netWorth'), fmt(netWorth()), netWorth() < 0 ? T.danger : t.text);
@@ -1398,18 +1432,20 @@ function railIcon(i, x, y, c) {
   else if (i === 1) ship(0, 4, 0.22, 1, false, T.accentText, c);
   else if (i === 2) { ctx.scale(0.62, 0.62); itemFig('compass', 0, 0); }
   else if (i === 3) { ctx.scale(0.62, 0.62); mateFig(0, 0, c); }
-  else { ctx.beginPath(); ctx.arc(0, 0, 7, 0.6, 5.7); ctx.arc(3, -1, 6, 5.5, 0.8, true); ctx.closePath(); ctx.fillStyle = c; ctx.fill(); } // a crescent: the day ends
+  else { // the bank: a stack of ducats
+    for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(0, 5 - k * 5, 9, 3.2, 0, 0, 6.283); ctx.fillStyle = c; ctx.fill(); ink(T.backdrop, 1); ctx.stroke(); }
+  }
   ctx.restore();
 }
-/** The rail: the four places, then 'pass the day'. */
+/** The rail: the five places (after play: 'pass the day' moved to the top bar, the bank took its place). */
 function drawRail() {
-  const t = win('rail'), names = [...TABS, say('passDay')];
-  names.forEach((n, i) => {
+  const t = win('rail');
+  TABS.forEach((n, i) => {
     const x = SAFE, y = 52 + i * 55, on = i === S.tab;
     rr(x, y, 62, 50, 10); ctx.fillStyle = on ? T.accent : t.bg; ctx.fill(); ink(on ? T.accent : t.line, 1); ctx.stroke();
     railIcon(i, x + 31, y + 18, on ? T.accentText : t.soft);
-    text(n, x + 31, y + 39, i === 4 ? 10 : 11, on ? T.accentText : t.soft, 'center', SANS, 600);
-    hitArea(x, y, 62, 50, i < 4 ? () => { S.tab = i; } : () => { clearPend(); endPortDay(); });
+    text(n, x + 31, y + 39, 11, on ? T.accentText : t.soft, 'center', SANS, 600);
+    hitArea(x, y, 62, 50, () => { S.tab = i; });
   });
 }
 /** The port's name over its picture, with its goods and our standing there. */
@@ -1442,7 +1478,7 @@ function drawPortScreen() {
     text(`${PORTS[S.loc].n} ${TABS[S.tab]}`, WIDE.x + 14, WIDE.y + 20, 17, t.text, 'left', SERIF);
     actionDots(WIDE.x + WIDE.w - 18 - actionDotsW(), WIDE.y + 20, t.soft);
     const x0 = WIDE.x + 14, y0 = WIDE.y + 40;
-    if (S.tab === 1) drawShipTab(x0, y0, t); else if (S.tab === 2) drawShop(x0, y0, t); else drawTavern(x0, y0, t);
+    if (S.tab === 1) drawShipTab(x0, y0, t); else if (S.tab === 2) drawShop(x0, y0, t); else if (S.tab === 3) drawTavern(x0, y0, t); else drawBank(x0, y0, t);
   }
   // after play: the person who keeps this place greets the captain; the market's stands on its picture,
   // the others under the wide panel
@@ -1455,7 +1491,7 @@ function drawPortScreen() {
   text(say('depart'), SAFE + 355, dn ? 348 : 355, 15, blk ? T.button.text : T.buttonOn.text, 'center', SANS, 700);
   if (dn) text(blk ? say('checkChart') : shortFor(S.sel.dest) ? say('shortSupply', { port: dn }) : dn, SAFE + 355, 365, 10, blk ? T.base.soft : T.buttonOn.text, 'center', SANS, 600);
 }
-const NPC_OF = ['npc_merchant', 'npc_shipwright', 'npc_instrument', 'npc_tavern']; // by tab
+const NPC_OF = ['npc_merchant', 'npc_shipwright', 'npc_instrument', 'npc_tavern', 'npc_banker']; // by tab
 /** The keeper of the open tab: a close-up of the face, the name, and a line that changes day to day. */
 function npcBar(x, y, w, h) {
   const key = NPC_OF[S.tab], who = (LANG.npcs || LANGS.ko.npcs)[key.slice(4)];
@@ -1546,17 +1582,20 @@ function drawShipTab(x0, y0, t) {
     text(label, x, y, 12, t.soft, 'left'); num(val, x + 108, y, 13, warn ? T.danger : t.text);
     if (bt) btn(x + 118, y - 14, CW - 118, 28, ...bt); else if (note) text(note, x + 118, y, 11, warn ? T.danger : t.soft, 'left');
   };
-  // after play: the captain's portrait beside the name, with force and trade
+  // after play: the captain's portrait beside the name, with credit and knowledge (spec v2.1)
   drawPortrait(S.hero, x0, y0 - 8, 28, 42, 5);
   text(say('captain', { name: capName() }), x0 + 36, y0 + 8, 15, t.text, 'left', SERIF);
-  text(say('statLine', { force: forceOf(S.hero), trade: tradeOf(S.hero) }) + ' · ' + say('shipLine', { ship: TIERN[S.tier - 1], tier: S.tier, cap: capOf(S.tier), luck: luck() }), x0 + 36, y0 + 28, 11, t.soft, 'left', SANS, 400, CW - 36);
+  text(say('statLine', { credit: S.credit, know: S.know }) + ' · ' + say('shipLine', { ship: TIERN[S.tier - 1], tier: S.tier, cap: capOf(S.tier) }), x0 + 36, y0 + 28, 11, t.soft, 'left', SANS, 400, CW - 36);
   const rd = durMax(S.tier) - S.dur;
   row(x0, y0 + 62, say('rowDur'), `${S.dur}/${durMax(S.tier)}`, '', [rd > 0 ? say('repair', { c: fmt(rd * tune.repair_cost) }) : say('noRepair'), repair, { dis: dis || rd <= 0 || S.cash < rd * tune.repair_cost, size: 12 }], S.dur <= 2);
-  row(x0, y0 + 98, say('rowCrew'), `${S.crew}/${crewMax(S.tier)}`, say('mateLine', { mate: S.mate ? MATES[S.mate].n : say('none') }), null, S.crew < crewMax(S.tier));
+  row(x0, y0 + 98, say('rowCrew'), `${S.crew}/${crewMax(S.tier)}`, say('archersLine', { state: S.archers ? say('archersOn') : say('none') }), null, S.crew < crewMax(S.tier));
   const days = supplyDays();
   row(x0, y0 + 130, say('rowFood'), `${S.food} · ${S.water}`, say('perDay', { n: eatDay(), d: days }), null, days < 3);
-  row(x0, y0 + 166, say('rowDebt'), fmt(S.debt), '', [say('repay', { c: fmt(Math.min(S.debt, Math.max(0, S.cash), tune.repay_step)) }), repay, { dis: S.debt <= 0 || S.cash <= 0, size: 12 }], S.debt > 0);
-  text(say('ledgerCost', { i: fmt(S.debt * tune.interest), u: fmt(upkeepNow()), w: S.mate ? say('wagePart', { w: mateWage() }) : '' }), x0, y0 + 202, 11, t.soft, 'left');
+  // the gear aboard, as small figures with their names
+  text(say('gearH'), x0, y0 + 166, 12, t.soft, 'left');
+  if (!S.gear.length) text(say('noGear'), x0 + 118, y0 + 166, 11, t.soft, 'left');
+  S.gear.forEach((id, i) => { ctx.save(); ctx.translate(x0 + 128 + i * 38, y0 + 168); ctx.scale(0.62, 0.62); itemFig(id, 0, 0); ctx.restore(); });
+  text(say('ledgerCost', { i: fmt(S.debt * interestRate()), u: fmt(upkeepNow()) }), x0, y0 + 202, 11, t.soft, 'left');
   // right column
   if (S.tier < 3) {
     const c = S.tier === 1 ? tune.upgrade2 : tune.upgrade3;
@@ -1574,10 +1613,34 @@ function drawShipTab(x0, y0, t) {
     meter(x1, y0 + 94, CW - 10, 7, nw / tune.win_nw, T.meter.fill);
     text(say('nwWin', { nw: fmt(nw), need: fmt(tune.win_nw) }), x1, y0 + 114, 11, t.soft, 'left');
   }
-  text(say('trustH'), x1, y0 + 150, 13, t.text, 'left', SANS, 600);
+  // the captain's trait
+  const [tt, td] = traitLines(S.hero);
+  text(tt, x1, y0 + 150, 13, T.spec, 'left', SANS, 600);
+  text(td, x1, y0 + 170, 11, t.soft, 'left', SANS, 400, CW);
+}
+/** The bank (after play: the rail's fifth place): debt and credit; contracts, insurance and bills come later. */
+function drawBank(x0, y0, t) {
+  const dis = S.mode !== 'port', CW = 320, x1 = x0 + 348;
+  ink(t.line, 1); ctx.beginPath(); ctx.moveTo(x1 - 14, y0 + 2); ctx.lineTo(x1 - 14, y0 + 218); ctx.stroke();
+  // the left column: debt
+  text(say('rowDebt'), x0, y0 + 8, 13, t.text, 'left', SANS, 600);
+  num(fmt(S.debt), x0 + CW - 10, y0 + 8, 18, S.debt > 0 ? T.danger : t.text);
+  const a = Math.min(S.debt, Math.max(0, S.cash), tune.repay_step);
+  btn(x0, y0 + 26, CW - 10, 34, say('repay', { c: fmt(a) }), repay, { dis: dis || S.debt <= 0 || S.cash <= 0, on: !dis && a > 0, size: 13 });
+  text(say('ledgerCost', { i: fmt(S.debt * interestRate()), u: fmt(upkeepNow()) }), x0, y0 + 76, 11, t.soft, 'left');
+  text(say('creditHow', { p: tune.credit_per_repay, m: tune.credit_patron }), x0, y0 + 96, 11, t.soft, 'left', SANS, 400, CW - 10);
+  // the right column: credit, knowledge, network
+  const stat = (y, lab, v, eff) => {
+    text(lab, x1, y, 13, t.text, 'left', SANS, 600); num(say('creditOf', { n: v }), x1 + CW - 10, y, 13, t.text);
+    meter(x1, y + 12, CW - 10, 6, v / 100, T.meter.fill);
+    text(eff, x1, y + 32, 11, t.soft, 'left', SANS, 400, CW - 10);
+  };
+  stat(y0 + 8, say('bankCredit'), S.credit, say('creditEff', { r: +(interestRate() * 100).toFixed(2) }));
+  stat(y0 + 64, say('bankKnow'), S.know, say('knowEff', { n: S.visited.length, k: tune.know_new_port }));
+  text(say('bankNet'), x1, y0 + 128, 13, t.text, 'left', SANS, 600);
   const tr = PK.filter(p => S.trust[p] > 0).sort((a, b) => S.trust[b] - S.trust[a]).slice(0, 4);
-  text(tr.length ? tr.map(p => `${PORTS[p].n} ${trustLv(p)}`).join(' · ') : say('noTrade'), x1, y0 + 170, 11, t.soft, 'left');
-  text(say('luckHint'), x1, y0 + 202, 11, t.soft, 'left');
+  text(tr.length ? tr.map(p => `${PORTS[p].n} ${trustLv(p)}`).join(' · ') : say('noTrade'), x1, y0 + 148, 11, t.text, 'left', SANS, 400, CW - 10);
+  text(say('netEff', { f: +(tune.trust_fee_cut * 100).toFixed(1) }), x1, y0 + 168, 11, t.soft, 'left', SANS, 400, CW - 10);
 }
 /** A navigator: a figure in a coat and a sailor's cap. */
 function mateFig(x, y, c = C.navyHi) {
@@ -1595,15 +1658,14 @@ function drawTavern(x0, y0, t) {
   text(say('crewCount', { n: S.crew, m: crewMax(S.tier) }), x0 + 12, y0 + 14, 13, S.crew < crewMax(S.tier) ? T.danger : t.text, 'left', SANS, 600);
   text(say('hireCost', { c: tune.crew_hire_cost }), x0 + 12, y0 + 31, 11, t.soft, 'left');
   btn(x0 + LW - 92, y0 + 7, 84, 28, say('hireBtn'), hire, { dis: S.crew >= crewMax(S.tier) || S.cash < tune.crew_hire_cost || !can, size: 12 });
-  // this port's navigator
-  const m = MATES[S.loc], aboard = S.mate === S.loc, my = y0 + 50;
-  rr(x0, my, LW, 98, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (aboard) { ink(T.accent, 1); ctx.stroke(); }
-  mateFig(x0 + 24, my + 28, t.soft);
-  text(m.n, x0 + 46, my + 14, 13, t.text, 'left', SERIF);
-  text(say('mateTerms', { luck: m.luck, fee: fmt(m.fee), wage: m.wage }), x0 + 46, my + 32, 11, t.soft, 'left');
-  text(wrap(m.note, LW - 56, 11)[0], x0 + 46, my + 48, 11, t.soft, 'left');
-  const lab = aboard ? say('aboard') : say(S.mate ? 'replaceHire' : 'hire', { fee: fmt(m.fee) });
-  btn(x0 + 8, my + 62, LW - 16, 28, lab, hireMate, { dis: aboard || S.cash < m.fee || !can, on: !aboard && S.cash >= m.fee && can, size: 12 });
+  // crossbowmen for the next voyage (spec v2.1 combat: they raise the odds when you fight)
+  const on = S.archers, ac = tune.archers_cost, my = y0 + 50, ap = Math.round(tune.archers_odds * 100);
+  rr(x0, my, LW, 98, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (on) { ink(T.accent, 1); ctx.stroke(); }
+  ctx.save(); ctx.translate(x0 + 24, my + 28); ctx.scale(0.8, 0.8); itemFig('arms', 0, 0); ctx.restore();
+  text(say('archersT'), x0 + 46, my + 14, 13, t.text, 'left', SERIF);
+  text(say('archersTerms', { c: fmt(ac), p: ap }), x0 + 46, my + 32, 11, t.soft, 'left', SANS, 400, LW - 54);
+  text(wrap(say('archersNote'), LW - 56, 11)[0], x0 + 46, my + 48, 11, t.soft, 'left');
+  btn(x0 + 8, my + 62, LW - 16, 28, on ? say('archersReady') : say('archersHire', { c: fmt(ac) }), hireArchers, { dis: on || S.cash < ac || !can, on: !on && S.cash >= ac && can, size: 12 });
   // rumours
   text(say('rumoursH'), x0, y0 + 164, 13, t.text, 'left', SANS, 600);
   const rs = S.rumors.filter(r => r.until > S.day);
@@ -1613,7 +1675,7 @@ function drawTavern(x0, y0, t) {
   const rx = x0 + LW + 26, RWd = 670 - LW - 26, cw = 62, lw = RWd - cw * 4;
   ink(t.line, 1); ctx.beginPath(); ctx.moveTo(rx - 13, y0 + 2); ctx.lineTo(rx - 13, y0 + 218); ctx.stroke();
   text(say('intelH'), rx, y0 + 6, 13, t.text, 'left', SANS, 600);
-  text(say('intelNote', { pct: +(tune.intel_cost * intelMul() * 100).toFixed(1), d: tune.intel_days }), rx + measure(say('intelH'), 13, SANS, 600) + 12, y0 + 6, 10, t.soft, 'left');
+  text(say('intelNote', { pct: +(tune.intel_cost * 100).toFixed(1), d: tune.intel_days }), rx + measure(say('intelH'), 13, SANS, 600) + 12, y0 + 6, 10, t.soft, 'left');
   const cols = [S.loc, ...nearestPorts(3)];
   const goods = GOODS.filter(g => S.hold[g] > 0 || cols.some(p => SUPPLY[p].includes(g))).slice(0, 7);
   const views = cols.map(intelView), c = intelCost();
@@ -1638,32 +1700,41 @@ function drawTavern(x0, y0, t) {
   ctx.beginPath(); ctx.arc(rx + 3, ly, 2.5, 0, 6.283); ctx.fillStyle = T.spec; ctx.fill();
   text(say('legend'), rx + 10, ly, 10, t.soft, 'left');
 }
-/** A small drawing for each luck item. */
+/** A small drawing for each piece of gear. */
 function itemFig(id, x, y) {
   ctx.save(); ctx.translate(x, y); ink(C.ink, 1.5); ctx.fillStyle = C.deep;
-  if (id === 'icon') { rr(-14, -18, 28, 36, 4); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -6, 8, 0, 6.283); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -6, 4, 0, 6.283); ctx.fillStyle = C.deep; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(0, 4); ctx.lineTo(8, 14); ctx.stroke(); }
-  else if (id === 'compass') { ctx.beginPath(); ctx.arc(0, 0, 17, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(4, 0); ctx.lineTo(0, 13); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fillStyle = C.danger; ctx.fill(); ctx.stroke(); }
-  else if (id === 'medal') { // a medal on a red ribbon
-    ctx.beginPath(); ctx.moveTo(-8, -20); ctx.lineTo(-2, -2); ctx.lineTo(2, -2); ctx.lineTo(8, -20); ctx.closePath(); ctx.fillStyle = C.danger; ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 7, 11, 0, 6.283); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, 7, 6, 0, 6.283); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, 3); ctx.lineTo(0, 11); ctx.moveTo(-3, 6); ctx.lineTo(3, 6); ctx.stroke(); }
-  else if (id === 'astrolabe') { ctx.beginPath(); ctx.arc(0, 2, 16, 0, 6.283); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 2, 10, 0, 6.283); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, -16, 4, 0, 6.283); ctx.stroke(); ink(C.ink, 2.2); ctx.beginPath(); ctx.moveTo(-14, 8); ctx.lineTo(14, -4); ctx.stroke(); }
-  else { ink(C.danger, 3); ctx.beginPath(); ctx.moveTo(0, 16); ctx.lineTo(0, -4); ctx.lineTo(-9, -14); ctx.moveTo(0, -4); ctx.lineTo(8, -16); ctx.moveTo(0, 4); ctx.lineTo(10, -4); ctx.moveTo(0, 6); ctx.lineTo(-11, -2); ctx.stroke(); }
+  if (id === 'compass') { ctx.beginPath(); ctx.arc(0, 0, 17, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -13); ctx.lineTo(4, 0); ctx.lineTo(0, 13); ctx.lineTo(-4, 0); ctx.closePath(); ctx.fillStyle = C.danger; ctx.fill(); ctx.stroke(); }
+  else if (id === 'arms') { // a crossbow over a mail shirt
+    ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(12, -6); ctx.lineTo(14, 16); ctx.lineTo(-14, 16); ctx.closePath(); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ink(C.ink, 2.4); ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(0, 10); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-16, -10); ctx.quadraticCurveTo(0, -20, 16, -10); ctx.stroke();
+    ink(C.ink, 1); ctx.beginPath(); ctx.moveTo(-16, -10); ctx.lineTo(0, -4); ctx.lineTo(16, -10); ctx.stroke(); }
+  else if (id === 'chart') { // a portolan sheet with rhumb lines
+    rr(-17, -13, 34, 26, 3); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ink(C.danger, 1); ctx.beginPath(); for (let a = 0; a < 8; a++) { ctx.moveTo(2, 0); ctx.lineTo(2 + Math.cos(a * 0.785) * 16, Math.sin(a * 0.785) * 12); } ctx.stroke();
+    ink(C.ink, 1.5); ctx.beginPath(); ctx.moveTo(-12, -6); ctx.quadraticCurveTo(-6, 2, -12, 8); ctx.stroke(); }
+  else if (id === 'sails') { // a folded sail and a mallet
+    ctx.beginPath(); ctx.moveTo(-14, 14); ctx.lineTo(-2, -18); ctx.lineTo(4, 14); ctx.closePath(); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ink(C.ink, 2.4); ctx.beginPath(); ctx.moveTo(8, 16); ctx.lineTo(14, -4); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.fillRect(7, -10, 14, 7); }
+  else { // the medicine chest
+    rr(-16, -12, 32, 26, 3); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = C.danger; ctx.fillRect(-3, -7, 6, 16); ctx.fillRect(-8, -2, 16, 6);
+    ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(-6, -17); ctx.lineTo(6, -17); ctx.lineTo(6, -12); ctx.stroke(); }
   ctx.restore();
 }
-/** The shop: luck items, one of each, each sold at one port. */
+/** Giovanni's shop: the gear, each bought once and kept, each sold at a few ports. */
 function drawShop(x0, y0, t) {
-  text(say('shopLuck', { luck: luck(), flee: Math.round(tune.luck_flee * 100), esc: Math.round(tune.luck_escape * 100) }), x0, y0 + 6, 11, t.soft, 'left');
-  ITEMS.forEach((it, i) => {
-    const x = x0 + (i % 2) * 340, y = y0 + 20 + Math.floor(i / 2) * 68, own = S.items.includes(it.id), here = it.port === S.loc;
-    rr(x, y, 330, 62, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !own) { ink(T.accent, 1); ctx.stroke(); }
-    ctx.save(); ctx.translate(x + 26, y + 31); ctx.scale(0.8, 0.8); itemFig(it.id, 0, 0); ctx.restore();
-    text(it.n, x + 52, y + 15, 13, t.text, 'left', SERIF);
-    text(say('itemLine', { port: PORTS[it.port].n, luck: it.luck, price: fmt(it.price) }), x + 52, y + 33, 11, t.soft, 'left');
-    text(wrap(it.note, 170, 10)[0], x + 52, y + 49, 10, t.soft, 'left');
-    const label = own ? say('owned') : here ? say('buyFor', { p: fmt(it.price) }) : say('buyAt', { port: PORTS[it.port].n });
-    btn(x + 230, y + 15, 92, 32, label, () => buyItem(it.id), { dis: own || !here || S.cash < it.price, on: here && !own && S.cash >= it.price, size: 11 });
+  text(say('shopGear'), x0, y0 + 6, 11, t.soft, 'left');
+  GEAR.forEach((g, i) => {
+    const x = x0 + (i % 2) * 340, y = y0 + 18 + Math.floor(i / 2) * 66, own = has(g.id), here = g.ports.includes(S.loc), c = gearPrice(g.id);
+    rr(x, y, 330, 60, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !own) { ink(T.accent, 1); ctx.stroke(); }
+    ctx.save(); ctx.translate(x + 26, y + 30); ctx.scale(0.8, 0.8); itemFig(g.id, 0, 0); ctx.restore();
+    text(g.n, x + 52, y + 14, 13, own ? T.gain : t.text, 'left', SERIF, 700, 172);
+    text(gearWhat(g.id), x + 52, y + 31, 10, t.text, 'left', SANS, 400, 172);
+    text(say('gearLine', { ports: g.ports.map(p => PORTS[p].n).join('·'), price: fmt(c) }), x + 52, y + 47, 10, t.soft, 'left', SANS, 400, 172);
+    const label = own ? say('owned') : here ? say('buyFor', { p: fmt(c) }) : say('buyAt', { port: PORTS[g.ports[0]].n });
+    btn(x + 232, y + 14, 90, 32, label, () => buyGear(g.id), { dis: own || !here || S.cash < c, on: here && !own && S.cash >= c, size: 11 });
   });
 }
 /** The chart at port: the whole screen is the map; a card at the bottom right sets up the voyage. */
@@ -1673,7 +1744,7 @@ function drawChartPick() {
   const hw = measure(hint, 11) + 24; rr(SAFE + 52, H - 38, hw, 28, 8); ctx.fillStyle = bt.bg; ctx.fill(); ink(T.accent, 1); ctx.stroke();
   text(hint, SAFE + 64, H - 24, 11, bt.text, 'left');
   const d = S.sel.dest && S.sel.dest !== S.loc && legOf(S.loc, S.sel.dest) ? S.sel.dest : null;
-  const prev = !!d && preventOpen(), cw = 270, ch = d ? (prev ? 200 : 168) : 172, cx = W - 20 - cw, cy = H - 10 - ch;
+  const cw = 270, ch = d ? 184 : 172, cx = W - 20 - cw, cy = H - 10 - ch;
   const t = panel(cx, cy, cw, ch, 'card'), ix = cx + 14, iw = cw - 28;
   if (!d) {
     // no destination yet: the three nearest open ports
@@ -1695,17 +1766,12 @@ function drawChartPick() {
   text(say('specLine', { list: SUPPLY[d].map(x => GN[x]).join(' · ') }), ix, cy + 68, 12, t.text, 'left', SANS, undefined, iw);
   const need = g.days * eatDay(), have = Math.min(S.food, S.water), short = have < need;
   text(say(short ? 'supplyShort' : 'supplyOk', { s: supplyDays(), d: g.days }), ix, cy + 88, 12, short ? T.danger : t.soft, 'left', SANS, short ? 600 : 400, iw);
-  let by = cy + 102;
-  if (prev) {
-    // a valuable cargo: an escort and a carpenter each halve one kind of loss
-    const hw2 = (iw - 6) / 2;
-    btn(ix, by, hw2, 28, `${say('escort')} · ${fmt(escortFee())}`, () => { S.sel.escort = !S.sel.escort; }, { on: S.sel.escort, size: 11 });
-    btn(ix + hw2 + 6, by, hw2, 28, `${say('carpenter')} · ${fmt(spareFee())}`, () => { S.sel.spare = !S.sel.spare; }, { on: S.sel.spare, size: 11 });
-    by += 34;
-  }
+  // the portolan chart names what makes the route risky; without it, a hint that it would
+  const why = has('chart') && riskWhy(S.loc, d);
+  text(why ? say('chartWhy', { why }) : say('chartNone'), ix, cy + 108, 11, why ? T.spec : t.soft, 'left', SANS, why ? 600 : 400, iw);
   const blk = departBlock();
   btn(ix, cy + ch - 50, 96, 40, say('toPort'), () => { S.pick = false; }, { size: 14 });
-  btn(ix + 104, cy + ch - 50, iw - 104, 40, blk || (preventFee() ? say('departFee', { c: fmt(preventFee()) }) : say('depart')), () => { if (!departBlock()) { S.pick = false; depart(); } }, { dis: !!blk, on: !blk, size: blk || preventFee() ? 13 : 16 });
+  btn(ix + 104, cy + ch - 50, iw - 104, 40, blk || say('depart'), () => { if (!departBlock()) { S.pick = false; depart(); } }, { dis: !!blk, on: !blk, size: blk ? 13 : 16 });
 }
 
 // ---- Right column at sea: the instruments while you steer ------------------------------------
@@ -1738,7 +1804,7 @@ function drawSeaHud() {
   const eta = Math.max(1, Math.ceil(dist / Math.max(30, v.spd)));
   // the voyage plate
   const l1 = say('voyage', { from: PORTS[v.from].n, to: d.n }) + say(v.auto ? 'voyAuto' : 'voyHand');
-  const prot = [v.escort && say('escort'), v.spare && say('carpenter')].filter(Boolean).join('·');
+  const prot = v.archers ? say('archersAboard') : '';
   const l2 = say('voyLine', { day: v.days + 1, lat: latStr(lat, v.x), reg: regionAt(v.x, lat).n, km: fmt(dist), eta, prot: prot ? ' · ' + prot : '' });
   const pw = Math.max(measure(l1, 15, SERIF), measure(l2, 11)) + 28;
   const t = panel(SAFE, 50, pw, 48, 'plate');
@@ -1756,7 +1822,7 @@ function drawSeaHud() {
   meterRow(142, say('mWater'), S.water / Math.max(tune.start_water, S.water), `${S.water}`, days < eta);
   meterRow(160, say('mFatigue'), S.fatigue / 100, `${Math.round(S.fatigue)}`, S.fatigue >= 70);
   meterRow(178, say('mDur'), S.dur / durMax(S.tier), `${S.dur}`, S.dur <= 2);
-  text(say('seaSub', { d: days, crew: S.crew, luck: luck() }), gx + 12, 194, 10, days < eta ? T.danger : g.soft, 'left');
+  text(say('seaSub', { d: days, crew: S.crew }), gx + 12, 194, 10, days < eta ? T.danger : g.soft, 'left');
   // the commands
   const y = H - 46, h = 38;
   btn(SAFE, y, 88, h, say('autoSail'), () => setAuto(v, !v.auto), { on: v.auto, size: 14 });
@@ -1776,13 +1842,15 @@ function drawModal() {
   const m = S.modal; ctx.fillStyle = 'rgba(20,16,13,0.55)'; ctx.fillRect(0, 0, W, H);
   const w = 500, x = (W - w) / 2 + 20, pad = 20, tw = w - pad * 2;
   if (m.type === 'event') {
-    const e = m.ev, body = wrap(e.body, tw, 12), ch = 40, h = 58 + body.length * 18 + 8 + e.choices.length * (ch + 6) + 12, y = Math.max(4, (H - h) / 2);
+    // the body, then (pirates) where the fight odds come from, then the choices
+    const e = m.ev, body = wrap(e.body, tw, 12), wy = e.why ? 18 : 0, ch = 40, h = 58 + body.length * 18 + wy + 8 + e.choices.length * (ch + 6) + 12, y = Math.max(4, (H - h) / 2);
     const t = panel(x, y, w, h, 'modal');
     text(e.title, x + pad, y + 26, 20, t.text, 'left', SERIF);
     body.forEach((l, i) => text(l, x + pad, y + 54 + i * 18, 12, t.soft, 'left'));
+    if (e.why) text(e.why, x + pad, y + 54 + body.length * 18, 11, T.spec, 'left', SANS, 600, tw);
     e.choices.forEach((c, i) => {
-      const by = y + 58 + body.length * 18 + 8 + i * (ch + 6); btn(x + pad, by, tw, ch, '', () => { c.fn(); });
-      text(`${i + 1}. ${c.label}`, x + pad + 12, by + 13, 13, T.button.text, 'left', SANS, 600); text(c.note, x + pad + 12, by + 29, 10, t.soft, 'left');
+      const by = y + 58 + body.length * 18 + wy + 8 + i * (ch + 6); btn(x + pad, by, tw, ch, '', () => { c.fn(); }, { on: !!c.fight });
+      text(`${i + 1}. ${c.label}`, x + pad + 12, by + 13, 13, c.fight ? T.buttonOn.text : T.button.text, 'left', SANS, 600); text(c.note, x + pad + 12, by + 29, 10, c.fight ? T.buttonOn.text : t.soft, 'left');
     });
   } else if (m.type === 'ledger') {
     const note = wrap(say('ledgerNote', { d: tune.ledger_days }), tw, 11);
@@ -1817,20 +1885,12 @@ function drawPlay(forceBlock) {
   ui.block = false; if (S.modal) drawModal();
 }
 function startGame(h) {
-  reset(); S.hero = h; scene = 'play';
+  reset(); S.hero = h; S.credit = creditStart(h); scene = 'play';
   SAVED = null; saveT = 0; saveGame(); // the new voyage replaces the old save at once
 }
 let pickSel = 'carlo'; // the card chosen on the pick screen
 function toPick() { pickSel = S.hero || 'carlo'; scene = 'pick'; }
-/** The two lines saying what a captain's force and trade change, each with its colour. */
-function heroEffects(h) {
-  const fd = forceOf(h) - tune.stat_mid, td = tradeOf(h) - tune.stat_mid;
-  return [
-    [say(fd >= 0 ? 'forceUp' : 'forceDown', { flee: Math.round(Math.abs(fd) * tune.force_flee * 100), loss: Math.round(Math.abs(fd) * tune.force_loss * 100) }), fd >= 0 ? T.gain : T.danger],
-    [say(td >= 0 ? 'tradeUp' : 'tradeDown', { fee: +(Math.abs(td) * tune.trade_fee * 100).toFixed(1), intel: Math.round(Math.abs(td) * tune.trade_intel * 100) }), td >= 0 ? T.gain : T.danger],
-  ];
-}
-/** One captain's card on the pick screen: portrait, name, a few lines, force and trade. */
+/** One captain's card on the pick screen: portrait, name, a few lines, the trait and how they start. */
 function heroCard(h, x, y, w, ht) {
   const on = pickSel === h, t = panel(x, y, w, ht, 'modal'), [name, epithet, bio] = heroInfo(h);
   drawPortrait(h, x + 12, y + 12, 120, 180);
@@ -1838,13 +1898,10 @@ function heroCard(h, x, y, w, ht) {
   text(name, tx, y + 32, 18, t.text, 'left', SERIF, 800, tw);
   text(epithet, tx, y + 54, 12, T.spec, 'left', SANS, 600, tw);
   wrap(bio, tw, 11).slice(0, 3).forEach((l, i) => text(l, tx, y + 78 + i * 16, 11, t.soft, 'left'));
-  [[say('statForce'), forceOf(h)], [say('statTrade'), tradeOf(h)]].forEach(([lab, v], r) => {
-    const sy = y + 140 + r * 22;
-    text(lab, tx, sy, 12, t.text, 'left', SANS, 600);
-    for (let i = 0; i < 10; i++) { ctx.fillStyle = i < v ? T.spec : t.line; ctx.fillRect(tx + 40 + i * 11, sy - 8, 8, 8); }
-    num(String(v), tx + tw, sy, 12, t.text);
-  });
-  heroEffects(h).forEach(([s, c], i) => text(s, x + 12, y + 212 + i * 16, 10, c, 'left', SANS, 600, w - 24));
+  const [tt, td] = traitLines(h);
+  text(tt, tx, y + 140, 12, T.spec, 'left', SANS, 700, tw);
+  wrap(td, tw, 11).slice(0, 2).forEach((l, i) => text(l, tx, y + 158 + i * 15, 11, T.gain, 'left', SANS, 600));
+  text(say('heroStart', { c: creditStart(h) }), x + 12, y + 212, 10, t.soft, 'left', SANS, 600, w - 24);
   if (on) { rr(x - 3, y - 3, w + 6, ht + 6, 11); ctx.strokeStyle = T.spec; ctx.lineWidth = 3; ctx.stroke(); }
   else { ctx.fillStyle = 'rgba(20,16,13,0.35)'; rr(x, y, w, ht, 8); ctx.fill(); }
   hitArea(x, y, w, ht, () => { pickSel = h; });
@@ -1872,7 +1929,7 @@ const scenes = {
       [1, 2, 3].forEach((t, i) => { ship(150 + i * 200, 130, 1.3, t, false); text(say('figCaravel', { t }), 150 + i * 200, 200, 15, C.ink); });
       shield(960, 120, 1.3); text(say('figShield'), 960, 200, 15, C.ink);
       ROWS.forEach((r, i) => { const x = 50 + (i % 16) * 78, y = 262 + Math.floor(i / 16) * 92; icon(r, x, y, 1.7); text(GN[r], x, y + 40, 13, C.ink); });
-      ITEMS.forEach((it, i) => { itemFig(it.id, 160 + i * 220, 630); text(it.n, 160 + i * 220, 672, 13, C.ink); });
+      GEAR.forEach((g, i) => { itemFig(g.id, 160 + i * 220, 630); text(g.n, 160 + i * 220, 672, 13, C.ink); });
       PK.slice(0, 4).forEach((p, i) => { glyph(p, 140 + i * 260, 500); text(PORTS[p].n, 140 + i * 260, 545, 15, C.ink); });
       compass(1160, 500, 44); text(say('figCompass'), 1160, 565, 15, C.ink);
       ctx.restore();
@@ -1965,7 +2022,7 @@ const scenes = {
         if (pressed('Space')) { S.pick = false; depart(); }
         return;
       }
-      ['Digit1', 'Digit2', 'Digit3', 'Digit4'].forEach((k, i) => { if (pressed(k)) S.tab = i; });
+      ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].forEach((k, i) => { if (pressed(k)) S.tab = i; });
       if (S.tab === 0) {
         const rows = marketRows(); S.sel.row = Math.min(S.sel.row, rows.length - 1);
         if (pressed('ArrowUp')) S.sel.row = (S.sel.row + rows.length - 1) % rows.length;

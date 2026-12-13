@@ -9,16 +9,14 @@ window.CONFIG = {
   seed: 1, // every gameplay random call reads rng(), seeded from this (or ?seed= in the address)
 
   // ---- the captain (after play: pick Carlo or Elena instead of typing a name) ----
-  // Force and trade run 1-10; each point above stat_mid helps, each point below costs.
-  carlo_force: K(8, 1, 10, 1),             // Carlo: the sword
-  carlo_trade: K(3, 1, 10, 1),
-  elena_force: K(3, 1, 10, 1),             // Elena: the ledger
-  elena_trade: K(8, 1, 10, 1),
-  stat_mid: K(5, 1, 10, 1),                // the stat that neither helps nor costs
-  force_flee: K(0.05, 0, 0.15, 0.01),      // chance to outrun pirates, per force point
-  force_loss: K(0.08, 0, 0.2, 0.01),       // share less cargo lost to pirates (caught or tribute), per force point
-  trade_fee: K(0.006, 0, 0.02, 0.001),     // sale fee cut, per trade point
-  trade_intel: K(0.15, 0, 0.3, 0.01),      // share off the price of a merchant's quote, per trade point
+  // spec v2.1 §6: no combat stats; credit, knowledge and network for both, one trait each
+  credit_start: K(15, 0, 100, 1),          // credit at the start (spec)
+  elena_credit: K(35, 0, 100, 1),          // Elena's trait, the family ledger: her starting credit
+  carlo_fight: K(0.15, 0, 0.5, 0.01),      // Carlo's trait, the family sword: added to the odds when he fights
+  credit_interest_cut: K(0.1, 0, 0.5, 0.01),// interest share cut at credit 100 (spec: −10%), straight line from 0
+  credit_per_repay: K(2, 0, 10, 1),        // credit for each 1,000 ducats of debt repaid (estimate)
+  credit_patron: K(15, 0, 50, 1),          // credit lost when the patron bails you out (estimate)
+  know_new_port: K(5, 0, 20, 1),           // knowledge for each first visit (spec)
 
   // ---- start ----
   start_cash: K(1000, 200, 5000, 50),      // ducats
@@ -138,13 +136,21 @@ window.CONFIG = {
   event_cooldown: K(3, 0, 10, 1),          // quiet days after an event (doc)
   first_event_voyage: K(3, 1, 8, 1),       // the voyage that always meets trouble
   level_step: K(0.05, 0.02, 0.1, 0.01),    // daily chance per risk level
-  // after play: the 1–5 forecast and insurance became prevention (paid per voyage) and luck (bought for good)
-  prevent_min: K(1500, 0, 20000, 100),     // cargo value (base prices) from which prevention is offered
-  escort_cost: K(0.04, 0, 0.2, 0.005),     // escort ship: share of cargo value; pirate damage halved
-  spare_cost: K(0.03, 0, 0.2, 0.005),      // spare sails and a carpenter: storm and drift damage halved
-  prevent_halve: K(0.5, 0.1, 1, 0.05),     // damage left under prevention
-  luck_flee: K(0.06, 0, 0.2, 0.01),        // flee chance added per point of luck
-  luck_escape: K(0.08, 0, 0.3, 0.01),      // chance per point of luck that a storm, drift or fever passes harmlessly
+  // spec v2.1 combat on the encounter card: run, fight or pay; the odds are shown
+  fight_base: K(0.35, 0, 1, 0.05),         // odds of beating pirates off with no help
+  fight_cap: K(0.85, 0.5, 1, 0.05),        // the odds never go higher
+  archers_odds: K(0.15, 0, 0.5, 0.01),     // crossbowmen hired at the tavern, one voyage
+  archers_cost: K(150, 0, 1000, 10),       // ducats for one voyage
+  // gear (Giovanni's shop): bought once, kept; prices are estimates
+  arms_odds: K(0.1, 0, 0.3, 0.01),         // crossbows and mail: added to the fight odds (spec +10%p)
+  arms_price: K(600, 0, 5000, 50),
+  compass_cut: K(0.2, 0, 0.5, 0.05),       // compass and astrolabe: share of drift and storm delay saved (spec −20%)
+  compass_price: K(500, 0, 5000, 50),
+  chart_price: K(400, 0, 5000, 50),        // portolan chart: shows what makes a route risky
+  sails_cut: K(1, 0, 3, 1),                // spare sails and tools: storm hull damage less
+  sails_price: K(450, 0, 5000, 50),
+  medic_cut: K(0.5, 0, 1, 0.05),           // medicine chest: share of fever crew loss left
+  medic_price: K(350, 0, 5000, 50),
   pirate_loss: K(0.4, 0, 1, 0.05),         // share of cargo lost when pirates win
   tribute_loss: K(0.25, 0, 1, 0.05),       // share of cargo paid as tribute
   flee_fair: K(0.65, 0, 1, 0.05),          // chance to outrun pirates, fair wind
