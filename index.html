@@ -20,16 +20,16 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='22f7a0e-1797159097'</script><script src="config.js?v=22f7a0e-1797159097"></script>
-<script src="theme.js?v=22f7a0e-1797159097"></script>
-<script src="ports.js?v=22f7a0e-1797159097"></script>
-<script src="assets/world.js?v=22f7a0e-1797159097"></script>
-<script src="assets/ports/list.js?v=22f7a0e-1797159097"></script>
-<script src="assets/ships/ships.js?v=22f7a0e-1797159097"></script>
-<script src="assets/mapart.js?v=22f7a0e-1797159097"></script>
-<script src="sea.js?v=22f7a0e-1797159097"></script>
-<script src="lang/ko.js?v=22f7a0e-1797159097"></script>
-<script src="lang/en.js?v=22f7a0e-1797159097"></script>
+<script>window.BUILD='5da866c-1797160918'</script><script src="config.js?v=5da866c-1797160918"></script>
+<script src="theme.js?v=5da866c-1797160918"></script>
+<script src="ports.js?v=5da866c-1797160918"></script>
+<script src="assets/world.js?v=5da866c-1797160918"></script>
+<script src="assets/ports/list.js?v=5da866c-1797160918"></script>
+<script src="assets/ships/ships.js?v=5da866c-1797160918"></script>
+<script src="assets/mapart.js?v=5da866c-1797160918"></script>
+<script src="sea.js?v=5da866c-1797160918"></script>
+<script src="lang/ko.js?v=5da866c-1797160918"></script>
+<script src="lang/en.js?v=5da866c-1797160918"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -358,6 +358,9 @@ function reset() {
     stats: { voyages: 0 },
     // spec v2.1 §2: one partnership contract at a time; Q1 is the lady's first; betrayals are remembered
     con: null, q1: null, ladyPlus: 0, veil: 0, betrayed: 0, burned: [], betraySure: false,
+    // after 28: the era (whispered, struck, heard per event), errands Q2 and Q4, waiting cards, the captain's rank
+    era: {}, q2: null, q4: null, feeCut: {}, queue: [],
+    xp: 0, rank: 1, pts: 0, skill: { haggle: 0, route: 0, lead: 0 },
   };
   for (const g of GOODS) { S.hold[g] = 0; S.cost[g] = 0; }
   for (const r of ROWS) S.pend[r] = 0;
@@ -379,7 +382,7 @@ let SAVED = null, saveT = 0; // the save the title offers; time since the last a
  *  functions, and skipping also keeps an event from being dodged by reloading) and after the end. */
 function saveGame() {
   if (!S || S.ending || (S.modal && S.modal.type === 'event')) return false;
-  const { toast, gainFx, fade, ...keep } = S;
+  const { toast, gainFx, xpFx, fade, ...keep } = S;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed, S: keep })); return true; } catch (e) { return false; }
 }
 /** The saved voyage, or null when there is none or it cannot be read. */
@@ -422,7 +425,7 @@ function rollWeather() {
 /** The daily chance of trouble at a chart point. */
 function riskAt(x, y) {
   const r = regionAt(SEA.wrap(x), SEA.latOf(y));
-  return Math.min(tune.risk_cap, tune['risk_' + r.id] * (S.wx[r.id] ? S.wx[r.id].wf : 1));
+  return Math.min(tune.risk_cap, tune['risk_' + r.id] * (S.wx[r.id] ? S.wx[r.id].wf : 1) * eraRisk(r.id));
 }
 /** A route's risk in words, from the roughest sea along it: calm, watch, danger. */
 function riskWord(a, b) {
@@ -454,7 +457,92 @@ function legOf(a, b) {
   const rt = routeOf(a, b); if (!rt) return null;
   return { km: Math.round(rt.km / 10) * 10, days: Math.max(1, Math.ceil(rt.km / tune.km_day)) };
 }
-function fairPrice(p, g) { return tune['base_' + g] * PC[p][g] * seasonOf(g)[seasonIdx()]; }
+function fairPrice(p, g) { return tune['base_' + g] * PC[p][g] * seasonOf(g)[seasonIdx()] * eraPrice(p, g); }
+
+// ---- The era (spec v2.1 §3, §11): chapter 1's events, by day ------------------------------------
+/** Chapter 1's events in order, each with the port its news starts from (it spreads with the news delay). */
+const ERA = [
+  { id: 'pepper', from: 'alexandria' },
+  { id: 'naples', from: 'naples' },
+  { id: 'truce', from: 'istanbul' },
+  { id: 'levant', from: 'alexandria' },
+  { id: 'cerignola', from: 'naples' },
+];
+const eraOn = id => S.day >= tune['era_' + id];
+/** What the era does to a price: shortages and wars push it up, the open Levant brings spice down. */
+function eraPrice(p, g) {
+  if (!S || !S.era) return 1;
+  let m = 1;
+  if (p === 'venice' && g === 'spice') m *= tune.start_venice_spice;
+  if (g === 'spice' && eraOn('pepper') && !eraOn('levant')) m *= p === 'alexandria' ? tune.pepper_alex : p === 'venice' ? tune.pepper_venice : 1;
+  if (g === 'spice' && p === 'alexandria' && eraOn('levant')) m *= tune.levant_alex;
+  if (p === 'naples' && eraOn('naples') && !eraOn('cerignola')) m *= g === 'wheat' ? tune.war_wheat : g === 'wine' ? tune.war_wine : 1;
+  return m;
+}
+/** What the era does to a sea's risk. The northern Adriatic is never touched (spec §13-2: one safe road always). */
+function eraRisk(id) {
+  if (!S || !S.era) return 1;
+  if (id === 'ionian' && !eraOn('truce')) return tune.war_ionian;
+  if (id === 'tyrrhenian' && eraOn('naples') && !eraOn('cerignola')) return tune.war_tyr;
+  return 1;
+}
+/**
+ * Each day: a whisper era_warn days ahead (spec §13-1), the event itself on its day, and its news when
+ * it reaches the captain from the port it started at. The news waits as a card until no other is open.
+ */
+function eraDay() {
+  for (const e of ERA) {
+    const d = tune['era_' + e.id], st = S.era[e.id] || (S.era[e.id] = {});
+    if (!st.w && S.day >= d - tune.era_warn && S.day < d) {
+      st.w = true; const l = say('eraW_' + e.id); logLine(l); S.toast = { text: say('whisper') + ' ' + l, t: 6 };
+    }
+    if (st.h == null && S.day >= d) st.h = d + newsDelay(e.from);
+    if (st.h != null && !st.n && S.day >= st.h) { st.n = true; S.queue.push({ k: 'era', id: e.id }); }
+  }
+  // errands past their day
+  for (const q of ['q2', 'q4']) if (S[q] && S[q].state === 'on' && S.day > S[q].due) {
+    S[q].state = 'failed'; addCredit(-tune.q_fail_credit);
+    S.queue.push({ k: 'msg', title: say(q + 'T'), lines: [say('qFailed', { c: tune.q_fail_credit })] });
+  }
+}
+/** The card for a piece of era news: what happened, and what it does to trade. */
+function eraCard(id) {
+  const lines = [say('eraN_' + id), say('eraFx_' + id)];
+  if (id === 'cerignola' && S.q2 && S.q2.state === 'done') { // Q2's turn: the side we fed has won or lost
+    if (S.q2.side === 'spain') { S.feeCut.naples = tune.q2_fee_cut; lines.push(say('q2Won', { f: +(tune.q2_fee_cut * 100).toFixed(1) })); }
+    else { S.trust.naples = Math.max(0, S.trust.naples - tune.trust_per_level); lines.push(say('q2Lost')); }
+  }
+  if (id === 'naples') lines.push(say('q2Hint'));
+  if (id === 'truce') lines.push(say('q4Hint'));
+  return { type: 'result', title: say('eraT_' + id), lines };
+}
+
+// ---- The captain's rank (after play): experience, ranks, and a skill point each rank --------------
+const needXp = r => tune.xp_step * r * (r - 1) / 2;
+/** Add experience, show it rising, and step the rank (each step gives a point, spent on a card). */
+function gainXp(n) {
+  n = Math.round(n); if (n <= 0) return;
+  S.xp += n; S.xpFx = { v: (S.xpFx ? S.xpFx.v : 0) + n, t: 3 };
+  let up = false;
+  while (S.rank < tune.rank_max && S.xp >= needXp(S.rank + 1)) { S.rank++; S.pts++; up = true; }
+  // after play: no card on arrival; a line of news, and the point waits in the shipyard until the player spends it
+  if (up) S.toast = { text: (S.toast ? S.toast.text + ' · ' : '') + say('rankUpToast', { n: S.rank, t: LANG.ranks[S.rank - 1], p: S.pts }), t: 6 };
+}
+const skillOf = k => (S && S.skill ? S.skill[k] : 0);
+const SKILLS = ['haggle', 'route', 'lead'];
+/** What one point of a skill does, in the words of its note. */
+const skillEff = k => (k === 'lead' ? Math.round(tune.skill_lead * 100) : Math.round(tune['skill_' + k] * 1000) / 10);
+function spendSkill(k) {
+  if (S.pts <= 0 || S.skill[k] >= tune.skill_max) return;
+  S.skill[k]++; S.pts--; S.toast = { text: say('skillUp', { s: say('sk_' + k), n: S.skill[k] }), t: 3 };
+}
+/** When no card is open, show the next waiting one: era news, a rank's point, an errand's word. */
+function pumpQueue() {
+  if (S.modal || S.ending) return;
+  if (!S.queue.length) return; // a rank's point waits in the shipyard, not as a card
+  const q = S.queue.shift();
+  S.modal = q.k === 'era' ? eraCard(q.id) : q.k === 'rank' ? null : q.k === 'msg' ? { type: 'result', title: q.title, lines: q.lines } : errandCard(q.k);
+}
 const rumorAt = (p, g) => S.rumors.find(r => r.p === p && r.g === g && r.until > S.day);
 function priceAt(p, g, dem) { const r = rumorAt(p, g); return Math.max(1, Math.round(fairPrice(p, g) * dem * S.noise[p][g] * (r ? r.m : 1))); }
 /** A day's chance of a rumour: one port runs short of (or is flooded with) one good for a while. */
@@ -508,7 +596,7 @@ function hearNews() {
 const pricesNow = p => { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); return pr; };
 function snap(p) { S.known[p] = { day: S.day, prices: pricesNow(p) }; }
 function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level)); }
-const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p));
+const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0));
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
 const slotsFor = (food, water) => Math.ceil(food / tune.ups) + Math.ceil(water / tune.ups);
 const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
@@ -537,8 +625,9 @@ function tradeSplit() {
     const d = S.pend[g]; if (!d) continue;
     const n = Math.abs(d), ok = c && (!c.goods || c.goods.includes(g)), ent = d < 0 ? Math.min(n, heldOf(g)) : 0;
     const r = { total: 0, pu: 0, pc: 0, eu: 0, er: 0, dem: S.dem[loc][g] };
+    const hg = tune.skill_haggle * skillOf('haggle'); // the captain's haggling: buy cheaper, sell dearer
     for (let i = 0; i < n; i++) {
-      const u = priceAt(loc, g, r.dem); r.total += u;
+      const u = Math.max(1, Math.round(priceAt(loc, g, r.dem) * (d > 0 ? 1 - hg : 1 + hg))); r.total += u;
       if (d > 0 && ok && purse >= u) { purse -= u; r.pu++; r.pc += u; }
       if (d < 0 && i < ent) { r.eu++; r.er += u; }
       r.dem = clamp(r.dem + (d > 0 ? tune.buy_rise : -tune.sell_drop), tune.dem_min, tune.dem_max);
@@ -613,7 +702,7 @@ function confirmTrade() {
       }
       const rev = r.total - fee - (r.er - ef); S.cash += rev;
       const real = Math.round(rev - S.cost[g] * own);
-      if (own) { S.led.profit += real; if (S.lastLane) S.laneProfit[S.lastLane] = (S.laneProfit[S.lastLane] || 0) + real; }
+      if (own) { S.led.profit += real; if (S.lastLane) S.laneProfit[S.lastLane] = (S.laneProfit[S.lastLane] || 0) + real; gainXp(real / tune.xp_profit); }
       S.hold[g] -= n; if (S.hold[g] === heldOf(g)) S.cost[g] = 0; units += n;
     }
     S.dem[loc][g] = r.dem;
@@ -635,7 +724,7 @@ function advanceDay() {
   if (!(S.voyCount === 0 && S.mode === 'sail') && rng() < tune.wind_change) {
     S.wind = (S.wind + (rng() < 0.7 ? (rng() < 0.5 ? 1 : 5) : Math.floor(rng() * 6))) % 6;
   }
-  rollWeather(); rollRumor(); hearNews(); conDay();
+  rollWeather(); rollRumor(); hearNews(); conDay(); eraDay();
   if (S.day % tune.ledger_days === 0) doLedger();
   if (S.mode === 'port') snap(S.loc);
 }
@@ -748,7 +837,7 @@ function windMult(hd) { // a smooth curve: best with the wind on the quarter, wo
 }
 function sailMult(v) { return v.anchor ? 0 : v.sail === 'full' ? 1 : tune.sail_half; }
 /** Target speed in km a day for the voyage's heading, sails and wind. */
-function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v); }
+function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route')); }
 const onLand = (x, y) => SEA.landAt(x, y);
 const kmTo = (v, k) => SEA.km(SEA.latOf(v.y), v.x, PORTS[k].lat, PORTS[k].lon);
 /** The port the ship is close enough to enter (an open one), or null; a closed one only warns. */
@@ -817,7 +906,8 @@ function consume() {
 function tire() {
   const v = S.voy, work = !v ? tune.fat_half : v.anchor ? tune.fat_anchor : v.sail === 'full' ? tune.fat_full : tune.fat_half;
   const short = S.crew < crewMax(S.tier) && work > 0 ? 1.5 : 1; // fewer hands than the ship needs: each tires faster
-  S.fatigue = clamp(S.fatigue + work * short, 0, 100);
+  const lead = work > 0 ? 1 - tune.skill_lead * skillOf('lead') : 1; // the captain's leadership: the crew tires less
+  S.fatigue = clamp(S.fatigue + work * short * lead, 0, 100);
   if (S.fatigue < 100) return '';
   // spec v2.1: no defeat but ruin; one sailor always stays aboard
   S.crew = Math.max(1, S.crew - tune.fat_crew_loss); logLine('지친 선원이 쓰러졌다');
@@ -844,7 +934,7 @@ function arrive(k) {
   logLine(`${t.n} 도착 ${t.lat.toFixed(2)}°N ${t.lon.toFixed(2)}°E · ${WINDFROM[S.wind]} ${windFor(v.hd).label} · ${SEASN[seasonIdx()]}`);
   S.toast = { text: say('arrived', { port: t.n, d: Math.max(1, v.days) }), t: 4 };
   if (!S.visited.includes(k)) { // spec v2.1: knowledge grows with each port seen for the first time
-    S.visited.push(k); S.know = Math.min(100, S.know + tune.know_new_port);
+    S.visited.push(k); S.know = Math.min(100, S.know + tune.know_new_port); v.isNew = true;
     S.toast = { text: say('arrivedNew', { port: t.n, k: tune.know_new_port }), t: 4 };
   }
   // a rumour heard about this port is now seen for oneself (spec v2.1 §6-3: +1 knowledge each)
@@ -854,8 +944,64 @@ function arrive(k) {
     S.know = Math.min(100, S.know + n); S.toast.text += say('rumourSeen', { n });
   }
   S.sel.dest = v.from;
+  const lg = legOf(v.from, k); gainXp((lg ? lg.km : 0) / tune.xp_km + (v.isNew ? tune.xp_new_port : 0));
   S.voy = null;
+  errandsAt(k);
   checkGate();
+}
+/** Entering a port: an errand may be offered here, or one may be done here (spec §12, Q2 and Q4). */
+function errandsAt(k) {
+  if (k === 'naples' && S.era.naples && S.era.naples.n && !S.q2) S.queue.push({ k: 'q2offer' });
+  if (k === 'naples' && S.q2 && S.q2.state === 'on') S.queue.push({ k: 'q2give' });
+  if (k === 'corfu' && S.era.truce && S.era.truce.n && !S.q4) S.queue.push({ k: 'q4offer' });
+  if (k === 'venice' && S.q4 && S.q4.state === 'on') S.queue.push({ k: 'q4give' });
+}
+const ownOf = g => S.hold[g] - heldOf(g);
+/** The errand cards: who asks, what they want, and what each answer does. */
+function errandCard(kind) {
+  const keeper = LANG.npcs.tavern[0], P = PORTS;
+  if (kind === 'q2offer') {
+    const pr = Math.round(priceAt('naples', 'wheat', S.dem.naples.wheat) * tune.q2_mult);
+    const take = side => () => { S.q2 = { side, state: 'on', due: S.day + tune.q2_days }; S.modal = null; S.toast = { text: say('q2Took', { side: say('side_' + side), d: tune.q2_days }), t: 5 }; };
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: keeper, title: say('q2T'), body: say('q2Body', { n: tune.q2_need, d: tune.q2_days, p: pr }), choices: [
+      { label: say('q2France'), note: say('q2SideNote'), fn: take('france') },
+      { label: say('q2Spain'), note: say('q2SideNote'), fn: take('spain') },
+      { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'q2give') {
+    const n = tune.q2_need, have = ownOf('wheat');
+    if (have < n) return { type: 'result', title: say('q2T'), lines: [say('q2Short', { n, have, d: Math.max(0, S.q2.due - S.day) })] };
+    const pay = Math.round(priceAt('naples', 'wheat', S.dem.naples.wheat) * tune.q2_mult) * n;
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: keeper, title: say('q2T'), body: say('q2Give', { n, c: fmt(pay), side: say('side_' + S.q2.side) }), choices: [
+      { label: say('q2GiveYes'), note: say('q2GiveNote', { c: fmt(pay) }), fight: true, fn: () => {
+        S.hold.wheat -= n; if (ownOf('wheat') === 0) S.cost.wheat = 0;
+        S.cash += pay; S.trust.naples += tune.trust_per_level; S.q2.state = 'done';
+        gainXp(tune.xp_quest); S.modal = { type: 'result', title: say('q2T'), lines: [say('q2Done', { c: fmt(pay), side: say('side_' + S.q2.side) })] }; } },
+      { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'q4offer') {
+    const km = SEA.km(P.corfu.lat, P.corfu.lon, P.venice.lat, P.venice.lon), d = Math.ceil(km / tune.q4_km_day) + tune.q4_spare;
+    const take = read => () => {
+      S.q4 = { state: 'on', due: S.day + d, read, caught: read && rng() < tune.q4_caught }; S.modal = null;
+      if (read) S.queue.push({ k: 'msg', title: say('q4T'), lines: [say('q4Read', { date: dateOf(tune.era_levant) })] });
+      else S.toast = { text: say('q4Took', { d }), t: 5 };
+    };
+    return { type: 'event', ev: { who: 'npc_navigator', title: say('q4T'), body: say('q4Body', { d }), choices: [
+      { label: say('q4Take'), note: say('q4TakeNote', { d }), fight: true, fn: take(false) },
+      { label: say('q4Peek'), note: say('q4PeekNote', { p: Math.round(tune.q4_caught * 100), c: tune.q4_caught_credit }), fn: take(true) },
+      { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'q4give') {
+    S.q4.state = 'done'; S.know = Math.min(100, S.know + tune.q4_know); S.trust.venice += tune.trust_per_level; S.veil++;
+    gainXp(tune.xp_quest);
+    const lines = [say('q4Done', { k: tune.q4_know })];
+    if (S.q4.caught) { addCredit(-tune.q4_caught_credit); lines.push(say('q4Caught', { c: tune.q4_caught_credit })); }
+    return { type: 'result', title: say('q4T'), lines };
+  }
+  return null;
 }
 const lossN = (base, h) => (h >= 1 ? base : Math.max(1, Math.ceil(base * h)));
 const goodsSlots = () => GOODS.reduce((a, g) => a + S.hold[g], 0);
@@ -903,7 +1049,7 @@ function triggerEvent(forced) {
   const kinds = forced ? ['pirate', 'storm'] : ['pirate', 'pirate', 'pirate', 'storm', 'storm', 'storm', 'drift', 'drift', 'fever', ...Array(tune.legend_weight).fill('legend')];
   const kind = kinds[Math.floor(rng() * kinds.length)];
   const w = windFor(v.hd);
-  const done = (title, lines) => { S.modal = { type: 'result', title, lines }; };
+  const done = (title, lines) => { S.modal = { type: 'result', title, lines }; gainXp(tune.xp_event); };
   // gear softens its own kind of trouble (spec v2.1): spare sails the storm's hull damage, the compass
   // the days lost to storm and drift, the medicine chest the fever
   const delay = d => (has('compass') ? Math.max(1, Math.floor(d * (1 - tune.compass_cut))) : d);
@@ -1106,6 +1252,7 @@ function settle() {
   const onTime = S.day <= c.due;
   const up = onTime ? addCredit(Math.round(tune.settle_credit_min + (tune.settle_credit_max - tune.settle_credit_min) * clamp(c.sum / tune.inv_rival, 0, 1))) : 0;
   S.trust[c.city] += tune.settle_trust;
+  if (onTime) gainXp(tune.xp_settle);
   const lines = [say(gain >= 0 ? 'conSettled' : 'conSettledLoss', { g: fmt(Math.abs(Math.round(gain))), m: fmt(mine), c: up })];
   if (c.q1) {
     S.q1 = 'done';
@@ -1137,9 +1284,13 @@ function conDay() {
   addCredit(-tune.late_credit);
   if (!c.late) { c.late = true; S.toast = { text: say('conLate', { inv: LANG.invN[c.id], c: tune.late_credit }), t: 5 }; }
 }
+/** After play: the player chooses how much to repay; the amount is kept between visits, and never more than the debt or the cash. */
+const repayMax = () => Math.max(0, Math.min(S.debt, Math.floor(Math.max(0, S.cash))));
+const repayAmt = () => Math.min(repayMax(), S.repayAmt ?? tune.repay_step);
+function repayStep(d) { S.repayAmt = clamp(repayAmt() + d, Math.min(tune.repay_unit, repayMax()), repayMax()); }
 function repay() {
   if (S.mode !== 'port') return;
-  const a = Math.min(S.debt, Math.max(0, S.cash), tune.repay_step); if (a <= 0) return;
+  const a = repayAmt(); if (a <= 0) return;
   S.cash -= a; S.debt -= a;
   const before = Math.floor(S.repaid / 1000); S.repaid += a;
   const up = addCredit((Math.floor(S.repaid / 1000) - before) * tune.credit_per_repay);
@@ -1564,8 +1715,13 @@ function topBar() {
   ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, TOPH); ctx.fillStyle = t.line; ctx.fillRect(0, TOPH - 1, W, 1);
   shield(SAFE + 10, 21, 0.24);
   text(dateStr(), SAFE + 34, 13, 15, t.text, 'left', SERIF);
-  const sub = say('topSub', { season: SEASN[seasonIdx()], m: Math.floor(S.day / 30) + 1, name: capName() });
+  const sub = say('topSub', { season: SEASN[seasonIdx()], m: Math.floor(S.day / 30) + 1, name: capName() }) + ' · ' + say('rankShort', { n: S.rank, t: LANG.ranks[S.rank - 1] });
   text(sub, SAFE + 34, 30, 11, t.soft, 'left');
+  // after play: experience shows as a gilt bar under the line, filling towards the next rank, with what was just gained
+  const sw = measure(sub, 11), lo = needXp(S.rank), hi = needXp(S.rank + 1), f = S.rank >= tune.rank_max ? 1 : clamp((S.xp - lo) / (hi - lo), 0, 1);
+  ctx.fillStyle = 'rgba(201,162,74,0.22)'; ctx.fillRect(SAFE + 34, TOPH - 4, sw, 2.5);
+  ctx.fillStyle = TC.gilt; ctx.fillRect(SAFE + 34, TOPH - 4, sw * f, 2.5);
+  if (S.xpFx) { ctx.globalAlpha = clamp(S.xpFx.t, 0, 1); chip(say('xpGain', { n: S.xpFx.v }), SAFE + 34 + sw * f, TOPH + 10, 11, '#1C1712', TC.gilt, 'center'); ctx.globalAlpha = 1; }
   // after play: 'pass a day' sits by the date, in port only; with actions left it asks once first
   if (S.mode === 'port' && !S.pick) {
     const bx = SAFE + 34 + Math.max(measure(dateStr(), 15, SERIF), measure(sub, 11)) + 12, lab = say(S.passSure ? 'passDaySure' : 'passDay');
@@ -1787,6 +1943,8 @@ function drawRail() {
     railIcon(i, x + 31, y + 15, on ? T.accentText : t.soft);
     text(n, x + 31, y + 33, 11, on ? T.accentText : t.soft, 'center', SANS, 600);
     // a gilt dot: an investor here would deal with us (the first time, this is how the lady's offer is found)
+    // and on the shipyard: a skill point is waiting to be spent
+    if (i === 1 && !on && S.pts > 0) { ctx.beginPath(); ctx.arc(x + 55, y + 7, 4, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
     if (i === 5 && !on && !S.con && INVK.some(id => INV[id].city === S.loc && !lockOf(id))) { ctx.beginPath(); ctx.arc(x + 55, y + 7, 4, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
     hitArea(x, y, 62, 42, () => { S.tab = i; });
   });
@@ -1986,6 +2144,16 @@ function drawShipTab(x0, y0, t) {
   const [tt, td] = traitLines(S.hero);
   text(tt, x1, y0 + 150, 13, T.spec, 'left', SANS, 600);
   text(td, x1, y0 + 170, 11, t.soft, 'left', SANS, 400, CW);
+  // after play: the captain's rank and the skills its points bought
+  // after play: points are spent here, when the player wants, with a + beside each skill
+  text(say('rankLine', { n: S.rank, t: LANG.ranks[S.rank - 1], xp: fmt(S.xp), nx: S.rank >= tune.rank_max ? '—' : fmt(needXp(S.rank + 1)) })
+    + (S.pts ? ' · ' + say('ptsLeft', { p: S.pts }) : ''), x1, y0 + 194, 12, TC.gilt, 'left', SANS, 700, CW);
+  SKILLS.forEach((k, i) => {
+    const x = x1 + i * 108, full = S.skill[k] >= tune.skill_max;
+    text(say('sk_' + k) + ' ' + '■'.repeat(S.skill[k]) + '□'.repeat(tune.skill_max - S.skill[k]), x, y0 + 214, 11, t.text, 'left', SANS, 400, S.pts ? 78 : 104);
+    if (S.pts && !full) btn(x + 80, y0 + 203, 22, 22, '+', () => spendSkill(k), { on: true, size: 13 });
+    hitArea(x, y0 + 204, 78, 20, () => { S.toast = { text: say('sk_' + k) + ' · ' + say('skn_' + k, { e: skillEff(k) }), t: 4 }; });
+  });
 }
 /** The bank (after play: the rail's fifth place): debt and credit; contracts, insurance and bills come later. */
 function drawBank(x0, y0, t) {
@@ -1994,8 +2162,12 @@ function drawBank(x0, y0, t) {
   // the left column: debt
   text(say('rowDebt'), x0, y0 + 8, 13, t.text, 'left', SANS, 600);
   num(fmt(S.debt), x0 + CW - 10, y0 + 8, 18, S.debt > 0 ? T.danger : t.text);
-  const a = Math.min(S.debt, Math.max(0, S.cash), tune.repay_step);
-  btn(x0, y0 + 26, CW - 10, 34, say('repay', { c: fmt(a) }), repay, { dis: dis || S.debt <= 0 || S.cash <= 0, on: !dis && a > 0, size: 13 });
+  // after play: the amount is the player's: − and + by repay_unit, 'all' for as much as the cash allows
+  const a = repayAmt(), mx = repayMax(), off = dis || mx <= 0;
+  btn(x0, y0 + 26, 34, 34, '−', () => repayStep(-tune.repay_unit), { dis: off || a <= tune.repay_unit, size: 16 });
+  btn(x0 + 40, y0 + 26, 172, 34, say('repay', { c: fmt(a) }), repay, { dis: off || a <= 0, on: !off && a > 0, size: 13 });
+  btn(x0 + 218, y0 + 26, 34, 34, '+', () => repayStep(tune.repay_unit), { dis: off || a >= mx, size: 16 });
+  btn(x0 + 258, y0 + 26, CW - 268, 34, say('repayAll'), () => { S.repayAmt = mx; }, { dis: off || a >= mx, size: 12 });
   text(say('ledgerCost', { i: fmt(S.debt * interestRate()), u: fmt(upkeepNow()) }), x0, y0 + 76, 11, t.soft, 'left');
   text(say('creditHow', { p: tune.credit_per_repay, m: tune.credit_patron }), x0, y0 + 96, 11, t.soft, 'left', SANS, 400, CW - 10);
   // the right column: credit, knowledge, network
@@ -2038,6 +2210,11 @@ function drawContracts(x0, y0, t) {
     text(note, x + 12, y + 47, 11, lock ? T.danger : q1 ? TC.gilt : t.soft, 'left', SANS, 400, 236);
     if (here) btn(x + 254, y + 14, 66, 32, say('conSign'), () => takeContract(id), { dis: !port || !!c || !!lock || S.actions <= 0, on: port && !c && !lock && S.actions > 0, size: 13 });
   });
+  // the errands under way (spec §12): what, where, and the days left
+  const er = [];
+  if (S.q2 && S.q2.state === 'on') er.push(say('q2Line', { n: tune.q2_need, have: ownOf('wheat'), side: say('side_' + S.q2.side), d: S.q2.due - S.day }));
+  if (S.q4 && S.q4.state === 'on') er.push(say('q4Line', { d: S.q4.due - S.day }));
+  if (er.length) text(say('qNow') + ' ' + er.join(' · '), x0 + 4, y0 + 214, 11, TC.gilt, 'left', SANS, 600, W - 8);
 }
 /** A navigator: a figure in a coat and a sailor's cap. */
 function mateFig(x, y, c = C.navyHi) {
@@ -2258,7 +2435,7 @@ function drawModal() {
     if (e.who) { // who is speaking, beside the card
       const pw = 120, ph = Math.min(180, Math.max(h, 150)); drawPortrait(e.who, x - pw - 10, y, pw, ph, 8);
       ink(T.spec, 1.5); rr(x - pw - 10, y, pw, ph, 8); ctx.stroke();
-      text(say('navName'), x - pw / 2 - 10, y + ph + 14, 11, T.spec, 'center', SANS, 700);
+      text(e.whoName || say('navName'), x - pw / 2 - 10, y + ph + 14, 11, T.spec, 'center', SANS, 700, pw + 20);
     }
     text(e.title, x + pad, y + 26, 20, t.text, 'left', SERIF);
     body.forEach((l, i) => text(l, x + pad, y + 54 + i * 18, 12, t.soft, 'left'));
@@ -2408,6 +2585,8 @@ const scenes = {
         else if (pressed('Space') || pressed('Enter')) modalNext();
         return;
       }
+      pumpQueue(); // era news, a rank's point, an errand's word: one card at a time
+      if (S.xpFx) { S.xpFx.t -= dt; if (S.xpFx.t <= 0) S.xpFx = null; }
       if (pressed('KeyP') || pressed('Escape')) { scene = 'pause'; return; }
       if (S.mode === 'sail') {
         const v = S.voy;

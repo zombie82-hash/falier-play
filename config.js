@@ -45,6 +45,46 @@ window.CONFIG = {
   betray_cut_off: K(2, 1, 5, 1),           // betrayals before the Rialto guild will not deal (spec)
   q1_credit: K(10, 0, 30, 1),              // Q1 "the debt of the black portrait": credit (spec)
   q1_lady_plus: K(500, 0, 3000, 100),      // ... and the lady's limit raised by this (spec)
+  // spec v2.1 §3, §11: chapter 1's era. Days count from 1 March 1502 (day 0); a month is 30 days
+  era_warn: K(7, 0, 30, 1),                // a whisper of every era event is heard this many days before it lands (spec §13-1)
+  era_pepper: K(45, 0, 600, 5),            // 1502: Alexandria has too little pepper for the Venetian galleys (spec §11)
+  era_naples: K(125, 0, 600, 5),           // July 1502: France and Spain go to war over Naples
+  era_truce: K(270, 0, 600, 5),            // end of 1502: the Ottoman-Venetian truce
+  era_levant: K(330, 0, 600, 5),           // early 1503, the peace terms take hold: the Levant opens again (late enough that Q4's read letter is worth ~40 days)
+  era_cerignola: K(395, 0, 900, 5),        // April 1503: Cerignola, Spain wins Naples
+  start_venice_spice: K(0.95, 0.5, 1.5, 0.01), // 1501: Cabral's spices reach Lisbon; Venice's spice sells lower from the start (spec)
+  war_ionian: K(1.5, 1, 3, 0.1),           // Ionian risk until the truce (spec: Zonchio, x1.5)
+  war_tyr: K(1.3, 1, 3, 0.1),              // Tyrrhenian risk while Naples is fought over (spec)
+  pepper_alex: K(1.3, 0.5, 3, 0.05),       // spice at Alexandria during the shortage
+  pepper_venice: K(1.15, 0.5, 3, 0.05),    // ... and at Venice
+  levant_alex: K(0.85, 0.3, 2, 0.05),      // spice at Alexandria once the Levant opens again
+  war_wheat: K(1.35, 1, 3, 0.05),          // grain at Naples in the war (spec: demand up)
+  war_wine: K(1.2, 1, 3, 0.05),            // wine at Naples in the war
+  // Q2 (grain for an army) and Q4 (the truce letter), spec §12
+  q2_need: K(15, 1, 60, 1),                // slots of grain (spec)
+  q2_days: K(30, 5, 120, 5),               // days to bring them (spec)
+  q2_mult: K(1.3, 1, 3, 0.05),             // paid at this times the Naples price (spec)
+  q2_fee_cut: K(0.01, 0, 0.05, 0.005),     // the winning side's favour: Naples fee cut (spec −1%p)
+  q4_km_day: K(220, 50, 600, 10),          // the letter's term: distance at this, + q4_spare days (spec)
+  q4_spare: K(2, 0, 20, 1),
+  q4_know: K(10, 0, 30, 1),                // knowledge for the letter (spec)
+  q4_caught: K(0.2, 0, 1, 0.05),           // chance a read letter is found out (spec)
+  q4_caught_credit: K(25, 0, 60, 5),       // credit lost then (spec)
+  q_fail_credit: K(5, 0, 10, 1),           // credit lost for an errand not done in time (spec §13-4: at most 10)
+  // the captain's rank (after play: the player wants to see experience grow and spend it on the captain).
+  // Not spec §6's reputation: credit, knowledge and network stay as they are; rank buys small skills
+  xp_km: K(20, 5, 200, 5),                 // a point of experience for each this many km sailed to a port
+  xp_profit: K(10, 1, 100, 1),             // a point for each this many ducats of trade profit
+  xp_new_port: K(30, 0, 200, 5),           // a first visit
+  xp_settle: K(60, 0, 300, 10),            // a contract settled in time
+  xp_quest: K(150, 0, 500, 10),            // an errand done
+  xp_event: K(10, 0, 100, 5),              // trouble at sea lived through
+  xp_step: K(100, 20, 1000, 10),           // rank n needs xp_step x n(n-1)/2: 100, 300, 600, 1000 ...
+  rank_max: K(10, 2, 20, 1),
+  skill_max: K(5, 1, 10, 1),               // points a skill can hold
+  skill_haggle: K(0.01, 0, 0.05, 0.005),   // per point: buy this much cheaper and sell this much dearer
+  skill_route: K(0.02, 0, 0.1, 0.005),     // per point: sail this much faster
+  skill_lead: K(0.05, 0, 0.2, 0.01),       // per point: the crew tires this much less
 
   // ---- start ----
   start_cash: K(1000, 200, 5000, 50),      // ducats
@@ -224,7 +264,8 @@ window.CONFIG = {
   upkeep1: K(60, 0, 500, 10),              // ducats a ledger, tier 1
   upkeep2: K(120, 0, 1000, 10),            // tier 2
   upkeep3: K(240, 0, 2000, 10),            // tier 3
-  repay_step: K(500, 50, 5000, 50),        // ducats per repay click
+  repay_step: K(500, 50, 5000, 50),        // the amount the repay button starts at
+  repay_unit: K(100, 10, 1000, 10),        // after play: the player sets the amount with − and +, by this much
   patron_cut: K(0.5, 0, 1, 0.05),          // share of debt the patron forgives (doc)
   // after play: the chapter gates open the next sea instead of ending the game
   open2_nw: K(5000, 500, 50000, 500),      // net worth (and a tier-2 ship) that opens Atlantic Europe (doc's chapter 1 gate)
