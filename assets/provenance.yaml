@@ -188,6 +188,26 @@
   tool: "Genspark, made by the user (npc_moneychanger_anime.png), 832x1248 PNG converted to 512x768 JPG with sips"
   date: 2026-12-13
   ships: true
+- path: assets/ships/ship1.png
+  origin: ai
+  tool: "Made by the user (ship_icon_barca.png, 1024x1024 on flat teal); teal keyed out to transparency (flood fill from the edges plus enclosed sea pockets), cropped, 256 px tall PNG, with PIL"
+  date: 2026-12-13
+  ships: true
+- path: assets/ships/ship2.png
+  origin: ai
+  tool: "Made by the user (ship_icon_galley.png, 1024x1024 on flat teal); keyed, cropped and scaled the same way"
+  date: 2026-12-13
+  ships: true
+- path: assets/ships/ship3.png
+  origin: ai
+  tool: "Made by the user (ship_icon_carrack.png, 1024x1024 on flat teal); keyed, cropped and scaled the same way"
+  date: 2026-12-13
+  ships: true
+- path: assets/ships/ships.js
+  origin: ai
+  tool: "ship1-3.png base64-encoded into data URLs with python, so drawing them never marks the canvas cross-origin when opened from a file"
+  date: 2026-12-13
+  ships: true
 # Fonts: subset to the 2,350 common Hangul syllables plus every character the game uses, and renamed
 # (FalierSans, FalierSerif) because the OFL keeps the original names for unmodified fonts only.
 - path: vendor/fonts/FalierSans-Regular.woff2

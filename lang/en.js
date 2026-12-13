@@ -26,7 +26,7 @@ LANGS.en = {
     medic: ['Medicine chest', 'Fever takes half as many sailors'],
   },
   seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
-  tiers: ['Old caravel', 'Caravel', 'Great caravel'],
+  tiers: ['Old barca', 'Galley', 'Carrack'],
   tabs: ['Market', 'Shipyard', 'Shop', 'Tavern', 'Bank'],
   compass: ['E', 'S', 'W', 'N'],
   date: v => `${v.d} ${MONTHS[v.m - 1]} ${v.y}`,

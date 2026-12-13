@@ -25,6 +25,7 @@
 <script src="ports.js"></script>
 <script src="assets/world.js"></script>
 <script src="assets/ports/list.js"></script>
+<script src="assets/ships/ships.js"></script>
 <script src="sea.js"></script>
 <script src="lang/ko.js"></script>
 <script src="lang/en.js"></script>
@@ -1179,7 +1180,20 @@ function rose(x, y, r) {
 }
 function zoomBy(f) { S.zoom = clamp(S.zoom * f, tune.zoom_min, tune.zoom_max); }
 /** The ship seen from above: hull pointing along hd, a yard across each mast; 'half' draws short sails, 'none' bare masts. */
+// after play: the user's pictures of the three ships, seen from above, bow up (barca, galley, carrack by tier)
+// (loaded as data URLs from assets/ships/ships.js, so the canvas stays readable when opened from a file)
+const SHIPIMG = (window.SHIP_PICS || []).map(u => { const im = new Image(); im.src = u; return im; });
+/** The ship from above at x, y, bow toward hd (degrees, 0 east): the tier's picture, about 48 units
+ *  long at sc 1; at anchor (sail 'none') a little faded. Until the picture loads, the drawn ship. */
 function shipTop(x, y, hd, sail, sc) {
+  const im = SHIPIMG[clamp(S.tier, 1, 3) - 1];
+  if (im && im.complete && im.naturalWidth) {
+    const L = tune.ship_len * sc, k = L / im.naturalHeight;
+    ctx.save(); ctx.translate(x, y); ctx.rotate((hd + 90) * Math.PI / 180);
+    if (sail === 'none') ctx.globalAlpha = 0.85;
+    ctx.drawImage(im, -im.naturalWidth * k / 2, -L / 2, im.naturalWidth * k, L);
+    ctx.restore(); return;
+  }
   ctx.save(); ctx.translate(x, y); ctx.rotate(hd * Math.PI / 180); ctx.scale(sc, sc); ink(TC.ship, 1.6);
   ctx.beginPath(); ctx.moveTo(22, 0); ctx.quadraticCurveTo(10, -9, -14, -8); ctx.lineTo(-18, -5); ctx.lineTo(-18, 5); ctx.lineTo(-14, 8); ctx.quadraticCurveTo(10, 9, 22, 0); ctx.closePath();
   ctx.fillStyle = TC.ship; ctx.fill(); ctx.stroke();

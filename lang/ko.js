@@ -28,7 +28,7 @@ LANGS.ko = {
     medic: ['약 상자', '풍토병으로 잃는 선원 절반'],
   },
   seasons: ['봄', '여름', '가을', '겨울'],
-  tiers: ['낡은 카라벨', '카라벨', '대형 카라벨'],
+  tiers: ['낡은 바르카', '갤리', '카락'], // after play: named for the user's three ship pictures
   tabs: ['시장', '조선소', '상점', '술집', '은행'],
   compass: ['동', '남', '서', '북'],
   date: '{y}년 {m}월 {d}일',
