@@ -20,19 +20,19 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='3aa78c5-1797164964'</script><script src="config.js?v=3aa78c5-1797164964"></script>
-<script src="theme.js?v=3aa78c5-1797164964"></script>
-<script src="ports.js?v=3aa78c5-1797164964"></script>
-<script src="assets/world.js?v=3aa78c5-1797164964"></script>
-<script src="assets/ports/list.js?v=3aa78c5-1797164964"></script>
-<script src="assets/ships/ships.js?v=3aa78c5-1797164964"></script>
-<script src="assets/icons/icons.js?v=3aa78c5-1797164964"></script>
-<script src="assets/title/title.js?v=3aa78c5-1797164964"></script>
-<script src="assets/crest/crest.js?v=3aa78c5-1797164964"></script>
-<script src="assets/mapart.js?v=3aa78c5-1797164964"></script>
-<script src="sea.js?v=3aa78c5-1797164964"></script>
-<script src="lang/ko.js?v=3aa78c5-1797164964"></script>
-<script src="lang/en.js?v=3aa78c5-1797164964"></script>
+<script>window.BUILD='7a0646a-1797166123'</script><script src="config.js?v=7a0646a-1797166123"></script>
+<script src="theme.js?v=7a0646a-1797166123"></script>
+<script src="ports.js?v=7a0646a-1797166123"></script>
+<script src="assets/world.js?v=7a0646a-1797166123"></script>
+<script src="assets/ports/list.js?v=7a0646a-1797166123"></script>
+<script src="assets/ships/ships.js?v=7a0646a-1797166123"></script>
+<script src="assets/icons/icons.js?v=7a0646a-1797166123"></script>
+<script src="assets/title/title.js?v=7a0646a-1797166123"></script>
+<script src="assets/crest/crest.js?v=7a0646a-1797166123"></script>
+<script src="assets/mapart.js?v=7a0646a-1797166123"></script>
+<script src="sea.js?v=7a0646a-1797166123"></script>
+<script src="lang/ko.js?v=7a0646a-1797166123"></script>
+<script src="lang/en.js?v=7a0646a-1797166123"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -2145,20 +2145,18 @@ function drawPortScreen() {
   if (S.pick) { drawChartPick(); return; }
   portBackdrop();
   drawRail();
-  if (S.tab === 0) {
-    portTitle(126, 52);
-    const t = panel(SHEET.x, SHEET.y, SHEET.w, SHEET.h, 'sheet');
-    drawMarket(SHEET.x, SHEET.y, SHEET.w, SHEET.h, t);
-  } else {
-    const t = panel(WIDE.x, WIDE.y, WIDE.w, WIDE.h, 'sheet');
-    text(`${PORTS[S.loc].n} ${TABS[S.tab]}`, WIDE.x + 14, WIDE.y + 20, 17, t.text, 'left', SERIF);
-    actionDots(WIDE.x + WIDE.w - 18 - actionDotsW(), WIDE.y + 20, t.soft);
-    const x0 = WIDE.x + 14, y0 = WIDE.y + 40;
+  // after play ("every place laid out as the market is"): the port's painting and its name on the
+  // left with the keeper standing on it, the place's sheet on the right
+  portTitle(126, 52);
+  const t = panel(SHEET.x, SHEET.y, SHEET.w, SHEET.h, 'sheet');
+  if (S.tab === 0) drawMarket(SHEET.x, SHEET.y, SHEET.w, SHEET.h, t);
+  else {
+    text(TABS[S.tab], SHEET.x + 14, SHEET.y + 20, 17, t.text, 'left', SERIF);
+    actionDots(SHEET.x + 14 + measure(TABS[S.tab], 17, SERIF, 800) + 14, SHEET.y + 21, t.soft);
+    const x0 = SHEET.x + 14, y0 = SHEET.y + 40;
     if (S.tab === 1) drawShipTab(x0, y0, t); else if (S.tab === 2) drawShop(x0, y0, t); else if (S.tab === 3) drawTavern(x0, y0, t); else if (S.tab === 4) drawBank(x0, y0, t); else drawContracts(x0, y0, t);
   }
-  // after play: the person who keeps this place greets the captain; the market's stands on its picture,
-  // the others under the wide panel
-  if (S.tab === 0) npcBar(126, 266, 340, 56); else npcBar(474, 330, 350, 50);
+  npcBar(126, 266, 340, 56);
   // the bottom left: the hold, the chart, and sailing out
   cargoBox(SAFE, 330, 222, 50);
   btn(SAFE + 230, 334, 58, 42, say('chart'), openPick, { size: 14 });
@@ -2167,7 +2165,7 @@ function drawPortScreen() {
   text(say('depart'), SAFE + 355, dn ? 348 : 355, 15, blk ? T.button.text : T.buttonOn.text, 'center', SANS, 700);
   if (dn) text(blk ? say('checkChart') : shortFor(S.sel.dest) ? say('shortSupply', { port: dn }) : dn, SAFE + 355, 365, 10, blk ? T.base.soft : T.buttonOn.text, 'center', SANS, 600);
 }
-const NPC_OF = ['npc_merchant', 'npc_shipwright', 'npc_instrument', 'npc_tavern', 'npc_banker', 'npc_banker']; // by tab (contracts are drawn up at the bank)
+const NPC_OF = ['npc_merchant', 'npc_shipwright', 'npc_instrument', 'npc_tavern', 'npc_banker', 'npc_notary']; // by tab (after play: contracts are drawn up by the notary)
 /** The keeper of the open tab: a close-up of the face, the name, and a line that changes day to day. */
 function npcBar(x, y, w, h) {
   const key = NPC_OF[S.tab], who = (LANG.npcs || LANGS.ko.npcs)[key.slice(4)];
@@ -2287,13 +2285,14 @@ function drawMarket(sx, sy, sw, sh, t) {
  * the rank and the road to the next sea are in the status card.
  */
 function drawShipTab(x0, y0, t) {
-  const dis = S.mode !== 'port', CW = 320, x1 = x0 + 348;
+  const dis = S.mode !== 'port', CW = 322;
   // a row: label, value, then a note or a button on the right of the column
   const row = (x, y, label, val, note, bt, warn) => {
     text(label, x, y, 12, t.soft, 'left'); num(val, x + 108, y, 13, warn ? T.danger : t.text);
-    if (bt) btn(x + 118, y - 14, CW - 118, 28, ...bt); else if (note) text(note, x + 118, y, 11, warn ? T.danger : t.soft, 'left');
+    if (bt) btn(x + 118, y - 14, CW - 118, 28, ...bt); else if (note) text(note, x + 118, y, 11, warn ? T.danger : t.soft, 'left', SANS, 400, CW - 118);
   };
-  // the ship's name and size
+  // the ship's name and size, with its painting beside them
+  shipPic(S.tier, x0 + CW - 100, y0 - 12, 100, 62);
   text(TIERN[S.tier - 1], x0, y0 + 8, 16, t.text, 'left', SERIF);
   text(say('shipLine', { ship: TIERN[S.tier - 1], tier: S.tier, cap: capOf(S.tier) }).split(' · ').slice(1).join(' · '), x0, y0 + 28, 11, t.soft, 'left');
   const rd = durMax(S.tier) - S.dur;
@@ -2306,15 +2305,13 @@ function drawShipTab(x0, y0, t) {
   if (!S.gear.length) text(say('noGear'), x0 + 118, y0 + 166, 11, t.soft, 'left');
   S.gear.forEach((id, i) => { ctx.save(); ctx.translate(x0 + 128 + i * 38, y0 + 168); ctx.scale(0.62, 0.62); itemFig(id, 0, 0); ctx.restore(); });
   // after play ("too much text"): the settlement's cost is the bank's; it is no longer said twice
-  // right: our ship's picture; the next ship only once it can be paid for
-  const grow = canGrow();
-  shipPic(S.tier, x1, y0, CW, grow ? 120 : 214);
-  if (grow) {
-    const c = upgradeCost();
-    ink(t.line, 1); ctx.beginPath(); ctx.moveTo(x1, y0 + 132); ctx.lineTo(x1 + CW, y0 + 132); ctx.stroke();
-    text(say('growShip'), x1, y0 + 150, 13, TC.gilt, 'left', SANS, 700);
-    shipPic(S.tier + 1, x1 + CW - 84, y0 + 136, 80, 80);
-    btn(x1, y0 + 170, CW - 100, 36, say('upgradeBtn', { ship: TIERN[S.tier], c: fmt(c), cap: capOf(S.tier + 1) }), upgrade, { dis, on: !dis, size: 12 });
+  // below: the next ship, only once it can be paid for
+  if (canGrow()) {
+    const c = upgradeCost(), gy = y0 + 190;
+    ink(t.line, 1); ctx.beginPath(); ctx.moveTo(x0, gy); ctx.lineTo(x0 + CW, gy); ctx.stroke();
+    text(say('growShip'), x0, gy + 18, 13, TC.gilt, 'left', SANS, 700);
+    shipPic(S.tier + 1, x0 + CW - 70, gy + 4, 70, 70);
+    btn(x0, gy + 32, CW - 80, 34, say('upgradeBtn', { ship: TIERN[S.tier], c: fmt(c), cap: capOf(S.tier + 1) }), upgrade, { dis, on: !dis, size: 12 });
   }
 }
 const upgradeCost = () => (S.tier === 1 ? tune.upgrade2 : tune.upgrade3);
@@ -2330,9 +2327,8 @@ function shipPic(tier, x, y, w, h) {
 }
 /** The bank (after play: the rail's fifth place): debt and credit; contracts, insurance and bills come later. */
 function drawBank(x0, y0, t) {
-  const dis = S.mode !== 'port', CW = 320, x1 = x0 + 348;
-  ink(t.line, 1); ctx.beginPath(); ctx.moveTo(x1 - 14, y0 + 2); ctx.lineTo(x1 - 14, y0 + 218); ctx.stroke();
-  // the left column: debt
+  const dis = S.mode !== 'port', CW = 322, x1 = x0, yc = y0 + 110;
+  // the debt, then below it the credit that sets its rate
   text(say('rowDebt'), x0, y0 + 8, 13, t.text, 'left', SANS, 600);
   infoDot('creditHow', x0 + measure(say('rowDebt'), 13, SANS, 600) + 14, y0 + 8, say('creditHow', { p: tune.credit_per_repay, m: tune.credit_patron }));
   num(fmt(S.debt), x0 + CW - 10, y0 + 8, 18, S.debt > 0 ? T.danger : t.text);
@@ -2345,43 +2341,44 @@ function drawBank(x0, y0, t) {
   text(say('ledgerCost', { i: fmt(S.debt * interestRate()), u: fmt(upkeepNow()) }), x0, y0 + 76, 11, t.soft, 'left');
   // (after 33: credit, knowledge and the network moved to the captain's status; the right side
   // keeps only the credit that sets the rate, as one line)
-  text(say('bankCredit'), x1, y0 + 8, 13, t.text, 'left', SANS, 600); num(say('creditOf', { n: S.credit }), x1 + CW - 10, y0 + 8, 13, t.text);
-  meter(x1, y0 + 20, CW - 10, 6, S.credit / 100, T.meter.fill);
-  text(say('creditEff', { r: +(interestRate() * 100).toFixed(2) }), x1, y0 + 44, 11, t.soft, 'left', SANS, 400, CW - 10);
+  ink(t.line, 1); ctx.beginPath(); ctx.moveTo(x1, yc - 18); ctx.lineTo(x1 + CW, yc - 18); ctx.stroke();
+  text(say('bankCredit'), x1, yc, 13, t.text, 'left', SANS, 600); num(say('creditOf', { n: S.credit }), x1 + CW - 10, yc, 13, t.text);
+  meter(x1, yc + 12, CW - 10, 6, S.credit / 100, T.meter.fill);
+  text(say('creditEff', { r: +(interestRate() * 100).toFixed(2) }), x1, yc + 36, 11, t.soft, 'left', SANS, 400, CW - 10);
 }
 /** Contracts (spec v2.1 §2): the one we hold, with settling or running off, and the four investors below. */
 function drawContracts(x0, y0, t) {
-  const W = 670, c = S.con, port = S.mode === 'port';
-  rr(x0, y0, W, 62, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (c) { ink(c.late ? T.danger : TC.gilt, 1.2); ctx.stroke(); }
-  if (!c) {
-    text(say('conNone'), x0 + 12, y0 + 18, 13, t.text, 'left', SANS, 600, W - 24);
-    infoDot('conHow', x0 + 12 + measure(say('conNone'), 13, SANS, 600) + 14, y0 + 18, say('conHow'));
-    if (S.veil) text(say('veilN', { n: S.veil }), x0 + 12, y0 + 42, 11, t.soft, 'left', SANS, 400, W - 24);
-  } else {
-    const left = c.due - S.day, cp = PORTS[c.city].n;
-    text(say('conNow', { inv: LANG.invN[c.id], kind: LANG.conKind[c.kind], s: fmt(c.sum), st: c.stake ? say('conStake', { c: fmt(c.stake) }) : '' }), x0 + 12, y0 + 14, 13, t.text, 'left', SANS, 600, W - 180);
-    text(say('conPurse', { p: fmt(Math.round(c.purse)), n: conHeld(), port: cp }) + ' · ' + (left >= 0 ? say('conLeft', { d: left }) : say('conOver', { d: -left, c: tune.late_credit })),
-      x0 + 12, y0 + 33, 11, left < 0 ? T.danger : t.soft, 'left', SANS, 400, W - 180);
-    const g = c.q1 ? say('q1Line') : c.goods ? say('conGoods', { list: c.goods.map(k => GN[k]).join(' · ') }) : say('conAny');
-    text(g, x0 + 12, y0 + 50, 11, c.q1 ? TC.gilt : t.soft, 'left', SANS, 400, W - 180);
-    if (S.loc === c.city) btn(x0 + W - 152, y0 + 13, 140, 36, conHeld() ? say('conSellFirst') : say('conSettle'), settle, { dis: !port || conHeld() > 0, on: port && !conHeld(), size: 13 });
-    else btn(x0 + W - 152, y0 + 13, 140, 36, S.betraySure ? say('conBetrayAgain') : say('conBetray'), () => betray(false), { dis: !port, size: 12 });
+  // on the narrow sheet: with a contract held, that contract alone (no other can be signed);
+  // without one, the four investors stacked down the sheet. The errands are in the captain's status.
+  const W = 322, c = S.con, port = S.mode === 'port';
+  infoDot('conHow', x0 + 312, y0 - 20, say('conHow'));
+  if (c) {
+    const left = c.due - S.day, cp = PORTS[c.city].n, tw = W - 24;
+    rr(x0, y0, W, 176, 8); ctx.fillStyle = T.button.bg; ctx.fill(); ink(c.late ? T.danger : TC.gilt, 1.2); ctx.stroke();
+    let ly = y0 + 18;
+    const put = (s, size, col, wt) => wrap(s, tw, size).slice(0, 2).forEach(l => { text(l, x0 + 12, ly, size, col, 'left', SANS, wt); ly += size + 6; });
+    put(say('conNow', { inv: LANG.invN[c.id], kind: LANG.conKind[c.kind], s: fmt(c.sum), st: c.stake ? say('conStake', { c: fmt(c.stake) }) : '' }), 13, t.text, 600); ly += 4;
+    put(say('conPurse', { p: fmt(Math.round(c.purse)), n: conHeld(), port: cp }), 11, t.soft, 400);
+    put(left >= 0 ? say('conLeft', { d: left }) : say('conOver', { d: -left, c: tune.late_credit }), 11, left < 0 ? T.danger : t.soft, 600);
+    put(c.q1 ? say('q1Line') : c.goods ? say('conGoods', { list: c.goods.map(k => GN[k]).join(' · ') }) : say('conAny'), 11, c.q1 ? TC.gilt : t.soft, 400);
+    if (S.loc === c.city) btn(x0 + 12, y0 + 128, W - 24, 38, conHeld() ? say('conSellFirst') : say('conSettle'), settle, { dis: !port || conHeld() > 0, on: port && !conHeld(), size: 13 });
+    else btn(x0 + 12, y0 + 128, W - 24, 38, S.betraySure ? say('conBetrayAgain') : say('conBetray'), () => betray(false), { dis: !port, size: 12 });
+    text(say('conHeldNote'), x0 + 4, y0 + 198, 11, t.soft, 'left', SANS, 400, W - 8);
+    return;
   }
+  if (S.veil) text(say('veilN', { n: S.veil }), x0 + 4, y0 + 2, 11, t.soft, 'left', SANS, 400, W - 8);
+  const top = y0 + (S.veil ? 16 : 0);
   INVK.forEach((id, i) => {
-    const x = x0 + (i % 2) * 340, y = y0 + 72 + Math.floor(i / 2) * 66, inv = INV[id], here = S.loc === inv.city, lock = lockOf(id);
-    rr(x, y, 330, 60, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !c && !lock) { ink(T.accent, 1); ctx.stroke(); }
-    text(LANG.invN[id], x + 12, y + 14, 13, t.text, 'left', SERIF, 700, 230);
-    text(say('conCard', { kind: LANG.conKind[inv.kind], c: fmt(offerOf(id)), d: termOf(id), port: PORTS[inv.city].n }), x + 12, y + 31, 11, t.soft, 'left', SANS, 400, 236);
-    const q1 = id === 'lady' && q1Open() && !c;
+    const x = x0, y = top + i * 62, inv = INV[id], here = S.loc === inv.city, lock = lockOf(id);
+    rr(x, y, W, 58, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !lock) { ink(T.accent, 1); ctx.stroke(); }
+    const tw = here ? W - 92 : W - 24;
+    text(LANG.invN[id], x + 12, y + 13, 13, t.text, 'left', SERIF, 700, tw);
+    text(say('conCard', { kind: LANG.conKind[inv.kind], c: fmt(offerOf(id)), d: termOf(id), port: PORTS[inv.city].n }), x + 12, y + 30, 11, t.soft, 'left', SANS, 400, tw);
+    const q1 = id === 'lady' && q1Open();
     const note = lock || (q1 ? say('q1Offer') : say('invNote_' + id, { s: Math.round(tune.joint_stake * 100), p: Math.round(shareOf(inv.kind) * 100) }));
-    text(note, x + 12, y + 47, 11, lock ? T.danger : q1 ? TC.gilt : t.soft, 'left', SANS, 400, 236);
-    if (here) btn(x + 254, y + 14, 66, 32, say('conSign'), () => takeContract(id), { dis: !port || !!c || !!lock || S.actions <= 0, on: port && !c && !lock && S.actions > 0, size: 13 });
+    text(note, x + 12, y + 46, 11, lock ? T.danger : q1 ? TC.gilt : t.soft, 'left', SANS, 400, tw);
+    if (here) btn(x + W - 76, y + 13, 66, 32, say('conSign'), () => takeContract(id), { dis: !port || !!lock || S.actions <= 0, on: port && !lock && S.actions > 0, size: 13 });
   });
-  // the errands under way (spec §12): what, where, and the days left
-  const er = [];
-  if (S.q2 && S.q2.state === 'on') er.push(say('q2Line', { n: tune.q2_need, have: ownOf('wheat'), side: say('side_' + S.q2.side), d: S.q2.due - S.day }));
-  if (S.q4 && S.q4.state === 'on') er.push(say('q4Line', { d: S.q4.due - S.day }));
-  if (er.length) text(say('qNow') + ' ' + er.join(' · '), x0 + 4, y0 + 214, 11, TC.gilt, 'left', SANS, 600, W - 8);
 }
 /** A navigator: a figure in a coat and a sailor's cap. */
 function mateFig(x, y, c = C.navyHi) {
@@ -2394,13 +2391,15 @@ function mateFig(x, y, c = C.navyHi) {
 /** The tavern: hire sailors and the port's navigator, hear rumours, buy other ports' prices from merchants. */
 function drawTavern(x0, y0, t) {
   // after play ("the crew and the prices apart, not on one screen"): two pages, picked beside the title
-  const page = S.tavPage || 0, tx = x0 + measure(`${PORTS[S.loc].n} ${TABS[3]}`, 17, SERIF, 800) + 18;
-  [say('tavCrew'), say('tavIntel')].forEach((l, i) => btn(tx + i * 112, y0 - 34, 106, 26, l, () => { S.tavPage = i; }, { on: page === i, size: 12 }));
-  if (page === 0) drawTavCrew(x0, y0, t); else drawTavIntel(x0, y0, t);
+  // three pages on the narrow sheet: crew, rumours, prices
+  const page = S.tavPage || 0;
+  [say('tavCrew'), say('tavRumour'), say('tavPrice')].forEach((l, i) => btn(x0 + i * 109, y0 - 4, 104, 26, l, () => { S.tavPage = i; }, { on: page === i, size: 12 }));
+  const y1 = y0 + 34;
+  if (page === 0) drawTavCrew(x0, y1, t); else if (page === 1) drawTavRumours(x0, y1, t); else drawTavPrices(x0, y1, t);
 }
 /** The tavern's crew page: sailors, then crossbowmen for the next voyage. */
 function drawTavCrew(x0, y0, t) {
-  const LW = 420, can = S.actions > 0;
+  const LW = 322, can = S.actions > 0;
   // sailors
   rr(x0, y0, LW, 42, 8); ctx.fillStyle = T.button.bg; ctx.fill();
   text(say('crewCount', { n: S.crew, m: crewMax(S.tier) }), x0 + 12, y0 + 14, 13, S.crew < crewMax(S.tier) ? T.danger : t.text, 'left', SANS, 600);
@@ -2415,9 +2414,9 @@ function drawTavCrew(x0, y0, t) {
   text(say('archersTerms', { c: fmt(ac), p: ap, w: tune.archers_wage }), x0 + 46, my + 36, 11, t.soft, 'left', SANS, 400, LW - 54);
   btn(x0 + 8, my + 62, LW - 16, 28, on ? say('archersReady') : say('archersHire', { c: fmt(ac) }), hireArchers, { dis: on || S.cash < ac || !can, on: !on && S.cash >= ac && can, size: 12 });
 }
-/** The tavern's rumours and prices page: what has been heard on the left, merchants' prices on the right. */
-function drawTavIntel(x0, y0, t) {
-  const LW = 260, can = S.actions > 0;
+/** The tavern's rumours page: what has reached this tavern, newest first. */
+function drawTavRumours(x0, y0, t) {
+  const LW = 322;
   // rumours
   text(say('rumoursH'), x0, y0 + 6, 13, t.text, 'left', SANS, 600);
   // only what has reached this tavern, as a range, with the age of the news (spec v2.1 §4)
@@ -2427,13 +2426,15 @@ function drawTavIntel(x0, y0, t) {
   let ry = y0 + 28;
   rs.slice(-5).reverse().forEach(r => {
     const ls = wrap(say('rumourRow', { port: PORTS[r.p].n, good: GN[r.g], state: say(r.up ? 'rumourUpS' : 'rumourDownS'), lo: r.lo ?? '?', hi: r.hi ?? '?', d: S.day - (r.day ?? S.day) }), LW, 11).slice(0, 2);
-    if (ry + ls.length * 15 > y0 + 220) return;
+    if (ry + ls.length * 15 > y0 + 236) return;
     ls.forEach(l => { text(l, x0, ry, 11, r.up ? T.danger : T.gain, 'left', SANS, 600); ry += 15; }); ry += 6;
   });
   infoDot('rumourW', x0 + measure(say('rumoursH'), 13, SANS, 600) + 14, y0 + 6, say('rumourW', { w: Math.round(rumorW() * 100) }));
-  // merchants' prices: here and the three nearest open ports by sea
-  const rx = x0 + LW + 26, RWd = 670 - LW - 26, cw = 62, lw = RWd - cw * 4;
-  ink(t.line, 1); ctx.beginPath(); ctx.moveTo(rx - 13, y0 + 2); ctx.lineTo(rx - 13, y0 + 218); ctx.stroke();
+}
+/** The tavern's prices page: here and the three nearest open ports by sea, bought from merchants. */
+function drawTavPrices(x0, y0, t) {
+  const can = S.actions > 0, rs = rumoursHeard();
+  const rx = x0, RWd = 322, cw = 62, lw = RWd - cw * 4;
   text(say('intelH'), rx, y0 + 6, 13, t.text, 'left', SANS, 600);
   infoDot('intelNote', rx + measure(say('intelH'), 13, SANS, 600) + 14, y0 + 6, say('intelNote', { pct: +(tune.intel_cost * 100).toFixed(1), n: tune.courier_div }));
   const cols = [S.loc, ...nearestPorts(3)];
@@ -2490,16 +2491,17 @@ function itemFig(id, x, y) {
 /** Giovanni's shop: the gear, each bought once and kept, each sold at a few ports. */
 function drawShop(x0, y0, t) {
   // after play ("too much text"): the shop's rule sits behind the ⓘ beside the panel's title
-  infoDot('shopGear', x0 + measure(`${PORTS[S.loc].n} ${TABS[S.tab]}`, 17, SERIF, 800) + 14, y0 - 20, say('shopGear'));
+  infoDot('shopGear', x0 + 312, y0 - 20, say('shopGear'));
+  // one card a piece of gear, stacked down the sheet
   GEAR.forEach((g, i) => {
-    const x = x0 + (i % 2) * 340, y = y0 + 18 + Math.floor(i / 2) * 66, own = has(g.id), here = g.ports.includes(S.loc), c = gearPrice(g.id);
-    rr(x, y, 330, 60, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !own) { ink(T.accent, 1); ctx.stroke(); }
-    ctx.save(); ctx.translate(x + 26, y + 30); ctx.scale(0.8, 0.8); itemFig(g.id, 0, 0); ctx.restore();
-    text(g.n, x + 52, y + 14, 13, own ? T.gain : t.text, 'left', SERIF, 700, 172);
-    text(gearWhat(g.id), x + 52, y + 31, 10, t.text, 'left', SANS, 400, 172);
-    text(say('gearLine', { ports: g.ports.map(p => PORTS[p].n).join('·'), price: fmt(c) }), x + 52, y + 47, 10, t.soft, 'left', SANS, 400, 172);
+    const x = x0, y = y0 - 2 + i * 55, own = has(g.id), here = g.ports.includes(S.loc), c = gearPrice(g.id);
+    rr(x, y, 322, 51, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !own) { ink(T.accent, 1); ctx.stroke(); }
+    ctx.save(); ctx.translate(x + 22, y + 25); ctx.scale(0.7, 0.7); itemFig(g.id, 0, 0); ctx.restore();
+    text(g.n, x + 44, y + 12, 12, own ? T.gain : t.text, 'left', SERIF, 700, 186);
+    text(gearWhat(g.id), x + 44, y + 27, 10, t.text, 'left', SANS, 400, 186);
+    text(say('gearLine', { ports: g.ports.map(p => PORTS[p].n).join('·'), price: fmt(c) }), x + 44, y + 41, 10, t.soft, 'left', SANS, 400, 186);
     const label = own ? say('owned') : here ? say('buyFor', { p: fmt(c) }) : say('buyAt', { port: PORTS[g.ports[0]].n });
-    btn(x + 232, y + 14, 90, 32, label, () => buyGear(g.id), { dis: own || !here || S.cash < c, on: here && !own && S.cash >= c, size: 11 });
+    btn(x + 236, y + 10, 80, 30, label, () => buyGear(g.id), { dis: own || !here || S.cash < c, on: here && !own && S.cash >= c, size: 11 });
   });
 }
 /** The chart at port: the whole screen is the map; a card at the bottom right sets up the voyage. */

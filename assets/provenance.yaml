@@ -228,6 +228,11 @@
   tool: "Genspark, made by the user (npc_moneychanger_anime.png), 832x1248 PNG converted to 512x768 JPG with sips"
   date: 2026-12-13
   ships: true
+- path: assets/characters/npc_notary.jpg
+  origin: ai
+  tool: "Genspark, made by the user (npc_notary_anime.png) from a prompt Claude wrote, 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-13
+  ships: true
 - path: assets/ships/ship1.png
   origin: ai
   tool: "Made by the user (ship_icon_barca.png, 1024x1024 on flat teal); teal keyed out to transparency (flood fill from the edges plus enclosed sea pockets), cropped, 256 px tall PNG, with PIL"
