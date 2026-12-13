@@ -247,6 +247,16 @@ window.CONFIG = {
   dice_rout: K(3, 1, 6, 1),                // beat the target by this much: a rout, and loot
   pirate_loot: K(150, 0, 1000, 10),        // ducats salvaged from a routed pirate's cargo
   dice_roll_time: K(0.9, 0.2, 3, 0.1),     // seconds the dice tumble before they settle
+  // after play ("the bank has nothing to do once the debt is paid"): bills, insurance, borrowing
+  pirate_cash_loss: K(0.25, 0, 1, 0.05),   // share of the coin aboard pirates take when they win
+  bill_fee: K(0.02, 0, 0.1, 0.005),        // the bank's fee to turn coin into a bill of exchange
+  bill_step: K(500, 50, 5000, 50),         // the smaller deposit button
+  ins_rate: K(0.04, 0, 0.3, 0.005),        // insurance premium, share of the cargo's worth, near seas
+  ins_rate_far: K(0.08, 0, 0.3, 0.005),    // to or from the Levant and the far seas
+  ins_cover: K(0.6, 0, 1, 0.05),           // share of a lost cargo's worth paid back on arrival
+  loan_base: K(1000, 0, 10000, 100),       // the most the bank will lend in all, with no credit
+  loan_per_credit: K(40, 0, 200, 5),       // and this much more per point of credit
+  loan_step: K(500, 50, 5000, 50),         // borrowed a button press at a time
   storm_dur: K(3, 1, 8, 1),                // durability lost pushing through a storm
   drift_wait: K(3, 1, 6, 1),               // days lost waiting out a drift
   // after play: sailors' legends (a whale, a long shadow at night, a waterspout); never shown to be a real monster

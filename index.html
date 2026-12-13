@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='eda1b2b-1797170447'</script><script src="config.js?v=eda1b2b-1797170447"></script>
-<script src="theme.js?v=eda1b2b-1797170447"></script>
-<script src="ports.js?v=eda1b2b-1797170447"></script>
-<script src="assets/world.js?v=eda1b2b-1797170447"></script>
-<script src="assets/ports/list.js?v=eda1b2b-1797170447"></script>
-<script src="assets/ships/ships.js?v=eda1b2b-1797170447"></script>
-<script src="assets/icons/icons.js?v=eda1b2b-1797170447"></script>
-<script src="assets/title/title.js?v=eda1b2b-1797170447"></script>
-<script src="assets/crest/crest.js?v=eda1b2b-1797170447"></script>
-<script src="assets/goods/goods.js?v=eda1b2b-1797170447"></script>
-<script src="assets/goods/gear.js?v=eda1b2b-1797170447"></script>
-<script src="assets/mapart.js?v=eda1b2b-1797170447"></script>
-<script src="sea.js?v=eda1b2b-1797170447"></script>
-<script src="lang/ko.js?v=eda1b2b-1797170447"></script>
-<script src="lang/en.js?v=eda1b2b-1797170447"></script>
+<script>window.BUILD='0ab5e3f-1797170952'</script><script src="config.js?v=0ab5e3f-1797170952"></script>
+<script src="theme.js?v=0ab5e3f-1797170952"></script>
+<script src="ports.js?v=0ab5e3f-1797170952"></script>
+<script src="assets/world.js?v=0ab5e3f-1797170952"></script>
+<script src="assets/ports/list.js?v=0ab5e3f-1797170952"></script>
+<script src="assets/ships/ships.js?v=0ab5e3f-1797170952"></script>
+<script src="assets/icons/icons.js?v=0ab5e3f-1797170952"></script>
+<script src="assets/title/title.js?v=0ab5e3f-1797170952"></script>
+<script src="assets/crest/crest.js?v=0ab5e3f-1797170952"></script>
+<script src="assets/goods/goods.js?v=0ab5e3f-1797170952"></script>
+<script src="assets/goods/gear.js?v=0ab5e3f-1797170952"></script>
+<script src="assets/mapart.js?v=0ab5e3f-1797170952"></script>
+<script src="sea.js?v=0ab5e3f-1797170952"></script>
+<script src="lang/ko.js?v=0ab5e3f-1797170952"></script>
+<script src="lang/en.js?v=0ab5e3f-1797170952"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -375,7 +375,7 @@ function reset() {
     dur: durMax(1), crew: crewMax(1), food: tune.start_food, water: tune.start_water,
     hold: {}, cost: {}, pend: {},
     actions: tune.actions, wind: 1, voyCount: 0, deficits: 0, rescue: 0, gear: [], archers: false, rumors: [],
-    credit: 0, know: 0, visited: ['venice'], repaid: 0, passSure: false, letters: [], sentAt: {},
+    credit: 0, know: 0, visited: ['venice'], repaid: 0, bill: 0, ins: false, borrowed: 0, bankPage: 0, passSure: false, letters: [], sentAt: {},
     dem: {}, noise: {}, known: {}, trust: {}, wx: {}, laneProfit: {}, lastLane: null, 
     open: 1, speed: 1, auto: true, zoom: tune.zoom_sea, pick: false,
     led: { profit: 0, spend: 0 }, tab: 0, fade: 0, log: [], news: [], newsNew: 0, infoSeen: {}, toast: null, modal: null, ending: null, voy: null,
@@ -714,7 +714,33 @@ const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
 const heldOf = g => (S.con && S.con.held[g]) || 0;
 const cargoBase = () => GOODS.reduce((s, g) => s + (S.hold[g] - heldOf(g)) * tune['base_' + g], 0);
 const shipValue = () => (S.tier >= 2 ? tune.upgrade2 : 0) + (S.tier >= 3 ? tune.upgrade3 : 0);
-const netWorth = () => S.cash + cargoBase() + shipValue() - S.debt + (S.con ? S.con.stake : 0);
+const netWorth = () => S.cash + (S.bill || 0) + cargoBase() + shipValue() - S.debt + (S.con ? S.con.stake : 0);
+// after play: the bank's other work. Bills of exchange (coin pirates cannot take), cargo insurance
+// bought at each departure, and borrowing up to a limit that grows with credit.
+const insRate = (a, b) => (LEVANT.has(a) || LEVANT.has(b) ? tune.ins_rate_far : tune.ins_rate);
+/** The premium for the cargo now aboard (our own share only), to the destination on the chart. */
+const insPremium = dest => Math.round(cargoBase() * insRate(S.loc, dest));
+const loanLimit = () => Math.round(tune.loan_base + S.credit * tune.loan_per_credit);
+const loanRoom = () => Math.max(0, Math.min(tune.loan_step, loanLimit() - S.debt));
+function toBill(all) {
+  if (S.mode !== 'port') return;
+  const a = Math.floor(Math.min(Math.max(0, S.cash), all ? Infinity : tune.bill_step)); if (a <= 0) return;
+  const fee = Math.ceil(a * tune.bill_fee);
+  S.cash -= a; S.bill = (S.bill || 0) + a - fee; S.led.spend += fee;
+  S.toast = { text: say('billMade', { c: fmt(a - fee), f: fmt(fee) }), t: 3 };
+}
+function fromBill() {
+  if (S.mode !== 'port' || !S.bill) return;
+  S.toast = { text: say('billCashed', { c: fmt(S.bill) }), t: 3 };
+  S.cash += S.bill; S.bill = 0;
+}
+function borrow() {
+  const a = loanRoom(); if (S.mode !== 'port' || a <= 0) return;
+  // fix the credit mark before the loan, so paying the loan back does not count as new repayment
+  if (S.creditMark == null) S.creditMark = Math.floor((S.repaid - (S.borrowed || 0)) / 1000);
+  S.debt += a; S.cash += a; S.borrowed = (S.borrowed || 0) + a;
+  S.toast = { text: say('borrowed', { c: fmt(a) }), t: 3 };
+}
 // after play: crossbowmen aboard draw a wage each ledger, paid with the ship's upkeep
 const upkeepNow = () => tune['upkeep' + S.tier] + (S.archers ? tune.archers_wage : 0);
 
@@ -855,6 +881,8 @@ function doLedger() {
     [say('ledProfit'), L.profit], [say('ledSpend'), -L.spend], [say('ledInterest'), -interest], [say('ledUpkeep'), -upkeep],
   ];
   let rescueLines = [];
+  // short of coin: the bills held at the bank fill the gap first
+  if (S.cash < 0 && S.bill > 0) { const d = Math.min(S.bill, -S.cash); S.bill -= d; S.cash += d; lines.push([say('ledBill'), d]); }
   if (net < 0) S.deficits++; else S.deficits = 0;
   if (S.cash < 0 && cargoBase() < S.debt) rescueLines = patron();
   S.led = { profit: 0, spend: 0 };
@@ -931,7 +959,14 @@ function depart() {
   S.voy = { from: S.loc, to: S.sel.dest, x: o.x, y: o.y, hd, spd: 0,
     sail: 'full', anchor: false, left: false, wake: [], bump: 0, days: 0, timer: 0,
     archers, events: 0, cool: 0, auto: S.auto, path: rt ? rt.pts.slice() : null, wp: 0, warned: {},
-    start: goodsSlots(), lost: 0 }; // cargo at departure and lost since: the voyage's loss cap
+    start: goodsSlots(), lost: 0, // cargo at departure and lost since: the voyage's loss cap
+    ins: false, claim: 0 };
+  // a standing order at the bank: insure the cargo at each departure, if the premium can be paid
+  const prem = insPremium(S.sel.dest);
+  if (S.ins && prem > 0) {
+    if (S.cash >= prem) { S.cash -= prem; S.led.spend += prem; S.voy.ins = true; S.toast = { text: say('insPaid', { c: fmt(prem) }), t: 4 }; }
+    else S.toast = { text: say('insNoCash', { c: fmt(prem) }), t: 4 };
+  }
   if (S.dur <= tune.wreck_warn_dur) S.toast = { text: say('wreckWarn', { dur: S.dur, pct: Math.round(Math.min(tune.wreck_loss, tune.loss_voyage_cap) * 100) }), t: 6 };
   S.mode = 'sail'; S.fatigue = Math.max(0, S.fatigue - 40); S.tab = 0; S.fade = 0.45;
   cam.jump = true;
@@ -1053,6 +1088,8 @@ function arrive(k) {
     seen.forEach(r => { r.checked = true; }); const n = seen.length * tune.know_rumor_check;
     S.know = Math.min(100, S.know + n); S.toast.text += say('rumourSeen', { n });
   }
+  // the insurer pays what the sea took, here at the end of the voyage
+  if (v.claim > 0) { S.cash += v.claim; S.led.profit += v.claim; S.toast = { text: say('insClaim', { c: fmt(v.claim) }), t: 5 }; logLine(say('insClaim', { c: fmt(v.claim) })); }
   S.sel.dest = v.from;
   const lg = legOf(v.from, k); gainXp((lg ? lg.km : 0) / tune.xp_km + (v.isNew ? tune.xp_new_port : 0));
   S.voy = null;
@@ -1138,6 +1175,7 @@ function cargoLoss(frac, kind = 'event') {
     // the entrusted share of this good goes in proportion; the contract carries that loss (spec v2.1 §2-2 rule 4)
     const e = Math.min(heldOf(g), Math.round(l * heldOf(g) / S.hold[g]));
     if (e) { const c = S.con; c.paid[g] -= c.paid[g] * e / c.held[g]; c.held[g] -= e; entLost += e; }
+    if (v && v.ins) v.claim += Math.round((l - e) * tune['base_' + g] * tune.ins_cover); // our own share, insured
     S.hold[g] -= l; S.led.spend += Math.round((l - e) * S.cost[g]); if (S.hold[g] === heldOf(g)) S.cost[g] = 0;
     lines.push(say('lostSlots', { good: GN[g], n: l }));
   }
@@ -1171,21 +1209,24 @@ function triggerEvent(forced) {
     const ft = w.k === 'fair' ? tune.flee_t_fair : w.k === 'cross' ? tune.flee_t_cross : tune.flee_t_head, pf = diceOdds(ft);
     const fo = fightOdds(), cap = eventCap('pirate');
     const pl = Math.min(cap, tune.pirate_loss), tl = Math.min(cap, tune.tribute_loss);
+    // after play: a lost fight or a caught ship also costs a share of the coin aboard; bills are safe
+    const cl = Math.min(cap, tune.pirate_cash_loss), clp = Math.round(cl * 100);
+    const coin = () => { const c = Math.round(Math.max(0, S.cash) * cl); if (c <= 0) return []; S.cash -= c; S.led.spend += c; return [say(S.bill > 0 ? 'coinLostBill' : 'coinLost', { c: fmt(c), b: fmt(S.bill) })]; };
     const why = say('fightWhy', { t: fo.target, parts: fo.parts.map(([k, p]) => say(k, { p })).join('') || say('fightNone') });
     const hurt = n => { S.dur -= n; return S.dur <= 0; };
     ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, pct: Math.round(pf * 100), fight: Math.round(fo.p * 100) }), why, choices: [
-      { label: say('flee'), note: say('fleeNote', { t: ft, pct: Math.round(pf * 100), loss: Math.round(pl * 100) }), fn: () => rollDice(say('flee'), 0, ft, [], sum => {
+      { label: say('flee'), note: say('fleeNote', { t: ft, pct: Math.round(pf * 100), loss: Math.round(pl * 100), cl: clp }), fn: () => rollDice(say('flee'), 0, ft, [], sum => {
         if (sum >= ft) return done(say('fledT'), [say('fled')]);
-        done(say('caughtT'), [say('caught'), ...cargoLoss(pl)]); }) },
-      { label: say('fight'), note: say('fightNote', { t: fo.target, b: fo.bonus, pct: Math.round(fo.p * 100), loss: Math.round(pl * 100) }), fight: true, fn: () => rollDice(say('fight'), fo.bonus, fo.target, fo.parts, sum => {
+        done(say('caughtT'), [say('caught'), ...cargoLoss(pl), ...coin()]); }) },
+      { label: say('fight'), note: say('fightNote', { t: fo.target, b: fo.bonus, pct: Math.round(fo.p * 100), loss: Math.round(pl * 100), cl: clp }), fight: true, fn: () => rollDice(say('fight'), fo.bonus, fo.target, fo.parts, sum => {
         // five ways it can go, by how far the throw passed or missed the target
         const m = sum - fo.target, lines = [];
         let title, dmg;
         if (m >= tune.dice_rout) { title = 'routT'; dmg = 0; S.cash += tune.pirate_loot; S.led.profit += tune.pirate_loot; lines.push(say('rout', { c: fmt(tune.pirate_loot) })); }
         else if (m >= 1) { title = 'foughtT'; dmg = 1; lines.push(say('fought')); }
         else if (m === 0) { title = 'narrowT'; dmg = 2; lines.push(say('narrow')); }
-        else if (m > -tune.dice_rout) { title = 'lostFightT'; dmg = 1; lines.push(say('lostFight'), ...cargoLoss(pl)); }
-        else { title = 'crushedT'; dmg = 2; lines.push(say('crushed'), ...cargoLoss(pl)); }
+        else if (m > -tune.dice_rout) { title = 'lostFightT'; dmg = 1; lines.push(say('lostFight'), ...cargoLoss(pl), ...coin()); }
+        else { title = 'crushedT'; dmg = 2; lines.push(say('crushed'), ...cargoLoss(pl), ...coin()); }
         if (v.archers) { v.archers = false; S.archers = false; lines.push(say('archersDone')); } // their fight is fought: paid off
         if (dmg && hurt(dmg)) return done(say('wreckT'), [...lines, ...halfWreck()]);
         done(say(title), lines); }) },
@@ -1424,8 +1465,11 @@ function repay() {
   if (S.mode !== 'port') return;
   const a = repayAmt(); if (a <= 0) return;
   S.cash -= a; S.debt -= a;
-  const before = Math.floor(S.repaid / 1000); S.repaid += a;
-  const up = addCredit((Math.floor(S.repaid / 1000) - before) * tune.credit_per_repay);
+  // credit grows only with each new thousand paid beyond what was borrowed back: no borrowing to repay for credit
+  const net = () => S.repaid - (S.borrowed || 0);
+  const mark = S.creditMark ?? Math.floor(net() / 1000); S.repaid += a;
+  const k = Math.floor(net() / 1000), up = k > mark ? addCredit((k - mark) * tune.credit_per_repay) : 0;
+  S.creditMark = Math.max(mark, k);
   if (up) S.toast = { text: say('creditUp', { n: up }), t: 3 };
 }
 function upgrade() {
@@ -2390,7 +2434,13 @@ function shipPic(tier, x, y, w, h) {
 }
 /** The bank (after play: the rail's fifth place): debt and credit; contracts, insurance and bills come later. */
 function drawBank(x0, y0, t) {
-  const dis = S.mode !== 'port', CW = 322, x1 = x0, yc = y0 + 110;
+  // after play ("nothing to do at the bank once the debt is paid"): three pages, as at the tavern
+  const page = S.bankPage || 0;
+  [say('bankDebt'), say('bankBill'), say('bankIns')].forEach((l, i) => btn(x0 + i * 109, y0 - 4, 104, 26, l, () => { S.bankPage = i; }, { on: page === i, size: 12 }));
+  if (page === 1) return drawBankBill(x0, y0 + 34, t);
+  if (page === 2) return drawBankIns(x0, y0 + 34, t);
+  y0 += 34;
+  const dis = S.mode !== 'port', CW = 322, x1 = x0, yc = y0 + 140;
   // the debt, then below it the credit that sets its rate
   text(say('rowDebt'), x0, y0 + 8, 13, t.text, 'left', SANS, 600);
   infoDot('creditHow', x0 + measure(say('rowDebt'), 13, SANS, 600) + 14, y0 + 8, say('creditHow', { p: tune.credit_per_repay, m: tune.credit_patron }));
@@ -2402,12 +2452,40 @@ function drawBank(x0, y0, t) {
   btn(x0 + 218, y0 + 26, 34, 34, '+', () => repayStep(tune.repay_unit), { dis: off || a >= mx, size: 16 });
   btn(x0 + 258, y0 + 26, CW - 268, 34, say('repayAll'), () => { S.repayAmt = mx; }, { dis: off || a >= mx, size: 12 });
   text(say('ledgerCost', { i: fmt(S.debt * interestRate()), u: fmt(upkeepNow()) }), x0, y0 + 76, 11, t.soft, 'left');
+  // borrowing again, up to a limit that grows with credit
+  const room = loanRoom();
+  btn(x0, y0 + 92, 172, 30, say('borrowBtn', { c: fmt(room || tune.loan_step) }), borrow, { dis: dis || room <= 0, size: 12 });
+  text(say('loanLimit', { c: fmt(loanLimit()) }), x0 + CW - 10, y0 + 107, 11, t.soft, 'right');
   // (after 33: credit, knowledge and the network moved to the captain's status; the right side
   // keeps only the credit that sets the rate, as one line)
   ink(t.line, 1); ctx.beginPath(); ctx.moveTo(x1, yc - 18); ctx.lineTo(x1 + CW, yc - 18); ctx.stroke();
   text(say('bankCredit'), x1, yc, 13, t.text, 'left', SANS, 600); num(say('creditOf', { n: S.credit }), x1 + CW - 10, yc, 13, t.text);
   meter(x1, yc + 12, CW - 10, 6, S.credit / 100, T.meter.fill);
   text(say('creditEff', { r: +(interestRate() * 100).toFixed(2) }), x1, yc + 36, 11, t.soft, 'left', SANS, 400, CW - 10);
+}
+/** Writes a note wrapped to the sheet's width from y; returns the y below it. */
+function sheetNote(s, x, y, t, w = 312) {
+  wrap(s, w, 11).forEach(l => { text(l, x, y, 11, t.soft, 'left'); y += 17; });
+  return y;
+}
+/** The bank's bills page: coin turned into a bill of exchange, safe from pirates, cashed at any port. */
+function drawBankBill(x0, y0, t) {
+  const dis = S.mode !== 'port', CW = 322, cash = Math.max(0, Math.floor(S.cash));
+  text(say('billHeld'), x0, y0 + 8, 13, t.text, 'left', SANS, 600); num(fmt(S.bill || 0), x0 + CW - 10, y0 + 8, 18, t.text);
+  btn(x0, y0 + 26, 104, 34, say('billSome', { c: fmt(Math.min(cash, tune.bill_step)) }), () => toBill(false), { dis: dis || cash <= 0, size: 12 });
+  btn(x0 + 109, y0 + 26, 104, 34, say('billAll'), () => toBill(true), { dis: dis || cash <= 0, on: !dis && cash > 0, size: 12 });
+  btn(x0 + 218, y0 + 26, 104, 34, say('billCash'), fromBill, { dis: dis || !S.bill, size: 12 });
+  sheetNote(say('billNote', { f: +(tune.bill_fee * 100).toFixed(1), p: Math.round(tune.pirate_cash_loss * 100) }), x0, y0 + 82, t);
+}
+/** The bank's insurance page: a standing order to insure the cargo at each departure. */
+function drawBankIns(x0, y0, t) {
+  const dis = S.mode !== 'port', CW = 322, dest = S.sel.dest && S.sel.dest !== S.loc ? S.sel.dest : null;
+  text(say('insH'), x0, y0 + 8, 13, t.text, 'left', SANS, 600);
+  btn(x0, y0 + 26, CW, 34, say(S.ins ? 'insOn' : 'insOff'), () => { S.ins = !S.ins; }, { dis, on: S.ins, size: 13 });
+  const r = Math.round(insRate(S.loc, dest) * 1000) / 10, p = insPremium(dest);
+  const now = !dest ? say('insNoDest') : p > 0 ? say('insNow', { port: PORTS[dest].n, c: fmt(p), r }) : say('insEmpty');
+  text(now, x0, y0 + 76, 12, TC.gilt, 'left', SANS, 600, CW - 6);
+  sheetNote(say('insNote', { c: Math.round(tune.ins_cover * 100), r1: +(tune.ins_rate * 100).toFixed(1), r2: +(tune.ins_rate_far * 100).toFixed(1) }), x0, y0 + 100, t);
 }
 /** Contracts (spec v2.1 §2): the one we hold, with settling or running off, and the four investors below. */
 function drawContracts(x0, y0, t) {
