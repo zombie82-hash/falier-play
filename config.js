@@ -17,6 +17,34 @@ window.CONFIG = {
   credit_per_repay: K(2, 0, 10, 1),        // credit for each 1,000 ducats of debt repaid (estimate)
   credit_patron: K(15, 0, 50, 1),          // credit lost when the patron bails you out (estimate)
   know_new_port: K(5, 0, 20, 1),           // knowledge for each first visit (spec)
+  // spec v2.1 §2 partnership contracts (colleganza): the investors' money, the entrusted cargo, the settling
+  inv_lady: K(1500, 0, 10000, 100),        // the lady in black: sole, generous, long terms (spec table)
+  inv_rialto: K(4000, 0, 20000, 100),      // the Rialto money-changers' guild: joint, strict, short terms
+  inv_rival: K(8000, 0, 30000, 100),       // the rival house of Genoa: sole, the big contract, opens at credit rival_credit
+  inv_monk: K(2500, 0, 10000, 100),        // the monastery's treasurer at Ancona: sole, wheat and salt only
+  term_lady: K(45, 10, 120, 5),            // days to settle (Q1 is 45, spec)
+  term_rialto: K(30, 10, 120, 5),
+  term_rival: K(40, 10, 120, 5),
+  term_monk: K(40, 10, 120, 5),
+  rialto_long: K(20, 0, 60, 5),            // the guild's longer terms from credit rialto_long_credit (spec: long contracts at 50)
+  rialto_long_credit: K(50, 0, 100, 5),
+  rival_credit: K(70, 0, 100, 5),          // the rival house deals only from this credit (spec: big contracts at 70)
+  limit_floor: K(0.3, 0, 1, 0.05),         // contract limit = table value x (floor + credit/100 x (1 - floor)) (spec)
+  limit_net3: K(0.2, 0, 1, 0.05),          // +20% at network level 3 in the investor's city (spec)
+  sole_share: K(0.25, 0, 1, 0.05),         // the merchant's share of the profit, sole contract (spec: 1/4); losses the investor's
+  joint_stake: K(0.5, 0, 2, 0.05),         // joint: the merchant puts in this much of the investor's sum (spec: 1/3 of the whole)
+  joint_share: K(0.5, 0, 1, 0.05),         // joint: the merchant's half of the profit ...
+  joint_share_credit: K(0.05, 0, 0.2, 0.01), // ... and up to this much more at credit 100 (spec: 50% to 55%)
+  settle_credit_min: K(3, 0, 20, 1),       // credit for settling in time: from this ... (spec +3~6, by the sum)
+  settle_credit_max: K(6, 0, 20, 1),       // ... to this, for a sum of inv_rival or more
+  settle_trust: K(12, 0, 120, 1),          // network in the investor's city for settling, in slots traded (spec §6-2's 300 of trade = 1/5 of its first level; ours is trust_per_level slots)
+  late_credit: K(1, 0, 10, 1),             // credit lost each day past the term (spec)
+  default_days: K(30, 5, 90, 5),           // days past the term before the contract is defaulted (spec)
+  lost_cargo_credit: K(2, 0, 10, 1),       // credit lost when entrusted cargo is lost at sea (spec)
+  betray_credit: K(40, 0, 100, 5),         // credit lost for running off with the contract's money (spec)
+  betray_cut_off: K(2, 1, 5, 1),           // betrayals before the Rialto guild will not deal (spec)
+  q1_credit: K(10, 0, 30, 1),              // Q1 "the debt of the black portrait": credit (spec)
+  q1_lady_plus: K(500, 0, 3000, 100),      // ... and the lady's limit raised by this (spec)
 
   // ---- start ----
   start_cash: K(1000, 200, 5000, 50),      // ducats

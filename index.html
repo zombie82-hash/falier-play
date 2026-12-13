@@ -20,16 +20,16 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='1ab4208-1797157979'</script><script src="config.js?v=1ab4208-1797157979"></script>
-<script src="theme.js?v=1ab4208-1797157979"></script>
-<script src="ports.js?v=1ab4208-1797157979"></script>
-<script src="assets/world.js?v=1ab4208-1797157979"></script>
-<script src="assets/ports/list.js?v=1ab4208-1797157979"></script>
-<script src="assets/ships/ships.js?v=1ab4208-1797157979"></script>
-<script src="assets/mapart.js?v=1ab4208-1797157979"></script>
-<script src="sea.js?v=1ab4208-1797157979"></script>
-<script src="lang/ko.js?v=1ab4208-1797157979"></script>
-<script src="lang/en.js?v=1ab4208-1797157979"></script>
+<script>window.BUILD='22f7a0e-1797159097'</script><script src="config.js?v=22f7a0e-1797159097"></script>
+<script src="theme.js?v=22f7a0e-1797159097"></script>
+<script src="ports.js?v=22f7a0e-1797159097"></script>
+<script src="assets/world.js?v=22f7a0e-1797159097"></script>
+<script src="assets/ports/list.js?v=22f7a0e-1797159097"></script>
+<script src="assets/ships/ships.js?v=22f7a0e-1797159097"></script>
+<script src="assets/mapart.js?v=22f7a0e-1797159097"></script>
+<script src="sea.js?v=22f7a0e-1797159097"></script>
+<script src="lang/ko.js?v=22f7a0e-1797159097"></script>
+<script src="lang/en.js?v=22f7a0e-1797159097"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -356,6 +356,8 @@ function reset() {
     led: { profit: 0, spend: 0 }, tab: 0, fade: 0, log: [], toast: null, modal: null, ending: null, voy: null,
     sel: { dest: 'ragusa', row: 0 },
     stats: { voyages: 0 },
+    // spec v2.1 §2: one partnership contract at a time; Q1 is the lady's first; betrayals are remembered
+    con: null, q1: null, ladyPlus: 0, veil: 0, betrayed: 0, burned: [], betraySure: false,
   };
   for (const g of GOODS) { S.hold[g] = 0; S.cost[g] = 0; }
   for (const r of ROWS) S.pend[r] = 0;
@@ -510,9 +512,11 @@ const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p));
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
 const slotsFor = (food, water) => Math.ceil(food / tune.ups) + Math.ceil(water / tune.ups);
 const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
-const cargoBase = () => GOODS.reduce((s, g) => s + S.hold[g] * tune['base_' + g], 0);
+// entrusted cargo is the investor's, not ours (spec v2.1 §2-5): it stays out of net worth; our own stake in a joint contract stays in
+const heldOf = g => (S.con && S.con.held[g]) || 0;
+const cargoBase = () => GOODS.reduce((s, g) => s + (S.hold[g] - heldOf(g)) * tune['base_' + g], 0);
 const shipValue = () => (S.tier >= 2 ? tune.upgrade2 : 0) + (S.tier >= 3 ? tune.upgrade3 : 0);
-const netWorth = () => S.cash + cargoBase() + shipValue() - S.debt;
+const netWorth = () => S.cash + cargoBase() + shipValue() - S.debt + (S.con ? S.con.stake : 0);
 // after play: crossbowmen aboard draw a wage each ledger, paid with the ship's upkeep
 const upkeepNow = () => tune['upkeep' + S.tier] + (S.archers ? tune.archers_wage : 0);
 
@@ -521,21 +525,47 @@ function quote(p, g, delta) {
   for (let i = 0; i < n; i++) { total += priceAt(p, g, dem); dem = clamp(dem + (delta > 0 ? tune.buy_rise : -tune.sell_drop), tune.dem_min, tune.dem_max); }
   return { total, dem };
 }
+/**
+ * The order, unit by unit as quote() prices it, split between our money and the contract's purse
+ * (spec v2.1 §2-2): a good the contract allows is paid from the purse while it lasts, and those units
+ * are entrusted; a sale sells the entrusted units first, and their price goes back to the purse.
+ * Per good: total, pu/pc (units and cost paid from the purse), eu/er (entrusted units sold and their price), dem.
+ */
+function tradeSplit() {
+  const c = S.con, loc = S.loc, out = {}; let purse = c ? c.purse : 0;
+  for (const g of GOODS) {
+    const d = S.pend[g]; if (!d) continue;
+    const n = Math.abs(d), ok = c && (!c.goods || c.goods.includes(g)), ent = d < 0 ? Math.min(n, heldOf(g)) : 0;
+    const r = { total: 0, pu: 0, pc: 0, eu: 0, er: 0, dem: S.dem[loc][g] };
+    for (let i = 0; i < n; i++) {
+      const u = priceAt(loc, g, r.dem); r.total += u;
+      if (d > 0 && ok && purse >= u) { purse -= u; r.pu++; r.pc += u; }
+      if (d < 0 && i < ent) { r.eu++; r.er += u; }
+      r.dem = clamp(r.dem + (d > 0 ? tune.buy_rise : -tune.sell_drop), tune.dem_min, tune.dem_max);
+    }
+    out[g] = r;
+  }
+  return out;
+}
 function plan() {
-  const p = S.pend, loc = S.loc; let buy = 0, sell = 0, fee = 0, empty = true;
+  const p = S.pend, loc = S.loc, sp = tradeSplit(); let buy = 0, sell = 0, fee = 0, empty = true, cashBuy = 0, cashIn = 0, pnet = 0;
   for (const g of GOODS) {
     const d = p[g]; if (!d) continue; empty = false;
-    const q = quote(loc, g, d);
-    if (d > 0) buy += q.total; else { sell += q.total; fee += Math.round(q.total * feeRate(loc)); }
+    const r = sp[g];
+    if (d > 0) { buy += r.total; cashBuy += r.total - r.pc; pnet -= r.pc; }
+    else {
+      const f = Math.round(r.total * feeRate(loc)), ef = Math.round(r.er * feeRate(loc));
+      sell += r.total; fee += f; pnet += r.er - ef; cashIn += r.total - f - (r.er - ef);
+    }
   }
-  if (p.food) { empty = false; buy += p.food * tune.food_price; }
-  if (p.water) { empty = false; buy += p.water * tune.water_price; }
-  const net = sell - fee - buy;
+  if (p.food) { empty = false; buy += p.food * tune.food_price; cashBuy += p.food * tune.food_price; }
+  if (p.water) { empty = false; buy += p.water * tune.water_price; cashBuy += p.water * tune.water_price; }
+  const net = cashIn - cashBuy; // what our own cash does; pnet is what the contract's purse does
   const slots = GOODS.reduce((s, g) => s + S.hold[g] + p[g], 0) + slotsFor(S.food + p.food, S.water + p.water);
   let err = '';
   if (S.cash + net < 0) err = say('errCash');
   else if (slots > capOf(S.tier)) err = say('errHold', { used: slots, cap: capOf(S.tier) });
-  return { buy, sell, fee, net, slots, err, empty };
+  return { buy, sell, fee, net, pnet, slots, err, empty };
 }
 function adj(r, d) {
   if (S.mode !== 'port') return;
@@ -564,20 +594,29 @@ function passDay() {
 }
 function confirmTrade() {
   const pl = plan(); if (pl.err || pl.empty || S.actions <= 0 || S.mode !== 'port') return;
-  const loc = S.loc, profit0 = S.led.profit; let units = 0;
+  const loc = S.loc, profit0 = S.led.profit, c = S.con, sp = tradeSplit(); let units = 0;
+  // S.cost is the average cost of our own units; the entrusted ones keep their price in the contract
   for (const g of GOODS) {
     const d = S.pend[g]; if (!d) continue;
-    const q = quote(loc, g, d);
+    const r = sp[g], ownHeld = S.hold[g] - heldOf(g);
     if (d > 0) {
-      S.cash -= q.total; const owned = S.hold[g];
-      S.cost[g] = (S.cost[g] * owned + q.total) / (owned + d); S.hold[g] += d; units += d;
+      const own = d - r.pu, ownCost = r.total - r.pc;
+      S.cash -= ownCost;
+      if (r.pu) { c.purse -= r.pc; c.held[g] = heldOf(g) + r.pu; c.paid[g] = (c.paid[g] || 0) + r.pc; c.bought += r.pu; }
+      if (own) S.cost[g] = (S.cost[g] * ownHeld + ownCost) / (ownHeld + own);
+      S.hold[g] += d; units += d;
     } else {
-      const n = -d, fee = Math.round(q.total * feeRate(loc)), rev = q.total - fee;
-      S.cash += rev; const real = Math.round(rev - S.cost[g] * n);
-      S.led.profit += real; if (S.lastLane) S.laneProfit[S.lastLane] = (S.laneProfit[S.lastLane] || 0) + real;
-      S.hold[g] -= n; if (!S.hold[g]) S.cost[g] = 0; units += n;
+      const n = -d, fee = Math.round(r.total * feeRate(loc)), ef = Math.round(r.er * feeRate(loc)), own = n - r.eu;
+      if (r.eu) {
+        c.paid[g] -= c.paid[g] * r.eu / c.held[g]; c.held[g] -= r.eu; c.purse += r.er - ef;
+        if (loc === 'naples') c.soldNaples += r.eu;
+      }
+      const rev = r.total - fee - (r.er - ef); S.cash += rev;
+      const real = Math.round(rev - S.cost[g] * own);
+      if (own) { S.led.profit += real; if (S.lastLane) S.laneProfit[S.lastLane] = (S.laneProfit[S.lastLane] || 0) + real; }
+      S.hold[g] -= n; if (S.hold[g] === heldOf(g)) S.cost[g] = 0; units += n;
     }
-    S.dem[loc][g] = q.dem;
+    S.dem[loc][g] = r.dem;
   }
   if (S.pend.food) { const c = S.pend.food * tune.food_price; S.cash -= c; S.led.spend += c; S.food += S.pend.food; }
   if (S.pend.water) { const c = S.pend.water * tune.water_price; S.cash -= c; S.led.spend += c; S.water += S.pend.water; }
@@ -596,7 +635,7 @@ function advanceDay() {
   if (!(S.voyCount === 0 && S.mode === 'sail') && rng() < tune.wind_change) {
     S.wind = (S.wind + (rng() < 0.7 ? (rng() < 0.5 ? 1 : 5) : Math.floor(rng() * 6))) % 6;
   }
-  rollWeather(); rollRumor(); hearNews();
+  rollWeather(); rollRumor(); hearNews(); conDay();
   if (S.day % tune.ledger_days === 0) doLedger();
   if (S.mode === 'port') snap(S.loc);
 }
@@ -837,12 +876,16 @@ function cargoLoss(frac, kind = 'event') {
   const take = {}; let left = n;
   for (const g of GOODS) { take[g] = Math.floor(S.hold[g] * n / Math.max(1, total)); left -= take[g]; }
   for (const g of [...GOODS].sort((a, b) => (S.hold[b] - take[b]) - (S.hold[a] - take[a]))) { if (left <= 0) break; if (S.hold[g] > take[g]) { take[g]++; left--; } }
-  const lines = [];
+  const lines = []; let entLost = 0;
   for (const g of GOODS) {
     const l = take[g]; if (!l) continue;
-    S.hold[g] -= l; S.led.spend += Math.round(l * S.cost[g]); if (!S.hold[g]) S.cost[g] = 0;
+    // the entrusted share of this good goes in proportion; the contract carries that loss (spec v2.1 §2-2 rule 4)
+    const e = Math.min(heldOf(g), Math.round(l * heldOf(g) / S.hold[g]));
+    if (e) { const c = S.con; c.paid[g] -= c.paid[g] * e / c.held[g]; c.held[g] -= e; entLost += e; }
+    S.hold[g] -= l; S.led.spend += Math.round((l - e) * S.cost[g]); if (S.hold[g] === heldOf(g)) S.cost[g] = 0;
     lines.push(say('lostSlots', { good: GN[g], n: l }));
   }
+  if (entLost) { addCredit(-tune.lost_cargo_credit); lines.push(say('conLost', { n: entLost, c: tune.lost_cargo_credit })); }
   if (v && kind !== 'seize') v.lost += n;
   if (!lines.length) return [say(total && v && kind !== 'seize' ? 'capSpared' : 'nothingLost')];
   return lines;
@@ -1012,6 +1055,88 @@ function hire() {
   S.cash -= tune.crew_hire_cost; S.led.spend += tune.crew_hire_cost; S.crew++; useAction();
 }
 /** Repay a step of the debt; every 1,000 repaid adds credit (spec v2.1: repaying builds trust). */
+// ---- Partnership contracts (spec v2.1 §2, §6-1, Q1 in §12) ---------------------------------------
+/** The four investors of chapter 1: where they sit, the form of contract, and what the money may buy. */
+const INV = {
+  lady: { city: 'venice', kind: 'sole' },
+  rialto: { city: 'venice', kind: 'joint' },
+  rival: { city: 'genoa', kind: 'sole' },
+  monk: { city: 'ancona', kind: 'sole', goods: ['wheat', 'salt'] },
+};
+const INVK = Object.keys(INV);
+const q1Open = () => !S.q1; // Q1 is the lady's first contract: silk bought in Venice, sold in Naples
+/** The sum an investor will trust us with: the table value scaled by credit; the lady is generous and does not scale (spec: she deals at low credit). */
+function limitOf(id) {
+  const base = tune['inv_' + id] + (id === 'lady' ? S.ladyPlus : 0);
+  const m = id === 'lady' ? 1 : tune.limit_floor + S.credit / 100 * (1 - tune.limit_floor);
+  const net = trustLv(INV[id].city) >= 3 ? 1 + tune.limit_net3 : 1;
+  return Math.floor(base * m * net / 50) * 50;
+}
+const termOf = id => tune['term_' + id] + (id === 'rialto' && S.credit >= tune.rialto_long_credit ? tune.rialto_long : 0);
+const shareOf = kind => (kind === 'sole' ? tune.sole_share : tune.joint_share + tune.joint_share_credit * S.credit / 100);
+/** The sum on offer now: for a joint contract our own stake must come out of cash, so the sum shrinks to what we can match. */
+function offerOf(id) {
+  const lim = limitOf(id);
+  return INV[id].kind === 'joint' ? Math.min(lim, Math.floor(Math.max(0, S.cash) / tune.joint_stake / 50) * 50) : lim;
+}
+/** Why an investor will not deal, or '' when they will. */
+function lockOf(id) {
+  if (S.burned.includes(id)) return say('conLockBurned');
+  if (id === 'rialto' && S.betrayed >= tune.betray_cut_off) return say('conLockBurned');
+  if (id === 'rival' && S.credit < tune.rival_credit) return say('conLockCredit', { n: tune.rival_credit });
+  if (offerOf(id) < 100) return say('conLockCash', { c: fmt(Math.ceil(100 * tune.joint_stake)) });
+  return '';
+}
+function takeContract(id) {
+  if (S.mode !== 'port' || S.con || S.actions <= 0 || S.loc !== INV[id].city || lockOf(id)) return;
+  const sum = offerOf(id), stake = INV[id].kind === 'joint' ? Math.round(sum * tune.joint_stake) : 0, q1 = id === 'lady' && q1Open();
+  S.cash -= stake;
+  S.con = { id, kind: INV[id].kind, sum, stake, purse: sum + stake, held: {}, paid: {}, bought: 0, soldNaples: 0,
+    due: S.day + termOf(id), city: INV[id].city, goods: q1 ? ['silk'] : INV[id].goods || null, q1, late: false };
+  S.toast = { text: say('conSigned', { inv: LANG.invN[id], s: fmt(sum), d: termOf(id), port: PORTS[S.con.city].n }), t: 5 };
+  logLine(S.toast.text); useAction();
+}
+const conHeld = () => GOODS.reduce((a, g) => a + heldOf(g), 0);
+/** Settle at the investor's city: the purse against the capital; the profit split by the form, a loss borne by the investor (sole) or by the stakes (joint). */
+function settle() {
+  const c = S.con; if (!c || S.mode !== 'port' || S.loc !== c.city || conHeld()) return;
+  const cap = c.sum + c.stake, gain = c.purse - cap;
+  const mine = Math.round(gain >= 0 ? c.stake + shareOf(c.kind) * gain : c.purse * c.stake / cap);
+  S.cash += mine;
+  const onTime = S.day <= c.due;
+  const up = onTime ? addCredit(Math.round(tune.settle_credit_min + (tune.settle_credit_max - tune.settle_credit_min) * clamp(c.sum / tune.inv_rival, 0, 1))) : 0;
+  S.trust[c.city] += tune.settle_trust;
+  const lines = [say(gain >= 0 ? 'conSettled' : 'conSettledLoss', { g: fmt(Math.abs(Math.round(gain))), m: fmt(mine), c: up })];
+  if (c.q1) {
+    S.q1 = 'done';
+    if (onTime && c.soldNaples * 2 >= c.bought && c.bought > 0) {
+      const q = addCredit(tune.q1_credit); S.ladyPlus += tune.q1_lady_plus; S.veil++;
+      lines.push(say('q1Done', { c: q, p: fmt(tune.q1_lady_plus) }));
+    } else lines.push(say('q1Miss'));
+  }
+  S.con = null; lines.forEach(logLine); S.toast = { text: lines.join(' · '), t: 7 };
+}
+/** Run off with the contract's money (spec §2-4): the purse is ours, the entrusted cargo too; the investor never deals again. */
+function betray(auto) {
+  const c = S.con; if (!c) return;
+  if (!auto) { if (S.mode !== 'port' || S.loc === c.city) return; if (!S.betraySure) { S.betraySure = true; S.toast = { text: say('conBetraySure', { c: tune.betray_credit }), t: 3 }; return; } }
+  S.betraySure = false;
+  S.cash += Math.round(c.purse);
+  for (const g of GOODS) if (heldOf(g)) { const own = S.hold[g] - c.held[g]; S.cost[g] = (S.cost[g] * own + c.paid[g]) / S.hold[g]; }
+  addCredit(-tune.betray_credit);
+  S.trust[c.city] = Math.max(0, S.trust[c.city] - tune.trust_per_level);
+  S.betrayed++; S.burned.push(c.id);
+  if (c.q1) S.q1 = 'done';
+  const msg = say(auto ? 'conDefault' : 'conBetrayed', { inv: LANG.invN[c.id], c: tune.betray_credit, d: tune.default_days });
+  S.con = null; logLine(msg); S.toast = { text: msg, t: 7 };
+}
+/** Each day: past the term, credit drips away; far past it, the contract is in default. */
+function conDay() {
+  const c = S.con; if (!c || S.day <= c.due) return;
+  if (S.day > c.due + tune.default_days) { betray(true); return; }
+  addCredit(-tune.late_credit);
+  if (!c.late) { c.late = true; S.toast = { text: say('conLate', { inv: LANG.invN[c.id], c: tune.late_credit }), t: 5 }; }
+}
 function repay() {
   if (S.mode !== 'port') return;
   const a = Math.min(S.debt, Math.max(0, S.cash), tune.repay_step); if (a <= 0) return;
@@ -1643,20 +1768,27 @@ function railIcon(i, x, y, c) {
   else if (i === 1) ship(0, 4, 0.22, 1, false, T.accentText, c);
   else if (i === 2) { ctx.scale(0.62, 0.62); itemFig('compass', 0, 0); }
   else if (i === 3) { ctx.scale(0.62, 0.62); mateFig(0, 0, c); }
-  else { // the bank: a stack of ducats
+  else if (i === 4) { // the bank: a stack of ducats
     for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.ellipse(0, 5 - k * 5, 9, 3.2, 0, 0, 6.283); ctx.fillStyle = c; ctx.fill(); ink(T.backdrop, 1); ctx.stroke(); }
+  } else { // contracts: a folded deed with a wax seal
+    ctx.beginPath(); ctx.rect(-8, -9, 16, 17); ctx.fillStyle = c; ctx.fill();
+    ink(T.backdrop, 1); for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.moveTo(-5, -5 + k * 4); ctx.lineTo(5, -5 + k * 4); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(5, 7, 4, 0, 6.283); ctx.fillStyle = T.danger; ctx.fill();
   }
   ctx.restore();
 }
 /** The rail: the five places (after play: 'pass the day' moved to the top bar, the bank took its place). */
 function drawRail() {
   const t = win('rail');
+  // after 28: six places now (contracts joined), so each is a little shorter
   TABS.forEach((n, i) => {
-    const x = SAFE, y = 52 + i * 55, on = i === S.tab;
-    rr(x, y, 62, 50, 10); ctx.fillStyle = on ? T.accent : t.bg; ctx.fill(); ink(on ? T.accent : t.line, 1); ctx.stroke();
-    railIcon(i, x + 31, y + 18, on ? T.accentText : t.soft);
-    text(n, x + 31, y + 39, 11, on ? T.accentText : t.soft, 'center', SANS, 600);
-    hitArea(x, y, 62, 50, () => { S.tab = i; });
+    const x = SAFE, y = 52 + i * 46, on = i === S.tab;
+    rr(x, y, 62, 42, 10); ctx.fillStyle = on ? T.accent : t.bg; ctx.fill(); ink(on ? T.accent : t.line, 1); ctx.stroke();
+    railIcon(i, x + 31, y + 15, on ? T.accentText : t.soft);
+    text(n, x + 31, y + 33, 11, on ? T.accentText : t.soft, 'center', SANS, 600);
+    // a gilt dot: an investor here would deal with us (the first time, this is how the lady's offer is found)
+    if (i === 5 && !on && !S.con && INVK.some(id => INV[id].city === S.loc && !lockOf(id))) { ctx.beginPath(); ctx.arc(x + 55, y + 7, 4, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
+    hitArea(x, y, 62, 42, () => { S.tab = i; });
   });
 }
 /** The port's name over its picture, with its goods and our standing there. */
@@ -1689,7 +1821,7 @@ function drawPortScreen() {
     text(`${PORTS[S.loc].n} ${TABS[S.tab]}`, WIDE.x + 14, WIDE.y + 20, 17, t.text, 'left', SERIF);
     actionDots(WIDE.x + WIDE.w - 18 - actionDotsW(), WIDE.y + 20, t.soft);
     const x0 = WIDE.x + 14, y0 = WIDE.y + 40;
-    if (S.tab === 1) drawShipTab(x0, y0, t); else if (S.tab === 2) drawShop(x0, y0, t); else if (S.tab === 3) drawTavern(x0, y0, t); else drawBank(x0, y0, t);
+    if (S.tab === 1) drawShipTab(x0, y0, t); else if (S.tab === 2) drawShop(x0, y0, t); else if (S.tab === 3) drawTavern(x0, y0, t); else if (S.tab === 4) drawBank(x0, y0, t); else drawContracts(x0, y0, t);
   }
   // after play: the person who keeps this place greets the captain; the market's stands on its picture,
   // the others under the wide panel
@@ -1702,17 +1834,37 @@ function drawPortScreen() {
   text(say('depart'), SAFE + 355, dn ? 348 : 355, 15, blk ? T.button.text : T.buttonOn.text, 'center', SANS, 700);
   if (dn) text(blk ? say('checkChart') : shortFor(S.sel.dest) ? say('shortSupply', { port: dn }) : dn, SAFE + 355, 365, 10, blk ? T.base.soft : T.buttonOn.text, 'center', SANS, 600);
 }
-const NPC_OF = ['npc_merchant', 'npc_shipwright', 'npc_instrument', 'npc_tavern', 'npc_banker']; // by tab
+const NPC_OF = ['npc_merchant', 'npc_shipwright', 'npc_instrument', 'npc_tavern', 'npc_banker', 'npc_banker']; // by tab (contracts are drawn up at the bank)
 /** The keeper of the open tab: a close-up of the face, the name, and a line that changes day to day. */
 function npcBar(x, y, w, h) {
   const key = NPC_OF[S.tab], who = (LANG.npcs || LANGS.ko.npcs)[key.slice(4)];
   if (!who) return;
-  const lines = who[1], line = lines[(S.day + S.voyCount) % lines.length];
+  // after play: a different line each day and visit, stepping through the whole list; a tap asks for the next
+  const lines = who[1], line = lines[(S.day * 5 + S.voyCount * 3 + (S.talk || 0)) % lines.length];
+  hitArea(x, y, w, h, () => { S.talk = (S.talk || 0) + 1; });
   rr(x, y, w, h, 10); ctx.fillStyle = 'rgba(36,30,26,0.9)'; ctx.fill(); ink(T.base.line, 1); ctx.stroke();
   const pw = Math.round(h * 0.86);
   drawPortrait(key, x + 4, y + 4, pw, h - 8, 7, 1.9);
-  text(who[0], x + pw + 14, y + h / 2 - 9, 12, T.spec, 'left', SERIF, 800, w - pw - 22);
-  text(line, x + pw + 14, y + h / 2 + 10, 11, T.base.text, 'left', SANS, 400, w - pw - 22);
+  // a long saying wraps onto a second line instead of being squeezed
+  const tw = w - pw - 22, two = wrap2(line, 11, tw);
+  if (two.length === 1) {
+    text(who[0], x + pw + 14, y + h / 2 - 9, 12, T.spec, 'left', SERIF, 800, tw);
+    text(line, x + pw + 14, y + h / 2 + 10, 11, T.base.text, 'left', SANS, 400, tw);
+  } else {
+    text(who[0], x + pw + 14, y + h / 2 - 14, 12, T.spec, 'left', SERIF, 800, tw);
+    two.forEach((l, i) => text(l, x + pw + 14, y + h / 2 + 2 + i * 14, 11, T.base.text, 'left', SANS, 400, tw));
+  }
+}
+/** Split a line at spaces into at most two lines that fit width w (the second is squeezed if it must be). */
+function wrap2(s, size, w) {
+  if (measure(s, size) <= w) return [s];
+  const words = s.split(' '); let a = '';
+  for (let i = 0; i < words.length; i++) {
+    const t = a ? a + ' ' + words[i] : words[i];
+    if (measure(t, size) > w && a) return [a, words.slice(i).join(' ')];
+    a = t;
+  }
+  return [s];
 }
 /** True when the food or water will not last the leg to port k. */
 function shortFor(k) { const g = legOf(S.loc, k); return !!g && Math.min(S.food, S.water) < g.days * eatDay(); }
@@ -1756,6 +1908,7 @@ function drawMarket(sx, sy, sw, sh, t) {
       ctx.beginPath(); if (pr >= fp) { ctx.moveTo(sx + 186, cy + 3); ctx.lineTo(sx + 192, cy + 3); ctx.lineTo(sx + 189, cy - 3); } else { ctx.moveTo(sx + 186, cy - 3); ctx.lineTo(sx + 192, cy - 3); ctx.lineTo(sx + 189, cy + 3); }
       ctx.closePath(); ctx.fillStyle = pr >= fp ? T.danger : T.gain; ctx.fill();
       num(fmt(S.hold[r]), sx + 220, cy, 11, S.hold[r] ? t.text : t.soft, 'right', 400);
+      if (heldOf(r)) { ctx.beginPath(); ctx.arc(sx + 224, cy - 5, 2.5, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); } // some of it is entrusted
     } else {
       num(fmt(r === 'food' ? tune.food_price : tune.water_price), sx + 184, cy, 14, t.text, 'right', 700);
       num(fmt(r === 'food' ? S.food : S.water), sx + 220, cy, 11, t.text, 'right', 400);
@@ -1775,9 +1928,14 @@ function drawMarket(sx, sy, sw, sh, t) {
   if (pl.empty) {
     l1 = say(hint ? 'mkHint1' : 'mkHow');
     l2 = hint ? say('mkHint2')
-      : GOODS.includes(sr) && S.hold[sr] ? say('avgCost', { good: GN[sr], c: fmt(S.cost[sr]) }) : say('loadFee', { s: pl.slots, c: capOf(S.tier), f: (feeRate(S.loc) * 100).toFixed(1) });
+      : GOODS.includes(sr) && heldOf(sr) ? say('entrustedOf', { good: GN[sr], n: heldOf(sr), m: S.hold[sr] - heldOf(sr) })
+      : GOODS.includes(sr) && S.hold[sr] ? say('avgCost', { good: GN[sr], c: fmt(S.cost[sr]) })
+      : S.con ? say('purseNow', { c: fmt(Math.round(S.con.purse)) }) : say('loadFee', { s: pl.slots, c: capOf(S.tier), f: (feeRate(S.loc) * 100).toFixed(1) });
     c2 = hint ? T.gain : t.soft;
-  } else { l1 = say('tradeSum', { buy: fmt(pl.buy), sell: fmt(pl.sell), fee: fmt(pl.fee) }); l2 = say('cashAfter', { c: fmt(S.cash + pl.net) }); }
+  } else {
+    l1 = say('tradeSum', { buy: fmt(pl.buy), sell: fmt(pl.sell), fee: fmt(pl.fee) });
+    l2 = say('cashAfter', { c: fmt(S.cash + pl.net) }) + (S.con ? ' · ' + say('purseAfter', { c: fmt(Math.round(S.con.purse + pl.pnet)) }) : '');
+  }
   if (pl.err) { l2 = pl.err; c2 = T.danger; }
   text(l1, sx + 14, fy + 17, 11, hint && pl.empty ? T.gain : t.soft, 'left', SANS, undefined, sw - 186);
   text(l2, sx + 14, fy + 36, 12, c2, 'left', SANS, 700, sw - 186);
@@ -1852,6 +2010,34 @@ function drawBank(x0, y0, t) {
   const tr = PK.filter(p => S.trust[p] > 0).sort((a, b) => S.trust[b] - S.trust[a]).slice(0, 4);
   text(tr.length ? tr.map(p => `${PORTS[p].n} ${trustLv(p)}`).join(' · ') : say('noTrade'), x1, y0 + 148, 11, t.text, 'left', SANS, 400, CW - 10);
   text(say('netEff', { e: tune.letter_every, f: +(tune.trust_fee_cut * 100).toFixed(1) }), x1, y0 + 168, 11, t.soft, 'left', SANS, 400, CW - 10);
+}
+/** Contracts (spec v2.1 §2): the one we hold, with settling or running off, and the four investors below. */
+function drawContracts(x0, y0, t) {
+  const W = 670, c = S.con, port = S.mode === 'port';
+  rr(x0, y0, W, 62, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (c) { ink(c.late ? T.danger : TC.gilt, 1.2); ctx.stroke(); }
+  if (!c) {
+    text(say('conNone'), x0 + 12, y0 + 18, 13, t.text, 'left', SANS, 600, W - 24);
+    text(say('conHow') + (S.veil ? ' · ' + say('veilN', { n: S.veil }) : ''), x0 + 12, y0 + 42, 11, t.soft, 'left', SANS, 400, W - 24);
+  } else {
+    const left = c.due - S.day, cp = PORTS[c.city].n;
+    text(say('conNow', { inv: LANG.invN[c.id], kind: LANG.conKind[c.kind], s: fmt(c.sum), st: c.stake ? say('conStake', { c: fmt(c.stake) }) : '' }), x0 + 12, y0 + 14, 13, t.text, 'left', SANS, 600, W - 180);
+    text(say('conPurse', { p: fmt(Math.round(c.purse)), n: conHeld(), port: cp }) + ' · ' + (left >= 0 ? say('conLeft', { d: left }) : say('conOver', { d: -left, c: tune.late_credit })),
+      x0 + 12, y0 + 33, 11, left < 0 ? T.danger : t.soft, 'left', SANS, 400, W - 180);
+    const g = c.q1 ? say('q1Line') : c.goods ? say('conGoods', { list: c.goods.map(k => GN[k]).join(' · ') }) : say('conAny');
+    text(g, x0 + 12, y0 + 50, 11, c.q1 ? TC.gilt : t.soft, 'left', SANS, 400, W - 180);
+    if (S.loc === c.city) btn(x0 + W - 152, y0 + 13, 140, 36, conHeld() ? say('conSellFirst') : say('conSettle'), settle, { dis: !port || conHeld() > 0, on: port && !conHeld(), size: 13 });
+    else btn(x0 + W - 152, y0 + 13, 140, 36, S.betraySure ? say('conBetrayAgain') : say('conBetray'), () => betray(false), { dis: !port, size: 12 });
+  }
+  INVK.forEach((id, i) => {
+    const x = x0 + (i % 2) * 340, y = y0 + 72 + Math.floor(i / 2) * 66, inv = INV[id], here = S.loc === inv.city, lock = lockOf(id);
+    rr(x, y, 330, 60, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !c && !lock) { ink(T.accent, 1); ctx.stroke(); }
+    text(LANG.invN[id], x + 12, y + 14, 13, t.text, 'left', SERIF, 700, 230);
+    text(say('conCard', { kind: LANG.conKind[inv.kind], c: fmt(offerOf(id)), d: termOf(id), port: PORTS[inv.city].n }), x + 12, y + 31, 11, t.soft, 'left', SANS, 400, 236);
+    const q1 = id === 'lady' && q1Open() && !c;
+    const note = lock || (q1 ? say('q1Offer') : say('invNote_' + id, { s: Math.round(tune.joint_stake * 100), p: Math.round(shareOf(inv.kind) * 100) }));
+    text(note, x + 12, y + 47, 11, lock ? T.danger : q1 ? TC.gilt : t.soft, 'left', SANS, 400, 236);
+    if (here) btn(x + 254, y + 14, 66, 32, say('conSign'), () => takeContract(id), { dis: !port || !!c || !!lock || S.actions <= 0, on: port && !c && !lock && S.actions > 0, size: 13 });
+  });
 }
 /** A navigator: a figure in a coat and a sailor's cap. */
 function mateFig(x, y, c = C.navyHi) {
@@ -2254,7 +2440,7 @@ const scenes = {
         if (pressed('Space')) { S.pick = false; depart(); }
         return;
       }
-      ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].forEach((k, i) => { if (pressed(k)) S.tab = i; });
+      ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].forEach((k, i) => { if (pressed(k)) S.tab = i; });
       if (S.tab === 0) {
         const rows = marketRows(); S.sel.row = Math.min(S.sel.row, rows.length - 1);
         if (pressed('ArrowUp')) S.sel.row = (S.sel.row + rows.length - 1) % rows.length;
