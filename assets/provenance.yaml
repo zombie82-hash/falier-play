@@ -163,6 +163,17 @@
   tool: "Genspark, made by the user (female_real.png)"
   date: 2026-12-13
   ships: true
+# The anime-style pair, same people and clothes (the portrait style setting picks one pair).
+- path: assets/characters/carlo_anime.jpg
+  origin: ai
+  tool: "Genspark, made by the user (male_anime.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-13
+  ships: true
+- path: assets/characters/elena_anime.jpg
+  origin: ai
+  tool: "Genspark, made by the user (female_anime.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-13
+  ships: true
 # Fonts: subset to the 2,350 common Hangul syllables plus every character the game uses, and renamed
 # (FalierSans, FalierSerif) because the OFL keeps the original names for unmodified fonts only.
 - path: vendor/fonts/FalierSans-Regular.woff2

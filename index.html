@@ -302,7 +302,18 @@ const fmt = n => Math.round(n).toLocaleString('en-US');
 // ---- The captain (after play): Carlo, the sword, or Elena, the ledger. Picked, not named. ----
 // Name and lines come from the language pack (so they follow the language); force and trade from config.js.
 const HEROES = ['carlo', 'elena'];
-const HERO_IMG = { carlo: 'assets/characters/carlo.jpg', elena: 'assets/characters/elena.jpg' };
+// after play: the portraits come in two styles, painted (real) and anime; the choice is a setting,
+// remembered like the language, and can be changed on the pick screen or the pause screen
+const ART_STYLES = ['real', 'anime'];
+let artStyle = (() => { try { return localStorage.getItem('falier.portrait') === 'anime' ? 'anime' : 'real'; } catch (e) { return 'real'; } })();
+function setArt(s) { artStyle = s; try { localStorage.setItem('falier.portrait', s); } catch (e) { /* private mode */ } }
+const heroImg = h => `assets/characters/${h}${artStyle === 'anime' ? '_anime' : ''}.jpg`;
+/** The two style buttons, right-aligned to x. */
+function artButtons(x, y) {
+  ART_STYLES.forEach((s, i) => btn(x - (ART_STYLES.length - i) * 62, y, 58, 24, say(s === 'anime' ? 'styleAnime' : 'styleReal'),
+    () => setArt(s), { on: artStyle === s, size: 11 }));
+  text(say('styleLabel'), x - ART_STYLES.length * 62 - 8, y + 16, 11, C.deep, 'right');
+}
 const heroInfo = h => (LANG.heroes || LANGS.ko.heroes)[h];
 const capName = () => heroInfo(S.hero)[0];
 const forceOf = h => tune[h + '_force'], tradeOf = h => tune[h + '_trade'];
@@ -312,10 +323,11 @@ const forceFlee = () => forceD() * tune.force_flee;               // added to th
 const forceLossMul = () => Math.max(0, 1 - forceD() * tune.force_loss); // times the cargo pirates take
 const intelMul = () => Math.max(0, 1 - tradeD() * tune.trade_intel);    // times a merchant's quote price
 const intelCost = () => Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost * intelMul()));
-const PORTRAIT = {}; // two small pictures, loaded once
+const PORTRAIT = {}; // small pictures, loaded once each, by file
 function portrait(h) {
-  if (!(h in PORTRAIT)) { PORTRAIT[h] = null; const im = new Image(); im.onload = () => { PORTRAIT[h] = im; }; im.src = HERO_IMG[h]; }
-  return PORTRAIT[h];
+  const f = heroImg(h);
+  if (!(f in PORTRAIT)) { PORTRAIT[f] = null; const im = new Image(); im.onload = () => { PORTRAIT[f] = im; }; im.src = f; }
+  return PORTRAIT[f];
 }
 /** A portrait cropped to fill x, y, w, h from the top (the faces sit in the upper part). */
 function drawPortrait(h, x, y, w, ht, r = 8) {
@@ -1867,6 +1879,7 @@ const scenes = {
       ui.b = []; frameBg(); ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H);
       const cx = W / 2 + 20, cw = 330, gap = 18, y = 46, ht = 246;
       text(say('pickT'), cx, 28, 18, C.paper, 'center', SERIF, 800);
+      artButtons(cx + 339, 10);
       HEROES.forEach((h, i) => heroCard(h, cx - cw - gap / 2 + i * (cw + gap), y, cw, ht));
       btn(cx - cw - gap / 2, 310, 120, 38, say('pickBack'), () => { scene = 'title'; }, { size: 13 });
       btn(cx - 110, 310, 220, 38, say('pickGo'), () => startGame(pickSel), { on: true, size: 15 });
@@ -1944,6 +1957,7 @@ const scenes = {
       ui.b = []; drawPlay(true); ctx.fillStyle = 'rgba(20,16,13,0.6)'; ctx.fillRect(0, 0, W, H);
       const w = 560, x = (W - w) / 2 + 20, t = panel(x, 60, w, 270, 'modal');
       text(say('pauseT'), x + 24, 88, 20, t.text, 'left', SERIF);
+      artButtons(x + w - 20, 72);
       CONTROLS.forEach((c, i) => wrap(c, w - 48, 12).forEach((l, j) => text(l, x + 24, 124 + i * 44 + j * 17, 12, t.soft, 'left')));
       btn(x + w - 184, 270, 160, 40, say('back'), () => { scene = 'play'; }, { on: true, size: 15 });
       btn(x + 24, 270, 190, 40, say('toTitle'), toTitle, { size: 13 });

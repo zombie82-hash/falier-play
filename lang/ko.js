@@ -183,4 +183,5 @@ LANGS.ko = {
   tradeUp: '판매 수수료 −{fee}%p · 시세 정보 −{intel}%',
   tradeDown: '판매 수수료 +{fee}%p · 시세 정보 +{intel}%',
   statLine: '무력 {force} · 무역 {trade}',
+  styleLabel: '초상', styleReal: '실사', styleAnime: '애니',
 };

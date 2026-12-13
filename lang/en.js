@@ -181,6 +181,7 @@ LANGS.en = {
   tradeUp: 'Sale fee −{fee} pts · quotes {intel}% cheaper',
   tradeDown: 'Sale fee +{fee} pts · quotes {intel}% dearer',
   statLine: 'Force {force} · Trade {trade}',
+  styleLabel: 'Portraits', styleReal: 'Painted', styleAnime: 'Anime',
   ports: {
     venice: 'Venice', ragusa: 'Ragusa', naples: 'Naples', palermo: 'Palermo', candia: 'Candia', istanbul: 'Istanbul',
     alexandria: 'Alexandria', izmir: 'Izmir', thessaloniki: 'Thessaloniki',
