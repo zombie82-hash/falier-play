@@ -159,7 +159,7 @@
   ships: true
 - path: assets/characters/elena_anime.jpg
   origin: ai
-  tool: "Genspark, made by the user (female_anime.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  tool: "Genspark, made by the user (female_balustrade_anime.png, replaced female_anime.png after play), 832x1248 PNG converted to 512x768 JPG with sips"
   date: 2026-12-13
   ships: true
 # The four people of the port, one a place (prompts in art-prompts.md, section 9), anime style.
