@@ -346,6 +346,12 @@
   model: "unknown (the user's image generator)"
   date: 2026-12-13
   ships: false
+- path: assets/music/victory.m4a
+  origin: ai
+  tool: "Genspark music generation (made by the user from prompt 7, victory, that Claude wrote); venice_1502_victory_alta_capella.mp3 shrunk to AAC 112 kbps with afconvert"
+  model: "unknown (Genspark's music model)"
+  date: 2026-12-14
+  ships: true
 - path: assets/music/levant.m4a
   origin: ai
   tool: "Genspark music generation (made by the user from prompt 4, eastern ports, that Claude wrote); 04_Venice1502_Levant_LoopMaster.wav shrunk to AAC 112 kbps with afconvert"

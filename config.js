@@ -70,6 +70,41 @@ window.CONFIG = {
   q4_know: K(10, 0, 30, 1),                // knowledge for the letter (spec)
   q4_caught: K(0.2, 0, 1, 0.05),           // chance a read letter is found out (spec)
   q4_caught_credit: K(25, 0, 60, 5),       // credit lost then (spec)
+  // after play: Lisbon's pepper, part 1 (the bankers' guild wants Lisbon's price, bought in Barcelona)
+  qL_days: K(40, 10, 120, 5),              // days to bring the letter to Venice
+  qL_letter: K(150, 0, 1000, 10),          // the letter's price in Barcelona's tavern
+  qL_credit: K(5, 0, 20, 1),               // credit for bringing it
+  qL_guild_plus: K(300, 0, 2000, 100),     // the guild's limit raised by this
+  // after play: the Greek manuscript (bought at Candia, brought to a Venetian press, or sold in Istanbul)
+  qG_days: K(60, 10, 180, 5),              // days to bring it to Venice
+  qG_buy: K(400, 0, 3000, 50),             // its price at Candia's monastery, paid by us
+  qG_pay: K(700, 0, 5000, 50),             // the press pays this
+  qG_know: K(10, 0, 30, 1),                // knowledge for bringing it to Venice
+  qG_istanbul: K(1200, 0, 8000, 50),       // the collector in Istanbul pays this, and Venice hears of it
+  qG_wet: K(0.3, 0, 1, 0.05),              // chance a storm wets it
+  qG_wet_cut: K(0.5, 0, 1, 0.05),          // a wet manuscript fetches this share
+  // after play: the Tunis ransom (a Palermo family's son held in Tunis)
+  qT_from_day: K(30, 0, 300, 5),           // offered in Palermo from this day
+  qT_ransom: K(1500, 0, 10000, 100),       // the family's money, carried as coin or a bill
+  qT_raise: K(500, 0, 5000, 50),           // in Tunis the price has risen by this
+  qT_days: K(50, 10, 180, 5),              // days to bring the son home
+  qT_target: K(9, 2, 12, 1),               // the haggling throw: two dice + bonus to reach this
+  qT_haggle_max: K(2, 0, 6, 1),            // the bonus: a point for every two of haggling, up to this
+  qT_pay_credit: K(15, 0, 40, 1),          // credit for paying the rise ourselves
+  qT_quit_credit: K(20, 0, 40, 1),         // credit lost for giving up
+  qT_reward: K(300, 0, 3000, 50),          // the family's thanks
+  qT_credit: K(10, 0, 30, 1),              // and credit
+  // after play: the Murano runaway (a glassmaker carried out of the Republic, or reported)
+  qM_credit: K(40, 0, 100, 5),             // offered in Venice from this credit
+  qM_days: K(60, 10, 180, 5),              // days to land him
+  qM_pay: K(600, 0, 5000, 50),             // he pays this when landed
+  qM_search: K(0.25, 0, 1, 0.05),          // chance the ship is searched leaving Venice
+  qM_search_net: K(0.05, 0, 0.25, 0.01),   // less by this for each level of the Venice network
+  qM_search_min: K(0.05, 0, 1, 0.05),
+  qM_fine: K(400, 0, 5000, 50),            // the fine if he is found
+  qM_caught_credit: K(15, 0, 40, 1),       // and credit lost
+  qM_report_credit: K(10, 0, 30, 1),       // credit for reporting him to the Ten
+  qM_glass: K(0.75, 0.3, 1.5, 0.05),       // glass at the port he was landed in, times its price there
   q_fail_credit: K(5, 0, 10, 1),           // credit lost for an errand not done in time (spec §13-4: at most 10)
   // the captain's rank (after play: the player wants to see experience grow and spend it on the captain).
   // Not spec §6's reputation: credit, knowledge and network stay as they are; rank buys small skills

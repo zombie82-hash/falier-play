@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='0ab5e3f-1797170952'</script><script src="config.js?v=0ab5e3f-1797170952"></script>
-<script src="theme.js?v=0ab5e3f-1797170952"></script>
-<script src="ports.js?v=0ab5e3f-1797170952"></script>
-<script src="assets/world.js?v=0ab5e3f-1797170952"></script>
-<script src="assets/ports/list.js?v=0ab5e3f-1797170952"></script>
-<script src="assets/ships/ships.js?v=0ab5e3f-1797170952"></script>
-<script src="assets/icons/icons.js?v=0ab5e3f-1797170952"></script>
-<script src="assets/title/title.js?v=0ab5e3f-1797170952"></script>
-<script src="assets/crest/crest.js?v=0ab5e3f-1797170952"></script>
-<script src="assets/goods/goods.js?v=0ab5e3f-1797170952"></script>
-<script src="assets/goods/gear.js?v=0ab5e3f-1797170952"></script>
-<script src="assets/mapart.js?v=0ab5e3f-1797170952"></script>
-<script src="sea.js?v=0ab5e3f-1797170952"></script>
-<script src="lang/ko.js?v=0ab5e3f-1797170952"></script>
-<script src="lang/en.js?v=0ab5e3f-1797170952"></script>
+<script>window.BUILD='62384cf-1797252667'</script><script src="config.js?v=62384cf-1797252667"></script>
+<script src="theme.js?v=62384cf-1797252667"></script>
+<script src="ports.js?v=62384cf-1797252667"></script>
+<script src="assets/world.js?v=62384cf-1797252667"></script>
+<script src="assets/ports/list.js?v=62384cf-1797252667"></script>
+<script src="assets/ships/ships.js?v=62384cf-1797252667"></script>
+<script src="assets/icons/icons.js?v=62384cf-1797252667"></script>
+<script src="assets/title/title.js?v=62384cf-1797252667"></script>
+<script src="assets/crest/crest.js?v=62384cf-1797252667"></script>
+<script src="assets/goods/goods.js?v=62384cf-1797252667"></script>
+<script src="assets/goods/gear.js?v=62384cf-1797252667"></script>
+<script src="assets/mapart.js?v=62384cf-1797252667"></script>
+<script src="sea.js?v=62384cf-1797252667"></script>
+<script src="lang/ko.js?v=62384cf-1797252667"></script>
+<script src="lang/en.js?v=62384cf-1797252667"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -231,6 +231,8 @@ const PORTS = {}; for (const p of PORTDATA) PORTS[p.id] = { ...p, n: (LANG.ports
 const PK = PORTDATA.map(p => p.id);
 const PXY = {}; for (const k of PK) PXY[k] = { x: PORTS[k].lon, y: -SEA.mercY(PORTS[k].lat) }; // chart points
 const SUPPLY = {}; for (const k of PK) SUPPLY[k] = PORTS[k].supply;
+/** What a port sells now: its specialities, and glass where the Murano runaway was landed (after play). */
+const sup = k => (S && S.qM && S.qM.state === 'done' && S.qM.port === k && !SUPPLY[k].includes('glass') ? [...SUPPLY[k], 'glass'] : SUPPLY[k]);
 const SEANAME = LANG.seas;
 const GOODS = ['wine', 'salt', 'wheat', 'cloth', 'spice', 'glass', 'sugar', 'oil', 'silk', 'porcelain', 'tea', 'silver', 'gold',
   'pepper', 'clove', 'nutmeg', 'tin', 'cotton', 'fur', 'timber', 'herring', 'pearl', 'ivory', 'indigo', 'carpet', 'ginseng',
@@ -384,7 +386,7 @@ function reset() {
     // spec v2.1 §2: one partnership contract at a time; Q1 is the lady's first; betrayals are remembered
     con: null, q1: null, ladyPlus: 0, veil: 0, betrayed: 0, burned: [], betraySure: false,
     // after 28: the era (whispered, struck, heard per event), errands Q2 and Q4, waiting cards, the captain's rank
-    era: {}, q2: null, q4: null, feeCut: {}, queue: [],
+    era: {}, q2: null, q4: null, qL: null, qG: null, qT: null, qM: null, guildPlus: 0, feeCut: {}, queue: [],
     xp: 0, rank: 1, pts: 0, skill: { haggle: 0, route: 0, lead: 0 },
   };
   for (const g of GOODS) { S.hold[g] = 0; S.cost[g] = 0; }
@@ -459,7 +461,10 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
 // first touch, as an iPhone asks; an iPhone also ignores a player's volume, so a fade is counted
 // here (v) and a player stops when its count reaches nothing, not when its volume does.
 const MUSIC = { on: true, ch: null, id: [null, null], v: [0, 0], cur: 0, pos: {} };
-const TRACKS = { theme: 'assets/music/theme.m4a', harbour: 'assets/music/harbour.m4a', sailing: 'assets/music/sailing.m4a', levant: 'assets/music/levant.m4a', crisis: 'assets/music/crisis.m4a', ledger: 'assets/music/ledger.m4a' };
+const TRACKS = { theme: 'assets/music/theme.m4a', harbour: 'assets/music/harbour.m4a', sailing: 'assets/music/sailing.m4a', levant: 'assets/music/levant.m4a', crisis: 'assets/music/crisis.m4a', ledger: 'assets/music/ledger.m4a', victory: 'assets/music/victory.m4a' };
+// after play: the victory piece while a card of triumph is up (a sea opens, an errand is done, the
+// game is won) and for a while after a fold of the black cloth lifts (cheer: until this clock time)
+MUSIC.cheer = 0;
 // after play: the Levant piece plays in the ports of the Ottoman, Mamluk and other Muslim rulers of
 // 1502, in the Mediterranean and on the Indian Ocean; the harbour piece everywhere else
 const LEVANT = new Set(['istanbul', 'izmir', 'thessaloniki', 'alexandria', 'tunis', 'hormuz', 'mogadishu', 'kilwa', 'mombasa', 'malindi', 'zanzibar', 'surat', 'cambay', 'malacca', 'aceh', 'banten']);
@@ -467,6 +472,7 @@ try { MUSIC.on = localStorage.getItem('falier.music') !== 'off'; } catch (e) { /
 /** Which piece this moment wants, and how loud. */
 function musicWant() {
   if (scene === 'title' || scene === 'pick') return ['theme', tune.music_title];
+  if (S && ((S.ending && S.ending.kind === 'win') || (S.modal && S.modal.win) || Date.now() < MUSIC.cheer)) return ['victory', tune.music_game];
   // after play: the crisis piece while a sea event's card is up (pirates, storm, fever, drift, a legend)
   if (S && S.mode === 'sail' && S.modal && (S.modal.type === 'event' || S.modal.type === 'dice')) return ['crisis', tune.music_game];
   // after play: the ledger piece while the settlement's ledger is open
@@ -574,6 +580,7 @@ function eraPrice(p, g) {
   if (g === 'spice' && eraOn('pepper') && !eraOn('levant')) m *= p === 'alexandria' ? tune.pepper_alex : p === 'venice' ? tune.pepper_venice : 1;
   if (g === 'spice' && p === 'alexandria' && eraOn('levant')) m *= tune.levant_alex;
   if (p === 'naples' && eraOn('naples') && !eraOn('cerignola')) m *= g === 'wheat' ? tune.war_wheat : g === 'wine' ? tune.war_wine : 1;
+  if (g === 'glass' && S.qM && S.qM.state === 'done' && S.qM.port === p) m *= tune.qM_glass; // the runaway's furnace
   return m;
 }
 /** What the era does to a sea's risk. The northern Adriatic is never touched (spec §13-2: one safe road always). */
@@ -597,9 +604,20 @@ function eraDay() {
     if (st.h != null && !st.n && S.day >= st.h) { st.n = true; S.queue.push({ k: 'era', id: e.id }); }
   }
   // errands past their day
-  for (const q of ['q2', 'q4']) if (S[q] && S[q].state === 'on' && S.day > S[q].due) {
+  for (const q of ['q2', 'q4', 'qL', 'qG', 'qT', 'qM']) if (S[q] && S[q].state === 'on' && S.day > S[q].due) {
     S[q].state = 'failed'; addCredit(-tune.q_fail_credit);
+    if (q === 'qT' && !S.qT.paid) ransomBack(); // the family takes its money back
     S.queue.push({ k: 'msg', title: say(q + 'T'), lines: [say('qFailed', { c: tune.q_fail_credit })] });
+  }
+  // the manuscript sold in Istanbul: Venice hears of it when the news has come that far
+  if (S.qG && S.qG.leak && S.day >= S.qG.leak) {
+    S.qG.leak = 0; S.trust.venice = Math.max(0, S.trust.venice - tune.trust_per_level);
+    S.queue.push({ k: 'msg', title: say('qGT'), lines: [say('qGLeak')] });
+  }
+  // the Murano runaway landed abroad: Venice hears of it when the news has come that far
+  if (S.qM && S.qM.leak && S.day >= S.qM.leak) {
+    S.qM.leak = 0; S.trust.venice = Math.max(0, S.trust.venice - tune.trust_per_level);
+    S.queue.push({ k: 'msg', title: say('qMT'), lines: [say('qMLeak', { port: PORTS[S.qM.port].n })] });
   }
 }
 /** The card for a piece of era news: what happened, and what it does to trade. */
@@ -714,7 +732,16 @@ const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
 const heldOf = g => (S.con && S.con.held[g]) || 0;
 const cargoBase = () => GOODS.reduce((s, g) => s + (S.hold[g] - heldOf(g)) * tune['base_' + g], 0);
 const shipValue = () => (S.tier >= 2 ? tune.upgrade2 : 0) + (S.tier >= 3 ? tune.upgrade3 : 0);
-const netWorth = () => S.cash + (S.bill || 0) + cargoBase() + shipValue() - S.debt + (S.con ? S.con.stake : 0);
+const netWorth = () => S.cash + (S.bill || 0) + cargoBase() + shipValue() - S.debt + (S.con ? S.con.stake : 0) - ransomHeld();
+/** The Palermo family's ransom while we carry it: theirs, not ours, so not in net worth. */
+const ransomHeld = () => (S.qT && S.qT.state === 'on' && !S.qT.paid ? tune.qT_ransom : 0);
+/** Pays n from bills first if the ransom came as a bill, else from coin first; the rest from the other. */
+function payOut(n, billFirst) {
+  const b = billFirst ? Math.min(S.bill || 0, n) : Math.max(0, n - Math.max(0, S.cash));
+  S.bill -= b; S.cash -= n - b;
+}
+/** The family's money handed back, from bills first, then coin (coin may go short; the ledger sees it). */
+function ransomBack() { const b = Math.min(S.bill || 0, tune.qT_ransom); S.bill -= b; S.cash -= tune.qT_ransom - b; }
 // after play: the bank's other work. Bills of exchange (coin pirates cannot take), cargo insurance
 // bought at each departure, and borrowing up to a limit that grows with credit.
 const insRate = (a, b) => (LEVANT.has(a) || LEVANT.has(b) ? tune.ins_rate_far : tune.ins_rate);
@@ -800,7 +827,7 @@ function adj(r, d) {
   S.pend[r] = v;
 }
 // specialities sell every day; any good under a glut rumour sells while it lasts (after play)
-const canBuy = r => !GOODS.includes(r) || SUPPLY[S.loc].includes(r) || (rumorAt(S.loc, r) && !rumorAt(S.loc, r).up);
+const canBuy = r => !GOODS.includes(r) || sup(S.loc).includes(r) || (rumorAt(S.loc, r) && !rumorAt(S.loc, r).up);
 function maxBuy(r) {
   if (S.mode !== 'port' || !canBuy(r)) return;
   // already at the most that fits or can be paid for: the same button takes the order back to 0
@@ -922,7 +949,7 @@ function checkGate() {
   if (nx && !S.modal && netWorth() >= tune[nx.nw] && S.tier >= nx.tier) {
     S.open++;
     const ports = PK.filter(k => PORTS[k].tier === S.open).map(k => PORTS[k].n);
-    S.modal = { type: 'result', title: say('seaOpenT', { sea: SEANAME[S.open - 1] }), lines: [
+    S.modal = { type: 'result', win: true, title: say('seaOpenT', { sea: SEANAME[S.open - 1] }), lines: [
       say('seaOpenPorts', { n: ports.length }),
       ports.slice(0, 8).join(' · ') + (ports.length > 8 ? say('moreN', { n: ports.length - 8 }) : ''),
       S.open < 4 ? say('seaNext', { sea: SEANAME[S.open], need: openNeed(S.open + 1) }) : say('lastGoal', { nw: fmt(tune.win_nw) })] };
@@ -968,6 +995,7 @@ function depart() {
     else S.toast = { text: say('insNoCash', { c: fmt(prem) }), t: 4 };
   }
   if (S.dur <= tune.wreck_warn_dur) S.toast = { text: say('wreckWarn', { dur: S.dur, pct: Math.round(Math.min(tune.wreck_loss, tune.loss_voyage_cap) * 100) }), t: 6 };
+  runawaySearch(); // before the mode turns: it reads the port being left
   S.mode = 'sail'; S.fatigue = Math.max(0, S.fatigue - 40); S.tab = 0; S.fade = 0.45;
   cam.jump = true;
   const f = PORTS[S.loc];
@@ -1037,7 +1065,7 @@ function steer(v, dt) {
   if (v.wakeT > 0.25) { v.wakeT = 0; v.wake.push([v.x, v.y]); if (v.wake.length > 80) v.wake.shift(); }
 }
 /** Rations of food (and of water) the crew gets through in a day. */
-const eatDay = () => Math.ceil(S.crew * tune.ration);
+const eatDay = () => Math.ceil(S.crew * tune.ration) + (S.qT && S.qT.state === 'on' && S.qT.freed ? 1 : 0); // the ransomed son eats a ration too
 /** Whole days the food and water last at sea. */
 const supplyDays = () => Math.floor(Math.min(S.food, S.water) / Math.max(1, eatDay()));
 function consume() {
@@ -1102,6 +1130,38 @@ function errandsAt(k) {
   if (k === 'naples' && S.q2 && S.q2.state === 'on') S.queue.push({ k: 'q2give' });
   if (k === 'corfu' && S.era.truce && S.era.truce.n && !S.q4) S.queue.push({ k: 'q4offer' });
   if (k === 'venice' && S.q4 && S.q4.state === 'on') S.queue.push({ k: 'q4give' });
+  // after play: Lisbon's pepper, part 1. The bankers' guild asks, after Q1, for Lisbon's pepper price,
+  // bought as a letter in Barcelona, the chapter-1 port nearest Lisbon (part 2 comes with the Atlantic)
+  if (k === 'venice' && S.q1 === 'done' && !S.qL) S.queue.push({ k: 'qLoffer' });
+  if (k === 'barcelona' && S.qL && S.qL.state === 'on' && !S.qL.letter) S.queue.push({ k: 'qLbuy' });
+  if (k === 'venice' && S.qL && S.qL.state === 'on' && S.qL.letter) S.queue.push({ k: 'qLgive' });
+  // after play: the Greek manuscript. A press's proofreader (invented) asks in Venice once Candia has
+  // been seen; the manuscript is bought at Candia; Venice pays for it, or a collector in Istanbul more
+  if (k === 'venice' && !S.qG && S.visited.includes('candia')) S.queue.push({ k: 'qGoffer' });
+  if (k === 'candia' && S.qG && S.qG.state === 'on' && !S.qG.ms) S.queue.push({ k: 'qGbuy' });
+  if (k === 'venice' && S.qG && S.qG.state === 'on' && S.qG.ms) S.queue.push({ k: 'qGgive' });
+  if (k === 'istanbul' && S.qG && S.qG.state === 'on' && S.qG.ms) S.queue.push({ k: 'qGsell' });
+  // after play: the Tunis ransom. A Palermo family's son is held in Tunis; their money is carried as
+  // coin or as a bill; in Tunis the price has risen; the son is brought back to Palermo
+  if (k === 'palermo' && !S.qT && S.day >= tune.qT_from_day) S.queue.push({ k: 'qToffer' });
+  if (k === 'tunis' && S.qT && S.qT.state === 'on' && !S.qT.freed) S.queue.push({ k: 'qTtunis' });
+  if (k === 'palermo' && S.qT && S.qT.state === 'on' && S.qT.freed) S.queue.push({ k: 'qThome' });
+  // after play: the Murano runaway. The Republic forbade its glassmakers to leave; one asks to be
+  // carried to Genoa or Marseille, searched for as the ship leaves Venice; or he can be reported
+  if (k === 'venice' && !S.qM && S.credit >= tune.qM_credit) S.queue.push({ k: 'qMoffer' });
+  if (S.qM && S.qM.state === 'on' && S.qM.aboard && k === S.qM.port) S.queue.push({ k: 'qMland' });
+}
+/** Leaving Venice with the runaway: the Ten's men search the ship; Venice friends make it less likely. */
+function runawaySearch() {
+  if (!S.qM || S.qM.state !== 'on' || S.qM.aboard || S.loc !== 'venice') return;
+  const p = Math.max(tune.qM_search_min, tune.qM_search - tune.qM_search_net * trustLv('venice'));
+  if (rng() < p) {
+    S.qM.state = 'caught'; S.cash -= tune.qM_fine; S.led.spend += tune.qM_fine; const dn = addCredit(-tune.qM_caught_credit);
+    S.queue.push({ k: 'msg', title: say('qMT'), lines: [say('qMCaught', { c: fmt(tune.qM_fine), k: -dn })] });
+  } else {
+    S.qM.aboard = true;
+    S.queue.push({ k: 'msg', title: say('qMT'), lines: [say('qMPassed', { port: PORTS[S.qM.port].n })] });
+  }
 }
 const ownOf = g => S.hold[g] - heldOf(g);
 /** The errand cards: who asks, what they want, and what each answer does. */
@@ -1124,7 +1184,7 @@ function errandCard(kind) {
       { label: say('q2GiveYes'), note: say('q2GiveNote', { c: fmt(pay) }), fight: true, fn: () => {
         S.hold.wheat -= n; if (ownOf('wheat') === 0) S.cost.wheat = 0;
         S.cash += pay; S.trust.naples += tune.trust_per_level; S.q2.state = 'done';
-        gainXp(tune.xp_quest); S.modal = { type: 'result', title: say('q2T'), lines: [say('q2Done', { c: fmt(pay), side: say('side_' + S.q2.side) })] }; } },
+        gainXp(tune.xp_quest); S.modal = { type: 'result', win: true, title: say('q2T'), lines: [say('q2Done', { c: fmt(pay), side: say('side_' + S.q2.side) })] }; } },
       { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
     ] } };
   }
@@ -1146,7 +1206,128 @@ function errandCard(kind) {
     gainXp(tune.xp_quest);
     const lines = [say('q4Done', { k: tune.q4_know })];
     if (S.q4.caught) { addCredit(-tune.q4_caught_credit); lines.push(say('q4Caught', { c: tune.q4_caught_credit })); }
-    return { type: 'result', title: say('q4T'), lines };
+    return { type: 'result', win: true, title: say('q4T'), lines };
+  }
+  if (kind === 'qLoffer') {
+    const take = () => { S.qL = { state: 'on', due: S.day + tune.qL_days, letter: null }; S.modal = null; S.toast = { text: say('qLTook', { d: tune.qL_days }), t: 5 }; };
+    return { type: 'event', ev: { who: 'npc_banker', whoName: LANG.npcs.banker[0], title: say('qLT'), body: say('qLBody', { d: tune.qL_days, c: tune.qL_letter }), choices: [
+      { label: say('qLTake'), note: say('qLTakeNote', { d: tune.qL_days, k: tune.qL_credit, p: fmt(tune.qL_guild_plus) }), fight: true, fn: take },
+      { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'qLbuy') {
+    const c = tune.qL_letter;
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: keeper, title: say('qLT'), body: say('qLBuyBody', { c }), choices: [
+      { label: say('qLBuy'), note: S.cash >= c ? say('qLBuyNote', { c, d: Math.max(0, S.qL.due - S.day) }) : say('qLNoCash', { c }), fight: S.cash >= c, fn: () => {
+        if (S.cash < c) { S.toast = { text: say('qLNoCash', { c }), t: 4 }; return; }
+        S.cash -= c; S.led.spend += c; S.modal = null;
+        S.qL.letter = { day: S.day, pepper: Math.round(priceAt('lisbon', 'pepper', S.dem.lisbon.pepper)) };
+        S.toast = { text: say('qLBought', { d: Math.max(0, S.qL.due - S.day) }), t: 5 }; } },
+      { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'qLgive') {
+    S.qL.state = 'done'; S.guildPlus += tune.qL_guild_plus; gainXp(tune.xp_quest);
+    const up = addCredit(tune.qL_credit), here = Math.round(priceAt('venice', 'spice', S.dem.venice.spice));
+    return { type: 'result', win: true, title: say('qLT'), lines: [
+      say('qLDone', { k: up, p: fmt(tune.qL_guild_plus) }),
+      say('qLPrices', { l: fmt(S.qL.letter.pepper), v: fmt(here) }),
+      say('qLNext')] };
+  }
+  const msPay = base => S.qG.ms === 'wet' ? Math.round(base * tune.qG_wet_cut) : base;
+  if (kind === 'qGoffer') {
+    const take = () => { S.qG = { state: 'on', due: S.day + tune.qG_days, ms: null, leak: 0 }; S.modal = null; S.toast = { text: say('qGTook', { d: tune.qG_days }), t: 5 }; };
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: keeper, title: say('qGT'), body: say('qGBody', { b: fmt(tune.qG_buy), p: fmt(tune.qG_pay), d: tune.qG_days }), choices: [
+      { label: say('qGTake'), note: say('qGTakeNote', { d: tune.qG_days, p: fmt(tune.qG_pay), k: tune.qG_know }), fight: true, fn: take },
+      { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'qGbuy') {
+    const c = tune.qG_buy, ok = S.cash >= c, d = Math.max(0, S.qG.due - S.day);
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: keeper, title: say('qGT'), body: say('qGBuyBody', { c: fmt(c) }), choices: [
+      { label: say('qGBuy'), note: ok ? say('qGBuyNote', { c: fmt(c), d, w: Math.round(tune.qG_wet * 100) }) : say('qLNoCash', { c: fmt(c) }), fight: ok, fn: () => {
+        if (S.cash < c) { S.toast = { text: say('qLNoCash', { c: fmt(c) }), t: 4 }; return; }
+        S.cash -= c; S.led.spend += c; S.qG.ms = 'dry'; S.modal = null; S.toast = { text: say('qGBought', { d }), t: 5 }; } },
+      { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'qGgive') {
+    const pay = msPay(tune.qG_pay), wet = S.qG.ms === 'wet';
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: keeper, title: say('qGT'), body: say(wet ? 'qGGiveWet' : 'qGGive', { c: fmt(pay) }), choices: [
+      { label: say('qGGiveYes'), note: say('qGGiveNote', { c: fmt(pay), k: tune.qG_know }), fight: true, fn: () => {
+        S.qG.state = 'done'; S.cash += pay; S.know = Math.min(100, S.know + tune.qG_know); gainXp(tune.xp_quest);
+        S.modal = { type: 'result', win: true, title: say('qGT'), lines: [say('qGDone', { c: fmt(pay), k: tune.qG_know })] }; } },
+      { label: say('qLater'), note: say('qGKeepNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'qGsell') {
+    const pay = msPay(tune.qG_istanbul);
+    return { type: 'event', ev: { who: 'npc_navigator', title: say('qGT'), body: say('qGSellBody', { c: fmt(pay) }), choices: [
+      { label: say('qGSellYes'), note: say('qGSellNote', { c: fmt(pay) }), fn: () => {
+        S.qG.state = 'sold'; S.cash += pay; S.qG.leak = S.day + Math.ceil(SEA.km(P.istanbul.lat, P.istanbul.lon, P.venice.lat, P.venice.lon) / tune.news_km_day); gainXp(tune.xp_quest);
+        S.modal = { type: 'result', title: say('qGT'), lines: [say('qGSold', { c: fmt(pay) })] }; } },
+      { label: say('qGSellNo'), note: say('qGSellNoNote'), fight: true, fn: () => { S.modal = null; } },
+    ] } };
+  }
+  const R = tune.qT_ransom;
+  if (kind === 'qToffer') {
+    const take = way => () => {
+      S.qT = { state: 'on', due: S.day + tune.qT_days, way, paid: false, freed: false, haggled: false };
+      if (way === 'bill') S.bill = (S.bill || 0) + R; else S.cash += R;
+      S.modal = null; S.toast = { text: say('qTTook', { d: tune.qT_days }), t: 5 };
+    };
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: keeper, title: say('qTT'), body: say('qTBody', { c: fmt(R), d: tune.qT_days }), choices: [
+      { label: say('qTCoin'), note: say('qTCoinNote', { c: fmt(R), p: Math.round(tune.pirate_cash_loss * 100) }), fn: take('coin') },
+      { label: say('qTBill'), note: say('qTBillNote', { c: fmt(R) }), fight: true, fn: take('bill') },
+      { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'qTtunis') {
+    const all = R + tune.qT_raise, have = Math.max(0, S.cash) + (S.bill || 0);
+    const bonus = Math.min(tune.qT_haggle_max, Math.floor(skillOf('haggle') / 2)), t = tune.qT_target;
+    const free = (n, extra) => {
+      payOut(n, S.qT.way === 'bill'); S.qT.paid = true; S.qT.freed = true;
+      const up = extra ? addCredit(tune.qT_pay_credit) : 0;
+      S.modal = { type: 'result', title: say('qTT'), lines: [say(extra ? 'qTPaidMore' : 'qTPaid', { c: fmt(n), k: up, d: Math.max(0, S.qT.due - S.day) })] };
+    };
+    const ch = [];
+    if (!S.qT.haggled) ch.push({ label: say('qTHaggle'), note: say('qTHaggleNote', { t, b: bonus, pct: Math.round(diceOdds(t - bonus) * 100), c: fmt(R) }), fight: true, fn: () =>
+      rollDice(say('qTHaggle'), bonus, t, bonus ? [['qTHaggleSkill', bonus]] : [], sum => {
+        S.qT.haggled = true;
+        if (sum >= t) { if (have < R) { S.modal = null; S.toast = { text: say('qLNoCash', { c: fmt(R) }), t: 4 }; return; } return free(R, false); }
+        S.modal = { type: 'result', title: say('qTT'), lines: [say('qTHaggleLost', { c: fmt(all) })] }; S.queue.unshift({ k: 'qTtunis' });
+      }) });
+    ch.push({ label: say('qTPayMore'), note: have >= all ? say('qTPayMoreNote', { c: fmt(tune.qT_raise), k: tune.qT_pay_credit }) : say('qLNoCash', { c: fmt(all) }), fight: S.qT.haggled && have >= all, fn: () => {
+      if (have < all) { S.toast = { text: say('qLNoCash', { c: fmt(all) }), t: 4 }; return; }
+      free(all, true); } });
+    ch.push({ label: say('qTQuit'), note: say('qTQuitNote', { k: tune.qT_quit_credit }), fn: () => {
+      S.qT.state = 'failed'; ransomBack(); const dn = addCredit(-tune.qT_quit_credit);
+      S.modal = { type: 'result', title: say('qTT'), lines: [say('qTQuitDone', { k: -dn })] }; } });
+    return { type: 'event', ev: { who: 'npc_navigator', title: say('qTT'), body: say(S.qT.haggled ? 'qTTunisAgain' : 'qTTunisBody', { c: fmt(R), a: fmt(all) }), choices: ch } };
+  }
+  if (kind === 'qThome') {
+    S.qT.state = 'done'; S.cash += tune.qT_reward; S.trust.palermo += tune.trust_per_level; S.veil++; gainXp(tune.xp_quest);
+    const up = addCredit(tune.qT_credit);
+    return { type: 'result', win: true, title: say('qTT'), lines: [say('qTDone', { c: fmt(tune.qT_reward), k: up })] };
+  }
+  if (kind === 'qMoffer') {
+    const p = Math.round(Math.max(tune.qM_search_min, tune.qM_search - tune.qM_search_net * trustLv('venice')) * 100);
+    const carry = port => () => { S.qM = { state: 'on', port, aboard: false, due: S.day + tune.qM_days, leak: 0 }; S.modal = null; S.toast = { text: say('qMTook', { port: PORTS[port].n }), t: 5 }; };
+    const note = port => say('qMCarryNote', { c: fmt(tune.qM_pay), p, f: fmt(tune.qM_fine) });
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: keeper, title: say('qMT'), body: say('qMBody'), choices: [
+      { label: say('qMCarry', { port: PORTS.genoa.n }), note: note('genoa'), fn: carry('genoa') },
+      { label: say('qMCarry', { port: PORTS.marseille.n }), note: note('marseille'), fn: carry('marseille') },
+      { label: say('qMReport'), note: say('qMReportNote', { k: tune.qM_report_credit }), fight: true, fn: () => {
+        S.qM = { state: 'reported' }; S.trust.venice += tune.trust_per_level; const up = addCredit(tune.qM_report_credit);
+        S.modal = { type: 'result', title: say('qMT'), lines: [say('qMReported', { k: up })] }; } },
+      { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
+    ] } };
+  }
+  if (kind === 'qMland') {
+    const P2 = PORTS[S.qM.port];
+    S.qM.state = 'done'; S.cash += tune.qM_pay; gainXp(tune.xp_quest);
+    S.qM.leak = S.day + Math.ceil(SEA.km(P2.lat, P2.lon, P.venice.lat, P.venice.lon) / tune.news_km_day);
+    return { type: 'result', win: true, title: say('qMT'), lines: [say('qMLanded', { port: P2.n, c: fmt(tune.qM_pay) })] };
   }
   return null;
 }
@@ -1191,6 +1372,11 @@ function halfWreck() {
   for (const k of PK) { if (!isOpen(k)) continue; const d = kmTo(v, k); if (d < bd) { bd = d; best = k; } }
   v.tow = best;
   return [say('wreckLine', { port: PORTS[best].n }), ...cargoLoss(tune.wreck_loss, 'wreck')];
+}
+/** The Greek manuscript in a storm: water may reach it and halve its worth; insurance does not pay for it. */
+function msStorm() {
+  if (!S.qG || S.qG.state !== 'on' || S.qG.ms !== 'dry' || rng() >= tune.qG_wet) return [];
+  S.qG.ms = 'wet'; return [say('qGWet')];
 }
 function triggerEvent(forced) {
   const v = S.voy; v.events++; v.cool = tune.event_cooldown;
@@ -1239,12 +1425,12 @@ function triggerEvent(forced) {
     ev = { title: say('stormT'), body: say('storm', { half: notes }), choices: [
       { label: say('stormRun'), note: say('stormRunNote', { d: d1 }), fn: () => {
         S.dur -= d1;
-        if (S.dur <= 0) return done(say('wreckT'), halfWreck());
-        done(say('stormRanT'), [say('stormRan', { d: d1, dur: S.dur, max: durMax(S.tier) })]); } },
+        if (S.dur <= 0) return done(say('wreckT'), [...halfWreck(), ...msStorm()]);
+        done(say('stormRanT'), [say('stormRan', { d: d1, dur: S.dur, max: durMax(S.tier) }), ...msStorm()]); } },
       { label: say('stormHide'), note: say(hd ? 'stormHideNote' : 'stormHideNote0', { d: dl }), fn: () => {
         S.dur -= hd;
-        if (S.dur <= 0) return done(say('wreckT'), halfWreck());
-        passDays(dl); done(say('stormHidT'), [say('stormHid', { d: dl, dur: S.dur, max: durMax(S.tier) })]); } },
+        if (S.dur <= 0) return done(say('wreckT'), [...halfWreck(), ...msStorm()]);
+        passDays(dl); done(say('stormHidT'), [say('stormHid', { d: dl, dur: S.dur, max: durMax(S.tier) }), ...msStorm()]); } },
     ] };
   } else if (kind === 'drift') {
     const dw = delay(tune.drift_wait);
@@ -1386,7 +1572,7 @@ const INVK = Object.keys(INV);
 const q1Open = () => !S.q1; // Q1 is the lady's first contract: silk bought in Venice, sold in Naples
 /** The sum an investor will trust us with: the table value scaled by credit; the lady is generous and does not scale (spec: she deals at low credit). */
 function limitOf(id) {
-  const base = tune['inv_' + id] + (id === 'lady' ? S.ladyPlus : 0);
+  const base = tune['inv_' + id] + (id === 'lady' ? S.ladyPlus : id === 'rialto' ? S.guildPlus : 0);
   const m = id === 'lady' ? 1 : tune.limit_floor + S.credit / 100 * (1 - tune.limit_floor);
   const net = trustLv(INV[id].city) >= 3 ? 1 + tune.limit_net3 : 1;
   return Math.floor(base * m * net / 50) * 50;
@@ -1431,7 +1617,7 @@ function settle() {
     S.q1 = 'done';
     if (onTime && c.soldNaples * 2 >= c.bought && c.bought > 0) {
       const q = addCredit(tune.q1_credit); S.ladyPlus += tune.q1_lady_plus; S.veil++;
-      lines.push(say('q1Done', { c: q, p: fmt(tune.q1_lady_plus) }));
+      lines.push(say('q1Done', { c: q, p: fmt(tune.q1_lady_plus) })); MUSIC.cheer = Date.now() + 20000;
     } else lines.push(say('q1Miss'));
   }
   S.con = null; lines.forEach(logLine); S.toast = { text: lines.join(' · '), t: 7 };
@@ -2237,7 +2423,7 @@ function portTitle(x, y) {
   ctx.font = fontOf(28, SERIF); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   ctx.lineWidth = 5; ctx.strokeStyle = T.backdrop; ctx.strokeText(PORTS[k].n, x, y + 14); ctx.fillStyle = T.accentText; ctx.fillText(PORTS[k].n, x, y + 14);
   // after play: '특산 유리' read as one name; the label now ends in a colon, and trust has its own chip
-  const cw = chip(say('specChip', { list: SUPPLY[k].map(g => GN[g]).join(' · ') }), x, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
+  const cw = chip(say('specChip', { list: sup(k).map(g => GN[g]).join(' · ') }), x, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
   chip(say('trustChip', { n: trustLv(k) }), x + cw + 6, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
 }
 /** The actions left today, as dots. */
@@ -2315,7 +2501,7 @@ function shortFor(k) { const g = legOf(S.loc, k); return !!g && Math.min(S.food,
 function openPick() { S.pick = true; cam.x = PXY[S.loc].x; cam.y = PXY[S.loc].y; cam.jump = true; S.zoom = Math.min(S.zoom, 14); }
 /** The market's rows here: this port's goods, goods under a rumour here, what is aboard, then supplies. */
 function marketRows() {
-  const g = GOODS.filter(r => SUPPLY[S.loc].includes(r) || rumorAt(S.loc, r) || S.hold[r] > 0 || S.pend[r]);
+  const g = GOODS.filter(r => sup(S.loc).includes(r) || rumorAt(S.loc, r) || S.hold[r] > 0 || S.pend[r]);
   return [...g, 'food', 'water'];
 }
 /** The market sheet: one row a good, its price against the fair price, what we hold, the order, and steppers. */
@@ -2342,7 +2528,7 @@ function drawMarket(sx, sy, sw, sh, t) {
     text(GN[r], sx + 34, cy, 13, t.text, 'left', SANS, 600);
     const nw = measure(GN[r], 13, SANS, 600);
     if (isG) {
-      const ru = rumorAt(S.loc, r), spec = SUPPLY[S.loc].includes(r);
+      const ru = rumorAt(S.loc, r), spec = sup(S.loc).includes(r);
       const tag = ru ? say(ru.up ? 'tagShort' : 'tagGlut') : spec ? say('tagSpec') : '';
       if (tag) chip(tag, sx + 38 + nw, cy, 10, ru ? (ru.up ? T.danger : T.gain) : T.spec, T.button.bg);
       const pr = priceAt(S.loc, r, S.dem[S.loc][r]), fp = fairPrice(S.loc, r);
@@ -2584,8 +2770,8 @@ function drawTavPrices(x0, y0, t) {
   const near = nearestPorts(3).filter(p => p !== dest);
   const cols = dest ? [S.loc, ...near.slice(0, 2), dest] : [S.loc, ...near.slice(0, 3)];
   // the destination's own goods come first among the rows, then what is aboard, then the rest
-  const pick = g => (dest && SUPPLY[dest].includes(g) ? 0 : S.hold[g] > 0 ? 1 : 2);
-  const goods = GOODS.filter(g => S.hold[g] > 0 || cols.some(p => SUPPLY[p].includes(g))).sort((a, b) => pick(a) - pick(b)).slice(0, 7);
+  const pick = g => (dest && sup(dest).includes(g) ? 0 : S.hold[g] > 0 ? 1 : 2);
+  const goods = GOODS.filter(g => S.hold[g] > 0 || cols.some(p => sup(p).includes(g))).sort((a, b) => pick(a) - pick(b)).slice(0, 7);
   const views = cols.map(intelView), c = intelCost();
   cols.forEach((p, i) => {
     const cx = rx + lw + i * cw + cw / 2, v = views[i];
@@ -2603,7 +2789,7 @@ function drawTavPrices(x0, y0, t) {
     icon(g, rx + 8, y, 0.4); text(GN[g], rx + 20, y, 11, t.text, 'left');
     cols.forEach((p, i) => {
       const cx = rx + lw + i * cw + cw / 2, v = views[i], ru = p === S.loc ? rumorAt(p, g) : rs.find(r => r.p === p && r.g === g);
-      if (SUPPLY[p].includes(g)) { ctx.beginPath(); ctx.arc(cx - 22, y, 2.5, 0, 6.283); ctx.fillStyle = T.spec; ctx.fill(); }
+      if (sup(p).includes(g)) { ctx.beginPath(); ctx.arc(cx - 22, y, 2.5, 0, 6.283); ctx.fillStyle = T.spec; ctx.fill(); }
       if (!v) text('—', cx + 6, y, 11, t.soft);
       else num(fmt(v.prices[g]), cx + 22, y, 11, ru ? (ru.up ? T.danger : T.gain) : v.fresh ? t.text : t.soft);
     });
@@ -2680,7 +2866,7 @@ function drawChartPick() {
   text(PORTS[d].n, ix, cy + 22, 22, t.text, 'left', SERIF);
   chip(rw.t, ix + iw, cy + 22, 11, rw.c === C.danger ? T.danger : T.spec, T.button.bg, 'right');
   text(say('destLine', { km: fmt(g.km), d: g.days, wind: w.label }), ix, cy + 48, 12, t.soft, 'left', SANS, undefined, iw);
-  text(say('specLine', { list: SUPPLY[d].map(x => GN[x]).join(' · ') }), ix, cy + 68, 12, t.text, 'left', SANS, undefined, iw);
+  text(say('specLine', { list: sup(d).map(x => GN[x]).join(' · ') }), ix, cy + 68, 12, t.text, 'left', SANS, undefined, iw);
   const need = g.days * eatDay(), have = Math.min(S.food, S.water), short = have < need;
   text(say(short ? 'supplyShort' : 'supplyOk', { s: supplyDays(), d: g.days }), ix, cy + 88, 12, short ? T.danger : t.soft, 'left', SANS, short ? 600 : 400, iw);
   // the portolan chart names what makes the route risky; without it, a hint that it would
@@ -2853,6 +3039,10 @@ function drawStatus() {
   if (S.con) { const left = S.con.due - S.day; er.push(LANG.invN[S.con.id] + ' · ' + (left >= 0 ? say('conLeft', { d: left }) : say('conOver', { d: -left, c: tune.late_credit }))); }
   if (S.q2 && S.q2.state === 'on') er.push(say('q2Line', { n: tune.q2_need, have: ownOf('wheat'), side: say('side_' + S.q2.side), d: S.q2.due - S.day }));
   if (S.q4 && S.q4.state === 'on') er.push(say('q4Line', { d: S.q4.due - S.day }));
+  if (S.qL && S.qL.state === 'on') er.push(say(S.qL.letter ? 'qLLine2' : 'qLLine1', { d: S.qL.due - S.day }));
+  if (S.qM && S.qM.state === 'on') er.push(say(S.qM.aboard ? 'qMLine2' : 'qMLine1', { port: PORTS[S.qM.port].n, d: S.qM.due - S.day }));
+  if (S.qT && S.qT.state === 'on') er.push(say(S.qT.freed ? 'qTLine2' : 'qTLine1', { d: S.qT.due - S.day }));
+  if (S.qG && S.qG.state === 'on') er.push(say(!S.qG.ms ? 'qGLine1' : S.qG.ms === 'wet' ? 'qGLine3' : 'qGLine2', { d: S.qG.due - S.day }));
   text(say('underWayH'), rx, y + 240, 13, t.text, 'left', SANS, 600);
   text(er.length ? er.join(' · ') : say('underWayNone'), rx, y + 260, 11, er.length ? TC.gilt : t.soft, 'left', SANS, 600, RW);
   // the gear aboard
