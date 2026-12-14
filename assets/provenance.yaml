@@ -429,6 +429,10 @@
 - { path: assets/events/fever.jpg, origin: ai, tool: "the user's event_sick.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
 - { path: assets/events/whale.jpg, origin: ai, tool: "the user's event_leviathan.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
 - { path: assets/events/shadow.jpg, origin: ai, tool: "the user's event_shadow.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
+- { path: assets/events/chapter_1.jpg, origin: ai, tool: "the user's chapter_1.png (1360 x 768, art-prompts.md section 12), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-15, ships: true }
+- { path: assets/events/chapter_2.jpg, origin: ai, tool: "the user's chapter_2.png (art-prompts.md section 12), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-15, ships: true }
+- { path: assets/events/chapter_3.jpg, origin: ai, tool: "the user's chapter_3.png (art-prompts.md section 12), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-15, ships: true }
+- { path: assets/events/chapter_4.jpg, origin: ai, tool: "the user's chapter_4.png (art-prompts.md section 12), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-15, ships: true }
 - { path: assets/events/flotsam.jpg, origin: ai, tool: "the user's event_flotsam.png (from art-prompts.md section 11), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }
 - { path: assets/events/survivors.jpg, origin: ai, tool: "the user's event_survivors.png (art-prompts.md section 11), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }
 - { path: assets/events/merchantman.jpg, origin: ai, tool: "the user's event_merchantman.png (art-prompts.md section 11), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }

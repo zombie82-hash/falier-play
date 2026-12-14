@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='c4ac814-1797260020'</script><script src="config.js?v=c4ac814-1797260020"></script>
-<script src="theme.js?v=c4ac814-1797260020"></script>
-<script src="ports.js?v=c4ac814-1797260020"></script>
-<script src="assets/world.js?v=c4ac814-1797260020"></script>
-<script src="assets/ports/list.js?v=c4ac814-1797260020"></script>
-<script src="assets/ships/ships.js?v=c4ac814-1797260020"></script>
-<script src="assets/icons/icons.js?v=c4ac814-1797260020"></script>
-<script src="assets/title/title.js?v=c4ac814-1797260020"></script>
-<script src="assets/crest/crest.js?v=c4ac814-1797260020"></script>
-<script src="assets/goods/goods.js?v=c4ac814-1797260020"></script>
-<script src="assets/goods/gear.js?v=c4ac814-1797260020"></script>
-<script src="assets/mapart.js?v=c4ac814-1797260020"></script>
-<script src="sea.js?v=c4ac814-1797260020"></script>
-<script src="lang/ko.js?v=c4ac814-1797260020"></script>
-<script src="lang/en.js?v=c4ac814-1797260020"></script>
+<script>window.BUILD='a36d39f-1797260543'</script><script src="config.js?v=a36d39f-1797260543"></script>
+<script src="theme.js?v=a36d39f-1797260543"></script>
+<script src="ports.js?v=a36d39f-1797260543"></script>
+<script src="assets/world.js?v=a36d39f-1797260543"></script>
+<script src="assets/ports/list.js?v=a36d39f-1797260543"></script>
+<script src="assets/ships/ships.js?v=a36d39f-1797260543"></script>
+<script src="assets/icons/icons.js?v=a36d39f-1797260543"></script>
+<script src="assets/title/title.js?v=a36d39f-1797260543"></script>
+<script src="assets/crest/crest.js?v=a36d39f-1797260543"></script>
+<script src="assets/goods/goods.js?v=a36d39f-1797260543"></script>
+<script src="assets/goods/gear.js?v=a36d39f-1797260543"></script>
+<script src="assets/mapart.js?v=a36d39f-1797260543"></script>
+<script src="sea.js?v=a36d39f-1797260543"></script>
+<script src="lang/ko.js?v=a36d39f-1797260543"></script>
+<script src="lang/en.js?v=a36d39f-1797260543"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -672,7 +672,7 @@ function pumpQueue() {
   if (S.modal || S.ending) return;
   if (!S.queue.length) return; // a rank's point waits in the shipyard, not as a card
   const q = S.queue.shift();
-  S.modal = q.k === 'era' ? eraCard(q.id) : q.k === 'rank' ? null : q.k === 'msg' ? { type: 'result', title: q.title, lines: q.lines, win: q.win } : q.k === 'pe' ? portEvent(q.kind) : errandCard(q.k);
+  S.modal = q.k === 'era' ? eraCard(q.id) : q.k === 'rank' ? null : q.k === 'msg' ? { type: 'result', title: q.title, lines: q.lines, win: q.win, pic: q.pic, intro: !!q.pic } : q.k === 'pe' ? portEvent(q.kind) : errandCard(q.k);
 }
 const rumorAt = (p, g) => S.rumors.find(r => r.p === p && r.g === g && r.until > S.day && (r.from ?? 0) <= S.day); // from: a festival starts later
 function priceAt(p, g, dem) { const r = rumorAt(p, g); return Math.max(1, Math.round(fairPrice(p, g) * dem * S.noise[p][g] * (r ? r.m : 1))); }
@@ -1018,7 +1018,7 @@ function ledgerCheck() {
     if (!left && S.lg.hl < ch) {
       S.lg.hl = ch; const h = HEIRLOOMS[ch - 1];
       if (h === 'letter') S.guildPlus += tune.hl_letter_limit;
-      S.queue.push({ k: 'msg', win: true, title: say('lgChT', { n: ch, t: say('lgCh' + ch) }), lines: [say('lgChStory' + ch), say('hlGot', { h: say('hl_' + h), what: hlWhat(h) })] });
+      S.queue.push({ k: 'msg', win: true, pic: 'chapter_' + ch, title: say('lgChT', { n: ch, t: say('lgCh' + ch) }), lines: [say('lgChStory' + ch), say('hlGot', { h: say('hl_' + h), what: hlWhat(h) })] });
     }
     logLine(say('lgDoneT') + ' · ' + say('lg_' + g.id, { n: fmt(lgNeed(g)) }));
   }
@@ -3422,14 +3422,14 @@ function drawStatus() {
   S.gear.forEach((id, i) => { ctx.save(); ctx.translate(rx + 84 + i * 38, y + 294); ctx.scale(0.62, 0.62); itemFig(id, 0, 0); ctx.restore(); });
 }
 function drawModal() {
-  const m = S.modal, im = m.type === 'event' || m.type === 'dice' ? eventPic(m.pic) : null;
+  const m = S.modal, im = m.type === 'event' || m.type === 'dice' || m.type === 'result' ? eventPic(m.pic) : null; // a ledger chapter's result card has its painting too
   if (m.intro) {
     // the insert: the painting alone, the event's name low on it, and a tap goes on to the card
     ctx.fillStyle = '#14100d'; ctx.fillRect(0, 0, W, H);
     if (im) coverPic(im);
     const g = ctx.createLinearGradient(0, H - 110, 0, H); g.addColorStop(0, 'rgba(20,15,11,0)'); g.addColorStop(1, 'rgba(20,15,11,0.85)'); ctx.fillStyle = g; ctx.fillRect(0, H - 110, W, 110);
     ctx.font = fontOf(30, SERIF, 800); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,15,11,0.85)'; ctx.strokeText(m.ev.title, W / 2, H - 52); ctx.fillStyle = C.paper; ctx.fillText(m.ev.title, W / 2, H - 52);
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,15,11,0.85)'; ctx.strokeText(m.ev ? m.ev.title : m.title, W / 2, H - 52); ctx.fillStyle = C.paper; ctx.fillText(m.ev ? m.ev.title : m.title, W / 2, H - 52);
     text(say('tapOn'), W / 2, H - 22, 11, C.paper, 'center', SANS, 600);
     hitArea(0, 0, W, H, () => { m.intro = false; });
     return;
