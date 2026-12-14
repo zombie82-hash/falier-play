@@ -429,6 +429,13 @@
 - { path: assets/events/fever.jpg, origin: ai, tool: "the user's event_sick.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
 - { path: assets/events/whale.jpg, origin: ai, tool: "the user's event_leviathan.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
 - { path: assets/events/shadow.jpg, origin: ai, tool: "the user's event_shadow.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
+- { path: assets/events/flotsam.jpg, origin: ai, tool: "the user's event_flotsam.png (from art-prompts.md section 11), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }
+- { path: assets/events/survivors.jpg, origin: ai, tool: "the user's event_survivors.png (art-prompts.md section 11), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }
+- { path: assets/events/merchantman.jpg, origin: ai, tool: "the user's event_merchantman.png (art-prompts.md section 11), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }
+- { path: assets/events/fishermen.jpg, origin: ai, tool: "the user's event_fishermen.png (art-prompts.md section 11), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }
+- { path: assets/events/rain.jpg, origin: ai, tool: "the user's event_rain.png (art-prompts.md section 11), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }
+- { path: assets/events/fairwind.jpg, origin: ai, tool: "the user's event_fairwind.png (art-prompts.md section 11), shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }
+- { path: assets/events/dolphins.jpg, origin: ai, tool: "a 640 x 360 cell of the user's event_sheet2.jpg (art-prompts.md section 11), cut and enlarged with sips; no single picture was given", model: "unknown (Genspark image model)", date: 2026-12-14, ships: true }
 - { path: assets/events/spout.jpg, origin: ai, tool: "the user's event_waterspout.png, shrunk with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: true }
 - path: assets/music/crisis.m4a
   origin: ai

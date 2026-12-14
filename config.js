@@ -105,6 +105,53 @@ window.CONFIG = {
   qM_caught_credit: K(15, 0, 40, 1),       // and credit lost
   qM_report_credit: K(10, 0, 30, 1),       // credit for reporting him to the Ten
   qM_glass: K(0.75, 0.3, 1.5, 0.05),       // glass at the port he was landed in, times its price there
+  // after play: small happenings at port, one at most an arrival
+  pe_chance: K(0.3, 0, 1, 0.05),           // chance an arrival with no other card brings one
+  pe_from_voyage: K(2, 0, 20, 1),          // not before this many voyages (the first trades are the tutorial)
+  pe_near: K(250, 0, 3000, 50),            // a parcel's or passengers' port: at least this far (km by sea)
+  pe_far: K(1500, 100, 6000, 100),         // ... and at most this far
+  pe_spare: K(4, 0, 20, 1),                // days to spare on their term
+  pe_late_credit: K(3, 0, 10, 1),          // credit lost when late
+  parcel_base: K(120, 0, 1000, 10),        // a parcel pays this
+  parcel_km: K(0.25, 0, 2, 0.05),          // ... and this a km
+  pass_min: K(2, 1, 10, 1),                // passengers
+  pass_max: K(4, 1, 10, 1),
+  pass_base: K(30, 0, 300, 5),             // fare each, paid at once
+  pass_km: K(0.06, 0, 1, 0.01),            // ... and this a km
+  pass_credit: K(2, 0, 10, 1),             // credit for landing them
+  salvage_min: K(3, 1, 20, 1),             // slots of salvage for sale
+  salvage_max: K(5, 1, 20, 1),
+  salvage_cut: K(0.55, 0.1, 1, 0.05),      // at this share of the port price
+  fest_wait: K(10, 0, 60, 1),              // a festival starts in this many days
+  fest_days: K(12, 1, 60, 1),              // and lasts this many
+  fest_mult: K(1.4, 1, 3, 0.05),           // its good's price times this
+  gamble_low: K(100, 0, 2000, 50),         // the gambler's stakes
+  gamble_high: K(300, 0, 5000, 50),
+  yard_cut: K(0.5, 0.1, 1, 0.05),          // the shipyard's cheap day: repairs at this share
+  invest_sum: K(500, 0, 5000, 50),         // a merchant's venture: put in this
+  invest_back: K(750, 0, 10000, 50),       // get back this
+  invest_days: K(30, 5, 180, 5),           // after this many days, at that port
+  invest_risk: K(0.2, 0, 1, 0.05),         // chance it is lost
+  invest_risk_net: K(0.05, 0, 0.2, 0.01),  // less by this a level of that port's network
+  invest_risk_min: K(0.05, 0, 1, 0.05),
+  customs_toll: K(0.04, 0, 0.3, 0.01),     // customs: pay this share of the cargo's worth
+  customs_fine: K(0.08, 0, 0.5, 0.01),     // or be searched: a day, and this share if fined
+  customs_odds: K(0.3, 0, 1, 0.05),        // the chance of a fine
+  // after play: good fortune at sea, rolled each day apart from the troubles
+  good_chance: K(0.07, 0, 0.5, 0.01),      // chance a day at sea
+  good_max: K(1, 0, 5, 1),                 // at most this many a voyage
+  flotsam_min: K(2, 0, 10, 1),             // slots of floating cargo
+  flotsam_max: K(4, 0, 10, 1),
+  survivor_crew: K(2, 0, 5, 1),            // survivors who join the crew, if there is room
+  survivor_credit: K(3, 0, 20, 1),         // credit for saving them
+  survivor_food: K(5, 0, 30, 1),           // food they eat to the next port when the crew is full
+  merchant_stores: K(10, 0, 50, 1),        // food and water each a passing merchantman sells
+  merchant_markup: K(1.5, 1, 3, 0.1),      // ... at this times the port price
+  fish_food: K(10, 0, 50, 1),              // food from the fishermen
+  rain_water: K(15, 0, 50, 1),             // water from the rain
+  fair_boost: K(0.3, 0, 1, 0.05),          // a fair wind: faster by this share
+  fair_days: K(2, 1, 10, 1),               // ... for this many days
+  dolphin_rest: K(30, 0, 100, 5),          // fatigue the dolphins take away
   q_fail_credit: K(5, 0, 10, 1),           // credit lost for an errand not done in time (spec §13-4: at most 10)
   // the captain's rank (after play: the player wants to see experience grow and spend it on the captain).
   // Not spec §6's reputation: credit, knowledge and network stay as they are; rank buys small skills

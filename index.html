@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='0afc377-1797253814'</script><script src="config.js?v=0afc377-1797253814"></script>
-<script src="theme.js?v=0afc377-1797253814"></script>
-<script src="ports.js?v=0afc377-1797253814"></script>
-<script src="assets/world.js?v=0afc377-1797253814"></script>
-<script src="assets/ports/list.js?v=0afc377-1797253814"></script>
-<script src="assets/ships/ships.js?v=0afc377-1797253814"></script>
-<script src="assets/icons/icons.js?v=0afc377-1797253814"></script>
-<script src="assets/title/title.js?v=0afc377-1797253814"></script>
-<script src="assets/crest/crest.js?v=0afc377-1797253814"></script>
-<script src="assets/goods/goods.js?v=0afc377-1797253814"></script>
-<script src="assets/goods/gear.js?v=0afc377-1797253814"></script>
-<script src="assets/mapart.js?v=0afc377-1797253814"></script>
-<script src="sea.js?v=0afc377-1797253814"></script>
-<script src="lang/ko.js?v=0afc377-1797253814"></script>
-<script src="lang/en.js?v=0afc377-1797253814"></script>
+<script>window.BUILD='124a9de-1797257950'</script><script src="config.js?v=124a9de-1797257950"></script>
+<script src="theme.js?v=124a9de-1797257950"></script>
+<script src="ports.js?v=124a9de-1797257950"></script>
+<script src="assets/world.js?v=124a9de-1797257950"></script>
+<script src="assets/ports/list.js?v=124a9de-1797257950"></script>
+<script src="assets/ships/ships.js?v=124a9de-1797257950"></script>
+<script src="assets/icons/icons.js?v=124a9de-1797257950"></script>
+<script src="assets/title/title.js?v=124a9de-1797257950"></script>
+<script src="assets/crest/crest.js?v=124a9de-1797257950"></script>
+<script src="assets/goods/goods.js?v=124a9de-1797257950"></script>
+<script src="assets/goods/gear.js?v=124a9de-1797257950"></script>
+<script src="assets/mapart.js?v=124a9de-1797257950"></script>
+<script src="sea.js?v=124a9de-1797257950"></script>
+<script src="lang/ko.js?v=124a9de-1797257950"></script>
+<script src="lang/en.js?v=124a9de-1797257950"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -400,7 +400,7 @@ function reset() {
     // spec v2.1 §2: one partnership contract at a time; Q1 is the lady's first; betrayals are remembered
     con: null, q1: null, ladyPlus: 0, veil: 0, betrayed: 0, burned: [], betraySure: false,
     // after 28: the era (whispered, struck, heard per event), errands Q2 and Q4, waiting cards, the captain's rank
-    era: {}, q2: null, q4: null, qL: null, qG: null, qT: null, qM: null, guildPlus: 0, feeCut: {}, queue: [],
+    era: {}, q2: null, q4: null, qL: null, qG: null, qT: null, qM: null, guildPlus: 0, parcel: null, pass: null, invest: null, peLast: null, feeCut: {}, queue: [],
     xp: 0, rank: 1, pts: 0, skill: { haggle: 0, route: 0, lead: 0 },
   };
   for (const g of GOODS) { S.hold[g] = 0; S.cost[g] = 0; }
@@ -488,7 +488,7 @@ function musicWant() {
   if (scene === 'title' || scene === 'pick') return ['theme', tune.music_title];
   if (S && ((S.ending && S.ending.kind === 'win') || (S.modal && S.modal.win) || Date.now() < MUSIC.cheer)) return ['victory', tune.music_game];
   // after play: the crisis piece while a sea event's card is up (pirates, storm, fever, drift, a legend)
-  if (S && S.mode === 'sail' && S.modal && (S.modal.type === 'event' || S.modal.type === 'dice')) return ['crisis', tune.music_game];
+  if (S && S.mode === 'sail' && S.modal && ((S.modal.type === 'event' && !S.modal.ev.good) || S.modal.type === 'dice')) return ['crisis', tune.music_game];
   // after play: the ledger piece while the settlement's ledger is open
   if (S && S.modal && S.modal.type === 'ledger') return ['ledger', tune.music_game];
   if (S && S.mode === 'sail') return ['sailing', tune.music_game];
@@ -633,6 +633,7 @@ function eraDay() {
     S.qM.leak = 0; S.trust.venice = Math.max(0, S.trust.venice - tune.trust_per_level);
     S.queue.push({ k: 'msg', title: say('qMT'), lines: [say('qMLeak', { port: PORTS[S.qM.port].n })] });
   }
+  peDaily();
 }
 /** The card for a piece of era news: what happened, and what it does to trade. */
 function eraCard(id) {
@@ -670,9 +671,9 @@ function pumpQueue() {
   if (S.modal || S.ending) return;
   if (!S.queue.length) return; // a rank's point waits in the shipyard, not as a card
   const q = S.queue.shift();
-  S.modal = q.k === 'era' ? eraCard(q.id) : q.k === 'rank' ? null : q.k === 'msg' ? { type: 'result', title: q.title, lines: q.lines } : errandCard(q.k);
+  S.modal = q.k === 'era' ? eraCard(q.id) : q.k === 'rank' ? null : q.k === 'msg' ? { type: 'result', title: q.title, lines: q.lines } : q.k === 'pe' ? portEvent(q.kind) : errandCard(q.k);
 }
-const rumorAt = (p, g) => S.rumors.find(r => r.p === p && r.g === g && r.until > S.day);
+const rumorAt = (p, g) => S.rumors.find(r => r.p === p && r.g === g && r.until > S.day && (r.from ?? 0) <= S.day); // from: a festival starts later
 function priceAt(p, g, dem) { const r = rumorAt(p, g); return Math.max(1, Math.round(fairPrice(p, g) * dem * S.noise[p][g] * (r ? r.m : 1))); }
 /** A day's chance of a rumour: one port runs short of (or is flooded with) one good for a while. */
 function rollRumor() {
@@ -1024,7 +1025,7 @@ function windMult(hd) { // a smooth curve: best with the wind on the quarter, wo
 }
 function sailMult(v) { return v.anchor ? 0 : v.sail === 'full' ? 1 : tune.sail_half; }
 /** Target speed in km a day for the voyage's heading, sails and wind. */
-function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route') + (has('bigsail') ? tune.bigsail_speed : 0)); }
+function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route') + (has('bigsail') ? tune.bigsail_speed : 0) + (v.boost && S.day < v.boost ? tune.fair_boost : 0)); }
 const onLand = (x, y) => SEA.landAt(x, y);
 const kmTo = (v, k) => SEA.km(SEA.latOf(v.y), v.x, PORTS[k].lat, PORTS[k].lon);
 /** The port the ship is close enough to enter (an open one), or null; a closed one only warns. */
@@ -1079,7 +1080,8 @@ function steer(v, dt) {
   if (v.wakeT > 0.25) { v.wakeT = 0; v.wake.push([v.x, v.y]); if (v.wake.length > 80) v.wake.shift(); }
 }
 /** Rations of food (and of water) the crew gets through in a day. */
-const eatDay = () => Math.ceil(S.crew * tune.ration) + (S.qT && S.qT.state === 'on' && S.qT.freed ? 1 : 0); // the ransomed son eats a ration too
+const eatDay = () => Math.ceil(S.crew * tune.ration) + (S.qT && S.qT.state === 'on' && S.qT.freed ? 1 : 0) // the ransomed son eats a ration too
+  + (S.pass ? Math.ceil(S.pass.n * tune.ration) : 0); // and passengers eat as sailors do
 /** Whole days the food and water last at sea. */
 const supplyDays = () => Math.floor(Math.min(S.food, S.water) / Math.max(1, eatDay()));
 function consume() {
@@ -1112,6 +1114,8 @@ function voyageDay() {
   // spec v2.1: the captain never dies; a hull worn to 0 is a half-wreck (halfWreck), not the end
   const forced = S.voyCount + 1 === tune.first_event_voyage && v.events === 0 && v.days === 1;
   if (S.voyCount > 0 && v.events < tune.max_events && v.cool === 0 && (forced || rng() * 100 < riskAt(v.x, v.y) * 100) && !S.modal) triggerEvent(forced);
+  // after play: good fortune too, rolled apart from the troubles, at most good_max a voyage
+  else if (S.voyCount > 0 && (v.goods || 0) < tune.good_max && v.cool === 0 && !S.modal && rng() < tune.good_chance) goodEvent();
 }
 function arrive(k) {
   const v = S.voy; if (!k || S.modal) return;
@@ -1136,6 +1140,7 @@ function arrive(k) {
   const lg = legOf(v.from, k); gainXp((lg ? lg.km : 0) / tune.xp_km + (v.isNew ? tune.xp_new_port : 0));
   S.voy = null;
   errandsAt(k);
+  portEventsAt(k);
   checkGate();
 }
 /** Entering a port: an errand may be offered here, or one may be done here (spec §12, Q2 and Q4). */
@@ -1345,6 +1350,145 @@ function errandCard(kind) {
   }
   return null;
 }
+
+// ---- Small happenings at port (after play: "the game is flat"): a parcel, passengers, a salvage sale,
+// festival news, a gambler, a wandering sailor, a merchant's tip, the shipyard's cheap day, an
+// investment, a customs search. One at most an arrival, never the same twice running.
+const PE_KINDS = ['parcel', 'pass', 'salvage', 'fest', 'gamble', 'sailor', 'tip', 'yard', 'invest', 'customs'];
+const SALVAGE = ['cloth', 'silk', 'spice', 'glass', 'sugar', 'oil', 'wine'];
+/** Open ports at a distance from here between a and b km, by the sea route. */
+const portsWithin = (k, a, b) => PK.filter(p => p !== k && isOpen(p) && legOf(k, p) && legOf(k, p).km >= a && legOf(k, p).km <= b);
+/** Can this happening be offered now, at port k? */
+function peFits(kind, k) {
+  if (kind === 'parcel') return !S.parcel && portsWithin(k, tune.pe_near, tune.pe_far).length > 0;
+  if (kind === 'pass') return !S.pass && portsWithin(k, tune.pe_near, tune.pe_far).length > 0;
+  if (kind === 'salvage') return freeSlots() >= 2;
+  if (kind === 'fest') return portsWithin(k, tune.pe_near, tune.pe_far * 1.5).length > 0;
+  if (kind === 'gamble') return S.cash >= tune.gamble_low;
+  if (kind === 'sailor') return S.crew < crewMax(S.tier);
+  if (kind === 'tip') return portsWithin(k, tune.pe_far * 0.6, 99999).length > 0;
+  if (kind === 'yard') return S.dur < durMax(S.tier);
+  if (kind === 'invest') return !S.invest && S.cash >= tune.invest_sum;
+  if (kind === 'customs') return goodsSlots() > 0;
+  return false;
+}
+/** Entering a port: a parcel, passengers or an investment may end here; then perhaps a new happening. */
+function portEventsAt(k) {
+  if (S.parcel && S.parcel.to === k) S.queue.push({ k: 'pe', kind: 'parcelDone' });
+  if (S.pass && S.pass.to === k) S.queue.push({ k: 'pe', kind: 'passDone' });
+  if (S.invest && S.invest.p === k && S.day >= S.invest.due) S.queue.push({ k: 'pe', kind: 'investDone' });
+  if (S.queue.length || S.voyCount < tune.pe_from_voyage || rng() >= tune.pe_chance) return;
+  const can = PE_KINDS.filter(x => x !== S.peLast && peFits(x, k));
+  if (!can.length) return;
+  const kind = can[Math.floor(rng() * can.length)]; S.peLast = kind;
+  S.queue.push({ k: 'pe', kind });
+}
+/** Each day: a parcel or passengers past their day. */
+function peDaily() {
+  for (const q of ['parcel', 'pass']) if (S[q] && S.day > S[q].due) {
+    const to = PORTS[S[q].to].n; S[q] = null; const dn = addCredit(-tune.pe_late_credit);
+    S.queue.push({ k: 'msg', title: say(q === 'parcel' ? 'peParcelT' : 'pePassT'), lines: [say(q === 'parcel' ? 'peParcelLate' : 'pePassLate', { port: to, k: -dn })] });
+  }
+}
+/** The card of a happening at port: who speaks, what is offered, what each answer does. */
+function portEvent(kind) {
+  const k = S.loc, here = PORTS[k].n, tav = LANG.npcs.tavern[0], mer = LANG.npcs.merchant[0];
+  const no = { label: say('peNo'), note: say('peNoNote'), fn: () => { S.modal = null; } };
+  const res = (T, lines, win) => { S.modal = { type: 'result', title: say(T), lines, win }; };
+  const days = km => Math.ceil(km / (tune.km_day * 0.8)) + tune.pe_spare;
+  const pick = a => a[Math.floor(rng() * a.length)];
+  if (kind === 'parcel') {
+    const to = pick(portsWithin(k, tune.pe_near, tune.pe_far)), km = legOf(k, to).km, d = days(km), pay = Math.round(tune.parcel_base + km * tune.parcel_km);
+    return { type: 'event', ev: { who: 'npc_merchant', whoName: mer, title: say('peParcelT'), body: say('peParcel', { port: PORTS[to].n, d, c: fmt(pay) }), choices: [
+      { label: say('peTake'), note: say('peParcelNote', { port: PORTS[to].n, d, c: fmt(pay) }), fight: true, fn: () => {
+        S.parcel = { to, due: S.day + d, pay }; S.modal = null; S.toast = { text: say('peParcelTook', { port: PORTS[to].n, d }), t: 5 }; } }, no] } };
+  }
+  if (kind === 'parcelDone') {
+    const pay = S.parcel.pay; S.cash += pay; S.led.profit += pay; S.parcel = null; gainXp(tune.xp_event);
+    return { type: 'result', title: say('peParcelT'), lines: [say('peParcelDone', { c: fmt(pay) })] };
+  }
+  if (kind === 'pass') {
+    const to = pick(portsWithin(k, tune.pe_near, tune.pe_far)), km = legOf(k, to).km, d = days(km);
+    const n = tune.pass_min + Math.floor(rng() * (tune.pass_max - tune.pass_min + 1)), fare = Math.round(n * (tune.pass_base + km * tune.pass_km));
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: tav, title: say('pePassT'), body: say('pePass', { n, port: PORTS[to].n, c: fmt(fare) }), choices: [
+      { label: say('peTake'), note: say('pePassNote', { n, port: PORTS[to].n, d, c: fmt(fare), f: Math.ceil(n * tune.ration) }), fight: true, fn: () => {
+        S.pass = { to, n, due: S.day + d }; S.cash += fare; S.led.profit += fare; S.modal = null; S.toast = { text: say('pePassTook', { n, port: PORTS[to].n, c: fmt(fare) }), t: 5 }; } }, no] } };
+  }
+  if (kind === 'passDone') {
+    const n = S.pass.n; S.pass = null; const up = addCredit(tune.pass_credit); gainXp(tune.xp_event);
+    return { type: 'result', title: say('pePassT'), lines: [say('pePassDone', { n, k: up })] };
+  }
+  if (kind === 'salvage') {
+    const g = pick(SALVAGE), n = Math.min(tune.salvage_min + Math.floor(rng() * (tune.salvage_max - tune.salvage_min + 1)), freeSlots());
+    const unit = Math.max(1, Math.round(priceAt(k, g, S.dem[k][g]) * tune.salvage_cut)), c = unit * n;
+    return { type: 'event', ev: { who: 'npc_merchant', whoName: mer, title: say('peSalvT'), body: say('peSalv', { g: GN[g], n, u: fmt(unit), p: Math.round(tune.salvage_cut * 100) }), choices: [
+      { label: say('peSalvBuy'), note: S.cash >= c ? say('peSalvNote', { n, g: GN[g], c: fmt(c) }) : say('qLNoCash', { c: fmt(c) }), fight: S.cash >= c, fn: () => {
+        if (S.cash < c) { S.toast = { text: say('qLNoCash', { c: fmt(c) }), t: 4 }; return; }
+        const own = S.hold[g] - heldOf(g); S.cost[g] = (S.cost[g] * own + c) / (own + n); S.hold[g] += n; S.cash -= c;
+        res('peSalvT', [say('peSalvDone', { n, g: GN[g], c: fmt(c) })]); } }, no] } };
+  }
+  if (kind === 'fest') {
+    const p = pick(portsWithin(k, tune.pe_near, tune.pe_far * 1.5)), g = pick(GOODS.filter(x => !sup(p).includes(x) && SALVAGE.concat(['wheat', 'salt']).includes(x)));
+    const from = S.day + tune.fest_wait, r = { p, g, m: tune.fest_mult, up: true, day: S.day, from, until: from + tune.fest_days, heard: S.day, fest: true };
+    const P0 = priceAt(p, g, S.dem[p][g]); r.lo = Math.round(P0 * tune.fest_mult * 0.9); r.hi = Math.round(P0 * tune.fest_mult * 1.1);
+    S.rumors.push(r);
+    return { type: 'result', title: say('peFestT'), lines: [say('peFest', { port: PORTS[p].n, g: GN[g], w: tune.fest_wait, d: tune.fest_days, p: Math.round((tune.fest_mult - 1) * 100) })] };
+  }
+  if (kind === 'gamble') {
+    const his = d6() + d6();
+    const bet = b => () => {
+      if (S.cash < b) { S.toast = { text: say('qLNoCash', { c: fmt(b) }), t: 4 }; return; }
+      rollDice(say('peGambleT'), 0, his + 1, [], sum => {
+        if (sum > his) { S.cash += b; S.led.profit += b; return res('peGambleT', [say('peGambleWon', { a: sum, b: his, c: fmt(b) })]); }
+        S.cash -= b; S.led.spend += b; res('peGambleT', [say('peGambleLost', { a: sum, b: his, c: fmt(b) })]);
+      });
+    };
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: tav, title: say('peGambleT'), body: say('peGamble', { h: his, pct: Math.round(diceOdds(his + 1) * 100) }), choices: [
+      { label: say('peBet', { c: fmt(tune.gamble_low) }), note: say('peBetNote', { c: fmt(tune.gamble_low), pct: Math.round(diceOdds(his + 1) * 100) }), fn: bet(tune.gamble_low) },
+      { label: say('peBet', { c: fmt(tune.gamble_high) }), note: say('peBetNote', { c: fmt(tune.gamble_high), pct: Math.round(diceOdds(his + 1) * 100) }), fn: bet(tune.gamble_high) }, no] } };
+  }
+  if (kind === 'sailor') {
+    return { type: 'event', ev: { who: 'npc_tavern', whoName: tav, title: say('peSailorT'), body: say('peSailor'), choices: [
+      { label: say('peSailorYes'), note: say('peSailorNote'), fight: true, fn: () => { S.crew = Math.min(crewMax(S.tier), S.crew + 1); res('peSailorT', [say('peSailorDone', { n: S.crew, m: crewMax(S.tier) })]); } }, no] } };
+  }
+  if (kind === 'tip') {
+    const p = pick(portsWithin(k, tune.pe_far * 0.6, 99999));
+    S.letters.push({ p, sent: S.day, arrive: S.day, prices: pricesNow(p), courier: true }); hearNews();
+    return { type: 'result', title: say('peTipT'), lines: [say('peTip', { port: PORTS[p].n })] };
+  }
+  if (kind === 'yard') {
+    const need = durMax(S.tier) - S.dur, c = Math.round(need * tune.repair_cost * tune.yard_cut);
+    return { type: 'event', ev: { who: 'npc_shipwright', whoName: LANG.npcs.shipwright[0], title: say('peYardT'), body: say('peYard', { p: Math.round((1 - tune.yard_cut) * 100) }), choices: [
+      { label: say('peYardYes'), note: S.cash >= c ? say('peYardNote', { n: need, c: fmt(c) }) : say('qLNoCash', { c: fmt(c) }), fight: S.cash >= c, fn: () => {
+        if (S.cash < c) { S.toast = { text: say('qLNoCash', { c: fmt(c) }), t: 4 }; return; }
+        S.cash -= c; S.led.spend += c; S.dur = durMax(S.tier); res('peYardT', [say('peYardDone', { c: fmt(c) })]); } }, no] } };
+  }
+  if (kind === 'invest') {
+    const risk = Math.max(tune.invest_risk_min, tune.invest_risk - tune.invest_risk_net * trustLv(k));
+    return { type: 'event', ev: { who: 'npc_merchant', whoName: mer, title: say('peInvT'), body: say('peInv', { c: fmt(tune.invest_sum), b: fmt(tune.invest_back), d: tune.invest_days, port: here }), choices: [
+      { label: say('peInvYes'), note: say('peInvNote', { c: fmt(tune.invest_sum), b: fmt(tune.invest_back), d: tune.invest_days, p: Math.round(risk * 100) }), fight: true, fn: () => {
+        S.cash -= tune.invest_sum; S.invest = { p: k, due: S.day + tune.invest_days, lost: rng() < risk };
+        S.modal = null; S.toast = { text: say('peInvTook', { port: here, d: tune.invest_days }), t: 5 }; } }, no] } };
+  }
+  if (kind === 'investDone') {
+    const lost = S.invest.lost; S.invest = null;
+    if (lost) return { type: 'result', title: say('peInvT'), lines: [say('peInvLost', { c: fmt(tune.invest_sum) })] };
+    S.cash += tune.invest_back; S.led.profit += tune.invest_back - tune.invest_sum;
+    return { type: 'result', title: say('peInvT'), lines: [say('peInvBack', { b: fmt(tune.invest_back) })] };
+  }
+  if (kind === 'customs') {
+    const toll = Math.max(1, Math.round(cargoBase() * tune.customs_toll)), fine = Math.max(1, Math.round(cargoBase() * tune.customs_fine));
+    return { type: 'event', ev: { who: 'npc_merchant', whoName: mer, title: say('peCustT'), body: say('peCust', { port: here }), choices: [
+      { label: say('peCustPay'), note: say('peCustPayNote', { c: fmt(toll) }), fn: () => { S.cash -= toll; S.led.spend += toll; res('peCustT', [say('peCustPaid', { c: fmt(toll) })]); } },
+      { label: say('peCustOpen'), note: say('peCustOpenNote', { p: Math.round(tune.customs_odds * 100), c: fmt(fine) }), fight: true, fn: () => {
+        const caught = rng() < tune.customs_odds;
+        if (caught) { S.cash -= fine; S.led.spend += fine; }
+        // the search takes the day; its word waits in the queue, behind a ledger the new day may open
+        S.modal = null; S.queue.unshift({ k: 'msg', title: say('peCustT'), lines: [say(caught ? 'peCustFined' : 'peCustClear', { c: fmt(fine) })] });
+        S.actions = 1; useAction(); } }] } };
+  }
+  return null;
+}
 const lossN = (base, h) => (h >= 1 ? base : Math.max(1, Math.ceil(base * h)));
 const goodsSlots = () => GOODS.reduce((a, g) => a + S.hold[g], 0);
 /** Share of the cargo an event may take now (spec v2.1 §13): the event cap, and pirates early in the game. */
@@ -1501,6 +1645,73 @@ function triggerEvent(forced) {
   // after play: the scene's painting first, over the whole screen, until a tap; then the card over it
   S.modal = { type: 'event', ev, pic, intro: true };
 }
+// ---- Good fortune at sea (after play: "the game is flat; give reasons to keep playing") ----------
+/** Free hold slots now (goods, food and water share the hold). */
+const freeSlots = () => Math.max(0, capOf(S.tier) - goodsSlots() - slotsFor(S.food, S.water));
+/** How many of n rations of food (or water) still fit in the hold. */
+function roomFor(kind, n) {
+  let k = n;
+  while (k > 0 && goodsSlots() + slotsFor(S.food + (kind === 'food' ? k : 0), S.water + (kind === 'water' ? k : 0)) > capOf(S.tier)) k--;
+  return k;
+}
+/** A good turn of the sea, with its painting first, as the troubles have: no crisis music. */
+function goodEvent(force) {
+  const v = S.voy; v.goods = (v.goods || 0) + 1; v.cool = tune.event_cooldown;
+  const done = (title, lines) => { S.modal = { type: 'result', title, lines }; gainXp(tune.xp_event); };
+  const pass = { label: say('gPass'), note: say('gPassNote'), fn: () => { S.modal = null; } };
+  const kinds = ['flotsam', 'survivors', 'merchantman', 'fishermen', 'rain', 'fairwind', 'dolphins'];
+  const kind = force || kinds[Math.floor(rng() * kinds.length)]; // force: a check's way to see one
+  let ev;
+  if (kind === 'flotsam') {
+    const g = FLOTSAM[Math.floor(rng() * FLOTSAM.length)];
+    const want = tune.flotsam_min + Math.floor(rng() * (tune.flotsam_max - tune.flotsam_min + 1)), n = Math.min(want, freeSlots());
+    ev = { title: say('gFlotsamT'), body: say('gFlotsam', { g: GN[g], n: want }), choices: [
+      { label: say('gFlotsamTake'), note: n > 0 ? say('gFlotsamTakeNote', { n, g: GN[g] }) : say('gNoRoom'), fight: n > 0, fn: () => {
+        if (n <= 0) { S.modal = null; return; }
+        const own = S.hold[g] - heldOf(g); S.cost[g] = own + n > 0 ? S.cost[g] * own / (own + n) : 0; S.hold[g] += n; passDays(1);
+        done(say('gFlotsamT'), [say('gFlotsamDone', { n, g: GN[g] })]); } },
+      pass] };
+  } else if (kind === 'survivors') {
+    const join = Math.min(tune.survivor_crew, crewMax(S.tier) - S.crew);
+    ev = { title: say('gSurvT'), body: say('gSurv'), choices: [
+      { label: say('gSurvSave'), note: join > 0 ? say('gSurvSaveNote', { n: join, k: tune.survivor_credit }) : say('gSurvSaveNote0', { k: tune.survivor_credit, f: tune.survivor_food }), fight: true, fn: () => {
+        const up = addCredit(tune.survivor_credit);
+        if (join > 0) { S.crew += join; return done(say('gSurvT'), [say('gSurvJoined', { n: join, k: up })]); }
+        S.food = Math.max(0, S.food - tune.survivor_food); done(say('gSurvT'), [say('gSurvCarried', { k: up, f: tune.survivor_food })]); } },
+      pass] };
+  } else if (kind === 'merchantman') {
+    const near = PK.filter(p => isOpen(p) && p !== v.to && p !== v.from).sort((a, b) => kmTo(v, a) - kmTo(v, b));
+    const p = near[Math.floor(rng() * Math.min(3, near.length))], n = tune.merchant_stores;
+    const c = Math.round(n * (tune.food_price + tune.water_price) * tune.merchant_markup);
+    const fit = Math.min(roomFor('food', n), roomFor('water', n));
+    ev = { title: say('gMerchT'), body: say('gMerch', { port: PORTS[p].n }), choices: [
+      { label: say('gMerchNews'), note: say('gMerchNewsNote', { port: PORTS[p].n }), fight: true, fn: () => {
+        S.letters.push({ p, sent: S.day, arrive: S.day, prices: pricesNow(p), courier: true });
+        done(say('gMerchT'), [say('gMerchNewsDone', { port: PORTS[p].n })]); } },
+      { label: say('gMerchBuy'), note: fit >= n && S.cash >= c ? say('gMerchBuyNote', { n, c: fmt(c) }) : fit < n ? say('gNoRoom') : say('qLNoCash', { c: fmt(c) }), fn: () => {
+        if (fit < n || S.cash < c) { S.modal = null; return; }
+        S.cash -= c; S.led.spend += c; S.food += n; S.water += n;
+        done(say('gMerchT'), [say('gMerchBought', { n, c: fmt(c) })]); } },
+      pass] };
+  } else if (kind === 'fishermen' || kind === 'rain') {
+    const what = kind === 'fishermen' ? 'food' : 'water', want = tune[kind === 'fishermen' ? 'fish_food' : 'rain_water'], n = roomFor(what, want);
+    const T = kind === 'fishermen' ? 'gFish' : 'gRain';
+    ev = { title: say(T + 'T'), body: say(T), choices: [
+      { label: say(T + 'Take'), note: n > 0 ? say(T + 'Note', { n }) : say('gNoRoom'), fight: true, fn: () => {
+        S[what] += n; done(say(T + 'T'), [n > 0 ? say(T + 'Done', { n }) : say('gNoRoomDone')]); } }] };
+  } else if (kind === 'fairwind') {
+    ev = { title: say('gWindT'), body: say('gWind', { p: Math.round(tune.fair_boost * 100), d: tune.fair_days }), choices: [
+      { label: say('gWindTake'), note: say('gWindNote', { p: Math.round(tune.fair_boost * 100), d: tune.fair_days }), fight: true, fn: () => {
+        v.boost = S.day + tune.fair_days; S.modal = null; S.toast = { text: say('gWindDone', { d: tune.fair_days }), t: 4 }; } }] };
+  } else {
+    ev = { title: say('gDolphT'), body: say('gDolph'), choices: [
+      { label: say('gDolphTake'), note: say('gDolphNote', { f: tune.dolphin_rest }), fight: true, fn: () => {
+        S.fatigue = Math.max(0, S.fatigue - tune.dolphin_rest); done(say('gDolphT'), [say('gDolphDone', { f: tune.dolphin_rest })]); } }] };
+  }
+  ev.who = 'npc_navigator'; ev.good = true;
+  S.modal = { type: 'event', ev, pic: kind, intro: true };
+}
+const FLOTSAM = ['wine', 'oil', 'cloth', 'salt', 'sugar', 'wheat'];
 const EVPIC = {};
 /** The painting of a sea event (assets/events/<key>.jpg), loaded the first time it is wanted. */
 function eventPic(key) {
@@ -3071,6 +3282,9 @@ function drawStatus() {
   if (S.q2 && S.q2.state === 'on') er.push(say('q2Line', { n: tune.q2_need, have: ownOf('wheat'), side: say('side_' + S.q2.side), d: S.q2.due - S.day }));
   if (S.q4 && S.q4.state === 'on') er.push(say('q4Line', { d: S.q4.due - S.day }));
   if (S.qL && S.qL.state === 'on') er.push(say(S.qL.letter ? 'qLLine2' : 'qLLine1', { d: S.qL.due - S.day }));
+  if (S.parcel) er.push(say('peParcelLine', { port: PORTS[S.parcel.to].n, d: S.parcel.due - S.day }));
+  if (S.pass) er.push(say('pePassLine', { n: S.pass.n, port: PORTS[S.pass.to].n, d: S.pass.due - S.day }));
+  if (S.invest) er.push(say('peInvLine', { port: PORTS[S.invest.p].n, d: Math.max(0, S.invest.due - S.day) }));
   if (S.qM && S.qM.state === 'on') er.push(say(S.qM.aboard ? 'qMLine2' : 'qMLine1', { port: PORTS[S.qM.port].n, d: S.qM.due - S.day }));
   if (S.qT && S.qT.state === 'on') er.push(say(S.qT.freed ? 'qTLine2' : 'qTLine1', { d: S.qT.due - S.day }));
   if (S.qG && S.qG.state === 'on') er.push(say(!S.qG.ms ? 'qGLine1' : S.qG.ms === 'wet' ? 'qGLine3' : 'qGLine2', { d: S.qG.due - S.day }));
