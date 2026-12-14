@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='a6e038a-1797258635'</script><script src="config.js?v=a6e038a-1797258635"></script>
-<script src="theme.js?v=a6e038a-1797258635"></script>
-<script src="ports.js?v=a6e038a-1797258635"></script>
-<script src="assets/world.js?v=a6e038a-1797258635"></script>
-<script src="assets/ports/list.js?v=a6e038a-1797258635"></script>
-<script src="assets/ships/ships.js?v=a6e038a-1797258635"></script>
-<script src="assets/icons/icons.js?v=a6e038a-1797258635"></script>
-<script src="assets/title/title.js?v=a6e038a-1797258635"></script>
-<script src="assets/crest/crest.js?v=a6e038a-1797258635"></script>
-<script src="assets/goods/goods.js?v=a6e038a-1797258635"></script>
-<script src="assets/goods/gear.js?v=a6e038a-1797258635"></script>
-<script src="assets/mapart.js?v=a6e038a-1797258635"></script>
-<script src="sea.js?v=a6e038a-1797258635"></script>
-<script src="lang/ko.js?v=a6e038a-1797258635"></script>
-<script src="lang/en.js?v=a6e038a-1797258635"></script>
+<script>window.BUILD='c4ac814-1797260020'</script><script src="config.js?v=c4ac814-1797260020"></script>
+<script src="theme.js?v=c4ac814-1797260020"></script>
+<script src="ports.js?v=c4ac814-1797260020"></script>
+<script src="assets/world.js?v=c4ac814-1797260020"></script>
+<script src="assets/ports/list.js?v=c4ac814-1797260020"></script>
+<script src="assets/ships/ships.js?v=c4ac814-1797260020"></script>
+<script src="assets/icons/icons.js?v=c4ac814-1797260020"></script>
+<script src="assets/title/title.js?v=c4ac814-1797260020"></script>
+<script src="assets/crest/crest.js?v=c4ac814-1797260020"></script>
+<script src="assets/goods/goods.js?v=c4ac814-1797260020"></script>
+<script src="assets/goods/gear.js?v=c4ac814-1797260020"></script>
+<script src="assets/mapart.js?v=c4ac814-1797260020"></script>
+<script src="sea.js?v=c4ac814-1797260020"></script>
+<script src="lang/ko.js?v=c4ac814-1797260020"></script>
+<script src="lang/en.js?v=c4ac814-1797260020"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -400,7 +400,8 @@ function reset() {
     // spec v2.1 §2: one partnership contract at a time; Q1 is the lady's first; betrayals are remembered
     con: null, q1: null, ladyPlus: 0, veil: 0, betrayed: 0, burned: [], betraySure: false,
     // after 28: the era (whispered, struck, heard per event), errands Q2 and Q4, waiting cards, the captain's rank
-    era: {}, q2: null, q4: null, qL: null, qG: null, qT: null, qM: null, guildPlus: 0, parcel: null, pass: null, invest: null, peLast: null, feeCut: {}, queue: [],
+    era: {}, q2: null, q4: null, qL: null, qG: null, qT: null, qM: null, guildPlus: 0, parcel: null, pass: null, invest: null, peLast: null,
+    lg: { done: {}, best: 0, storms: 0, saved: 0, invWin: 0, small: 0, hl: 0, council: 0 }, // the family ledger feeCut: {}, queue: [],
     xp: 0, rank: 1, pts: 0, skill: { haggle: 0, route: 0, lead: 0 },
   };
   for (const g of GOODS) { S.hold[g] = 0; S.cost[g] = 0; }
@@ -542,7 +543,7 @@ function rollWeather() {
 /** The daily chance of trouble at a chart point. */
 function riskAt(x, y) {
   const r = regionAt(SEA.wrap(x), SEA.latOf(y));
-  return Math.min(tune.risk_cap, tune['risk_' + r.id] * (S.wx[r.id] ? S.wx[r.id].wf : 1) * eraRisk(r.id));
+  return Math.min(tune.risk_cap, tune['risk_' + r.id] * (S.wx[r.id] ? S.wx[r.id].wf : 1) * eraRisk(r.id) * (hlHas('medal') ? 1 - tune.hl_medal_risk : 1));
 }
 /** A route's risk in words, from the roughest sea along it: calm, watch, danger. */
 function riskWord(a, b) {
@@ -633,7 +634,7 @@ function eraDay() {
     S.qM.leak = 0; S.trust.venice = Math.max(0, S.trust.venice - tune.trust_per_level);
     S.queue.push({ k: 'msg', title: say('qMT'), lines: [say('qMLeak', { port: PORTS[S.qM.port].n })] });
   }
-  peDaily();
+  peDaily(); councilDay(); if (!S.modal) ledgerCheck();
 }
 /** The card for a piece of era news: what happened, and what it does to trade. */
 function eraCard(id) {
@@ -671,7 +672,7 @@ function pumpQueue() {
   if (S.modal || S.ending) return;
   if (!S.queue.length) return; // a rank's point waits in the shipyard, not as a card
   const q = S.queue.shift();
-  S.modal = q.k === 'era' ? eraCard(q.id) : q.k === 'rank' ? null : q.k === 'msg' ? { type: 'result', title: q.title, lines: q.lines } : q.k === 'pe' ? portEvent(q.kind) : errandCard(q.k);
+  S.modal = q.k === 'era' ? eraCard(q.id) : q.k === 'rank' ? null : q.k === 'msg' ? { type: 'result', title: q.title, lines: q.lines, win: q.win } : q.k === 'pe' ? portEvent(q.kind) : errandCard(q.k);
 }
 const rumorAt = (p, g) => S.rumors.find(r => r.p === p && r.g === g && r.until > S.day && (r.from ?? 0) <= S.day); // from: a festival starts later
 function priceAt(p, g, dem) { const r = rumorAt(p, g); return Math.max(1, Math.round(fairPrice(p, g) * dem * S.noise[p][g] * (r ? r.m : 1))); }
@@ -739,7 +740,7 @@ function newsCard() {
 const pricesNow = p => { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); return pr; };
 function snap(p) { S.known[p] = { day: S.day, prices: pricesNow(p) }; }
 function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level)); }
-const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0) - (has('scales') ? tune.scales_fee : 0));
+const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0) - (has('scales') ? tune.scales_fee : 0) - (hlHas('seal') ? tune.hl_seal_fee : 0));
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
 const slotsFor = (food, water) => Math.ceil(food / upsNow()) + Math.ceil(water / upsNow());
 const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
@@ -880,7 +881,7 @@ function confirmTrade() {
       }
       const rev = r.total - fee - (r.er - ef); S.cash += rev;
       const real = Math.round(rev - S.cost[g] * own);
-      if (own) { S.led.profit += real; if (S.lastLane) S.laneProfit[S.lastLane] = (S.laneProfit[S.lastLane] || 0) + real; gainXp(real / tune.xp_profit); }
+      if (own) { S.led.profit += real; S.lg.best = Math.max(S.lg.best, real); if (S.lastLane) S.laneProfit[S.lastLane] = (S.laneProfit[S.lastLane] || 0) + real; gainXp(real / tune.xp_profit); }
       S.hold[g] -= n; if (S.hold[g] === heldOf(g)) S.cost[g] = 0; units += n;
     }
     S.dem[loc][g] = r.dem;
@@ -954,8 +955,124 @@ function fitHold() {
 // The seas open in turn (after play): each gate is a net worth, and the first two a bigger ship.
 const OPEN = [null, null, { nw: 'open2_nw', tier: 2 }, { nw: 'open3_nw', tier: 3 }, { nw: 'open4_nw', tier: 3 }];
 const openNeed = n => OPEN[n] && say('openNeed', { nw: fmt(tune[OPEN[n].nw]), ship: TIERN[OPEN[n].tier - 1] });
+// ---- The family ledger (after play: "give a reason to keep playing"): four chapters of five
+// goals, matched to the seas; three are shown at a time; a chapter done hands down an heirloom;
+// each March the family meets over the year's page.
+const errandsDone = () => ['q2', 'q4', 'qL', 'qG', 'qT', 'qM'].filter(q => S[q] && (S[q].state === 'done' || S[q].state === 'sold')).length + S.lg.small;
+const seenIn = tier => S.visited.filter(k => PORTS[k].tier === tier).length;
+const trustAt = lv => PK.filter(p => trustLv(p) >= lv).length;
+/** The goals: id, chapter, what counts now, and the reward's kind (its sizes are lg_<id> and lr_<id> in config). */
+const LEDGER = [
+  { id: 'ports', ch: 1, have: () => S.visited.length, r: 'credit' },
+  { id: 'sale', ch: 1, have: () => S.lg.best, r: 'cash' },
+  { id: 'debt', ch: 1, have: () => (S.debt <= 0 ? 1 : 0), r: 'limit' },
+  { id: 'trust2', ch: 1, have: () => Math.max(0, ...PK.map(trustLv)), r: 'fee' },
+  { id: 'errands', ch: 1, have: errandsDone, r: 'xp' },
+  { id: 'tier2', ch: 2, have: () => S.tier, r: 'cash' },
+  { id: 'atlantic', ch: 2, have: () => seenIn(2), r: 'credit' },
+  { id: 'storms', ch: 2, have: () => S.lg.storms, r: 'xp' },
+  { id: 'saved', ch: 2, have: () => S.lg.saved, r: 'credit' },
+  { id: 'nw1', ch: 2, have: () => Math.max(0, netWorth()), r: 'xp' },
+  { id: 'far', ch: 3, have: () => seenIn(3), r: 'credit' },
+  { id: 'tier3', ch: 3, have: () => S.tier, r: 'cash' },
+  { id: 'trust3', ch: 3, have: () => trustAt(3), r: 'xp' },
+  { id: 'bigsale', ch: 3, have: () => S.lg.best, r: 'cash' },
+  { id: 'invest', ch: 3, have: () => S.lg.invWin, r: 'credit' },
+  { id: 'credit', ch: 4, have: () => S.credit, r: 'xp' },
+  { id: 'seas', ch: 4, have: () => [1, 2, 3, 4].filter(t => PK.some(p => PORTS[p].tier === t && trustLv(p) >= 1)).length, r: 'cash' },
+  { id: 'east', ch: 4, have: () => seenIn(4), r: 'credit' },
+  { id: 'errands2', ch: 4, have: errandsDone, r: 'xp' },
+  { id: 'nw2', ch: 4, have: () => Math.max(0, netWorth()), r: 'cash' },
+];
+const HEIRLOOMS = ['seal', 'compass', 'medal', 'letter'];
+const lgNeed = g => tune['lg_' + g.id];
+/** The goals open now: chapters up to the seas opened, not yet done; the first three are shown. */
+const lgOpen = () => LEDGER.filter(g => g.ch <= S.open && !(g.id in S.lg.done));
+const lgShown = () => lgOpen().slice(0, tune.lg_shown);
+/** The current chapter: the first with a goal left (5 when all are done). */
+const lgChapter = () => { const g = LEDGER.find(x => !(x.id in S.lg.done)); return g ? g.ch : 4; };
+/** A goal's reward in words. */
+function lgRewardText(g) {
+  const n = tune['lr_' + g.id];
+  return g.r === 'fee' ? say('lrFee', { p: +(n * 100).toFixed(1) }) : say('lr_' + g.r, { n: fmt(n) });
+}
+/** Gives a goal's reward; the line that tells it. */
+function lgReward(g) {
+  const n = tune['lr_' + g.id];
+  if (g.r === 'cash') { S.cash += n; S.led.profit += n; }
+  else if (g.r === 'credit') addCredit(n);
+  else if (g.r === 'xp') gainXp(n);
+  else if (g.r === 'limit') S.guildPlus += n;
+  else if (g.r === 'fee') { const p = PK.reduce((a, b) => (S.trust[b] > S.trust[a] ? b : a)); S.feeCut = S.feeCut || {}; S.feeCut[p] = (S.feeCut[p] || 0) + n; return say('lrFeeAt', { port: PORTS[p].n, p: +(n * 100).toFixed(1) }); }
+  return lgRewardText(g);
+}
+/** Checks the shown goals; a goal reached is written in and its card queued; a chapter done hands down its heirloom. */
+function ledgerCheck() {
+  if (!S.lg) return;
+  for (const g of lgShown()) {
+    if (g.have() < lgNeed(g)) continue;
+    S.lg.done[g.id] = S.day;
+    const lines = [say('lgDoneLine', { goal: say('lg_' + g.id, { n: fmt(lgNeed(g)) }) }), lgReward(g)];
+    const ch = g.ch, left = LEDGER.filter(x => x.ch === ch && !(x.id in S.lg.done)).length;
+    S.queue.push({ k: 'msg', win: true, title: say('lgDoneT'), lines });
+    if (!left && S.lg.hl < ch) {
+      S.lg.hl = ch; const h = HEIRLOOMS[ch - 1];
+      if (h === 'letter') S.guildPlus += tune.hl_letter_limit;
+      S.queue.push({ k: 'msg', win: true, title: say('lgChT', { n: ch, t: say('lgCh' + ch) }), lines: [say('lgChStory' + ch), say('hlGot', { h: say('hl_' + h), what: hlWhat(h) })] });
+    }
+    logLine(say('lgDoneT') + ' · ' + say('lg_' + g.id, { n: fmt(lgNeed(g)) }));
+  }
+}
+/** What an heirloom does, in words. */
+function hlWhat(h) {
+  return h === 'seal' ? say('hlw_seal', { p: +(tune.hl_seal_fee * 100).toFixed(1) }) : h === 'compass' ? say('hlw_compass', { d: tune.hl_compass_cut })
+    : h === 'medal' ? say('hlw_medal', { p: Math.round(tune.hl_medal_risk * 100) }) : say('hlw_letter', { c: fmt(tune.hl_letter_limit) });
+}
+const hlHas = h => S.lg && S.lg.hl > HEIRLOOMS.indexOf(h);
+/** Each March 1st after the first year: the family reads the year's page; a good year is rewarded, never a poor one punished. */
+function councilDay() {
+  if (!S.lg || S.day <= 0 || S.day % tune.council_days) return;
+  const n = Object.values(S.lg.done).filter(d => d > S.lg.council).length; S.lg.council = S.day;
+  const lines = [say('councilN', { n, y: 1502 + Math.floor((2 + S.day / 30) / 12) - 1 })];
+  if (n >= tune.council_need) { S.cash += tune.council_cash; S.led.profit += tune.council_cash; const k = addCredit(tune.council_credit); lines.push(say('councilGood', { c: fmt(tune.council_cash), k })); }
+  else lines.push(say('councilSoft', { n: tune.council_need }));
+  const g = lgShown()[0]; if (g) lines.push(say('councilNext', { goal: say('lg_' + g.id, { n: fmt(lgNeed(g)) }) }));
+  S.queue.push({ k: 'msg', win: n >= tune.council_need, title: say('councilT'), lines });
+}
+function openLedger() { scene = 'play'; if (!S.ending && !S.modal) S.modal = { type: 'ledger' }; } // never over a card that waits
+/** The family ledger: the chapter, the three goals with their progress and reward, the heirlooms, the last entries. */
+function drawLedger() {
+  const w = 720, h = 336, x = (W - w) / 2 + 10, y = Math.max(4, (H - h) / 2), t = panel(x, y, w, h, 'modal');
+  const ch = lgChapter(), all = Object.keys(S.lg.done).length;
+  text(say('lgT'), x + 20, y + 26, 20, t.text, 'left', SERIF);
+  text(ch <= 4 ? say('lgChT', { n: ch, t: say('lgCh' + ch) }) + ' · ' + say('lgCount', { n: all, m: LEDGER.length }) : say('lgAll'), x + 20 + measure(say('lgT'), 20, SERIF, 800) + 16, y + 27, 13, TC.gilt, 'left', SANS, 700);
+  btn(x + w - 96, y + 10, 80, 30, say('close'), () => { S.modal = null; }, { on: true, size: 13 });
+  const shown = lgShown();
+  if (!shown.length) text(S.open < 4 && lgChapter() > S.open ? say('lgWaitSea', { sea: SEANAME[S.open] }) : say('lgAll'), x + 20, y + 70, 13, t.soft, 'left', SANS, 400, w - 40);
+  shown.forEach((g, i) => {
+    const gy = y + 58 + i * 58, need = lgNeed(g), have = Math.min(g.have(), need);
+    rr(x + 16, gy, w - 32, 50, 8); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); ink(t.line, 1); ctx.stroke();
+    text(say('lg_' + g.id, { n: fmt(need) }), x + 28, gy + 16, 14, t.text, 'left', SANS, 700);
+    num(need > 1 ? `${fmt(have)} / ${fmt(need)}` : have >= need ? '✓' : '—', x + w - 28, gy + 16, 13, t.text);
+    meter(x + 28, gy + 30, w - 56 - 200, 6, have / need, TC.gilt);
+    text(say('lrH') + ' ' + lgRewardText(g), x + w - 28, gy + 34, 11, t.soft, 'right');
+  });
+  // the heirlooms: four places, filled as chapters are done
+  const hy = y + 240;
+  text(say('hlH'), x + 20, hy, 13, t.text, 'left', SANS, 700);
+  HEIRLOOMS.forEach((hk, i) => {
+    const has_ = S.lg.hl > i, bx = x + 20 + i * 172;
+    rr(bx, hy + 12, 164, 40, 6); ctx.fillStyle = has_ ? 'rgba(201,162,74,0.16)' : 'rgba(255,255,255,0.03)'; ctx.fill(); ink(has_ ? TC.gilt : t.line, 1); ctx.stroke();
+    text(has_ ? say('hl_' + hk) : say('hlLocked', { n: i + 1 }), bx + 10, hy + 26, 12, has_ ? TC.gilt : t.soft, 'left', SANS, 700, 146);
+    text(has_ ? hlWhat(hk) : say('lgCh' + (i + 1)), bx + 10, hy + 42, 10, t.soft, 'left', SANS, 400, 146);
+  });
+  // the last thing written in
+  const last = Object.entries(S.lg.done).sort((a, b) => b[1] - a[1])[0];
+  if (last) text(say('lgLast', { date: dateOf(last[1]), goal: say('lg_' + last[0], { n: fmt(tune['lg_' + last[0]]) }) }), x + 20, y + h - 18, 11, t.soft, 'left', SANS, 400, w - 40);
+}
 function checkGate() {
   if (S.ending) return;
+  ledgerCheck();
   if (netWorth() >= tune.win_nw) {
     S.ending = { kind: 'win', title: say('endWinT'), text: say('endWin', { nw: fmt(tune.win_nw) }) };
     return;
@@ -1404,7 +1521,7 @@ function portEvent(kind) {
         S.parcel = { to, due: S.day + d, pay }; S.modal = null; S.toast = { text: say('peParcelTook', { port: PORTS[to].n, d }), t: 5 }; } }, no] } };
   }
   if (kind === 'parcelDone') {
-    const pay = S.parcel.pay; S.cash += pay; S.led.profit += pay; S.parcel = null; gainXp(tune.xp_event);
+    const pay = S.parcel.pay; S.cash += pay; S.led.profit += pay; S.parcel = null; gainXp(tune.xp_event); S.lg.small++;
     return { type: 'result', title: say('peParcelT'), lines: [say('peParcelDone', { c: fmt(pay) })] };
   }
   if (kind === 'pass') {
@@ -1415,7 +1532,7 @@ function portEvent(kind) {
         S.pass = { to, n, due: S.day + d }; S.cash += fare; S.led.profit += fare; S.modal = null; S.toast = { text: say('pePassTook', { n, port: PORTS[to].n, c: fmt(fare) }), t: 5 }; } }, no] } };
   }
   if (kind === 'passDone') {
-    const n = S.pass.n; S.pass = null; const up = addCredit(tune.pass_credit); gainXp(tune.xp_event);
+    const n = S.pass.n; S.pass = null; const up = addCredit(tune.pass_credit); gainXp(tune.xp_event); S.lg.small++;
     return { type: 'result', title: say('pePassT'), lines: [say('pePassDone', { n, k: up })] };
   }
   if (kind === 'salvage') {
@@ -1473,7 +1590,7 @@ function portEvent(kind) {
   if (kind === 'investDone') {
     const lost = S.invest.lost; S.invest = null;
     if (lost) return { type: 'result', title: say('peInvT'), lines: [say('peInvLost', { c: fmt(tune.invest_sum) })] };
-    S.cash += tune.invest_back; S.led.profit += tune.invest_back - tune.invest_sum;
+    S.cash += tune.invest_back; S.led.profit += tune.invest_back - tune.invest_sum; S.lg.invWin++;
     return { type: 'result', title: say('peInvT'), lines: [say('peInvBack', { b: fmt(tune.invest_back) })] };
   }
   if (kind === 'customs') {
@@ -1579,11 +1696,12 @@ function triggerEvent(forced) {
         done(say('tributeT'), [say('tributeLine'), ...cargoLoss(tl)]); } },
     ] };
   } else if (kind === 'storm') {
-    const sails = has('sails'), d1 = Math.max(0, tune.storm_dur - (sails ? tune.sails_cut : 0)), hd = Math.max(0, 1 - (sails ? tune.sails_cut : 0)), dl = delay(2);
+    const sails = has('sails'), cut = (sails ? tune.sails_cut : 0) + (hlHas('compass') ? tune.hl_compass_cut : 0); // the grandfather's compass (ledger heirloom)
+    const d1 = Math.max(0, tune.storm_dur - cut), hd = Math.max(0, 1 - cut), dl = delay(2);
     const notes = [sails && helps('sails'), has('compass') && helps('compass')].filter(Boolean).join(' ');
     ev = { title: say('stormT'), body: say('storm', { half: notes }), choices: [
       { label: say('stormRun'), note: say('stormRunNote', { d: d1 }), fn: () => {
-        S.dur -= d1;
+        S.dur -= d1; S.lg.storms++;
         if (S.dur <= 0) return done(say('wreckT'), [...halfWreck(), ...msStorm()]);
         done(say('stormRanT'), [say('stormRan', { d: d1, dur: S.dur, max: durMax(S.tier) }), ...msStorm()]); } },
       { label: say('stormHide'), note: say(hd ? 'stormHideNote' : 'stormHideNote0', { d: dl }), fn: () => {
@@ -1675,7 +1793,7 @@ function goodEvent(force) {
     const join = Math.min(tune.survivor_crew, crewMax(S.tier) - S.crew);
     ev = { title: say('gSurvT'), body: say('gSurv'), choices: [
       { label: say('gSurvSave'), note: join > 0 ? say('gSurvSaveNote', { n: join, k: tune.survivor_credit }) : say('gSurvSaveNote0', { k: tune.survivor_credit, f: tune.survivor_food }), fight: true, fn: () => {
-        const up = addCredit(tune.survivor_credit);
+        const up = addCredit(tune.survivor_credit); S.lg.saved++;
         if (join > 0) { S.crew += join; return done(say('gSurvT'), [say('gSurvJoined', { n: join, k: up })]); }
         S.food = Math.max(0, S.food - tune.survivor_food); done(say('gSurvT'), [say('gSurvCarried', { k: up, f: tune.survivor_food })]); } },
       pass] };
@@ -2651,6 +2769,14 @@ function portTitle(x, y) {
   // after play: '특산 유리' read as one name; the label now ends in a colon, and trust has its own chip
   const cw = chip(say('specChip', { list: sup(k).map(g => GN[g]).join(' · ') }), x, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
   chip(say('trustChip', { n: trustLv(k) }), x + cw + 6, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
+  // after play (the family ledger): the first goal shown, with its count; a tap opens the ledger
+  const g = lgShown()[0];
+  if (g) {
+    const need = lgNeed(g), have = Math.min(g.have(), need);
+    const s = say('lgChip', { goal: say('lg_' + g.id, { n: fmt(need) }) }) + (need > 1 ? ` ${fmt(have)}/${fmt(need)}` : '');
+    const gw = chip(s, x, y + 70, 11, '#1C1712', TC.gilt);
+    hitArea(x - 4, y + 58, gw + 8, 24, openLedger);
+  }
 }
 /** The actions left today, as dots. */
 /** Width of the "actions today" label and its dots, so callers can place it in any language. */
@@ -3311,6 +3437,7 @@ function drawModal() {
   if (im) { coverPic(im); ctx.fillStyle = 'rgba(20,16,13,0.62)'; } else ctx.fillStyle = 'rgba(20,16,13,0.55)';
   ctx.fillRect(0, 0, W, H);
   if (m.type === 'status') { drawStatus(); return; }
+  if (m.type === 'ledger') { drawLedger(); return; }
   if (m.type === 'dice') { drawDice(m); return; }
   const w = 500, x = (W - w) / 2 + 20, pad = 20, tw = w - pad * 2;
   if (m.type === 'event') {
@@ -3579,6 +3706,7 @@ const scenes = {
       btn(x + w - 184, 270, 160, 40, say('back'), () => { scene = 'play'; }, { on: true, size: 15 });
       btn(x + 24, 270, 190, 40, say('toTitle'), toTitle, { size: 13 });
       btn(x + 222, 270, 130, 40, say(MUSIC.on ? 'musicOn' : 'musicOff'), musicToggle, { on: MUSIC.on, size: 13 });
+      btn(x + w - 184, 222, 160, 40, say('lgT'), openLedger, { size: 13 }); // the family ledger
     },
   },
   over: {

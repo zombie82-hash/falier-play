@@ -105,6 +105,39 @@ window.CONFIG = {
   qM_caught_credit: K(15, 0, 40, 1),       // and credit lost
   qM_report_credit: K(10, 0, 30, 1),       // credit for reporting him to the Ten
   qM_glass: K(0.75, 0.3, 1.5, 0.05),       // glass at the port he was landed in, times its price there
+  // after play: the family ledger. lg_<goal> is what a goal needs, lr_<goal> its reward
+  // (ducats, credit, experience, loan limit, or a fee cut at the port of best trust)
+  lg_shown: K(3, 1, 5, 1),                 // goals shown at a time
+  lg_ports: K(6, 1, 30, 1), lr_ports: K(5, 0, 30, 1),             // ports seen (Venice counts) · credit
+  lg_sale: K(500, 50, 10000, 50), lr_sale: K(500, 0, 5000, 50),    // profit on one good in one sale · ducats
+  lg_debt: K(1, 1, 1, 1), lr_debt: K(500, 0, 5000, 50),            // the debt paid off · loan limit
+  lg_trust2: K(2, 1, 5, 1), lr_trust2: K(0.01, 0, 0.05, 0.005),    // a port at network 2 · fee cut there
+  lg_errands: K(5, 1, 30, 1), lr_errands: K(100, 0, 2000, 10),     // errands done, great or small · xp
+  lg_tier2: K(2, 2, 3, 1), lr_tier2: K(1000, 0, 10000, 100),       // a galley · ducats
+  lg_atlantic: K(4, 1, 20, 1), lr_atlantic: K(5, 0, 30, 1),        // Atlantic ports seen · credit
+  lg_storms: K(3, 1, 20, 1), lr_storms: K(150, 0, 2000, 10),       // storms run through · xp
+  lg_saved: K(2, 1, 10, 1), lr_saved: K(10, 0, 30, 1),             // survivors saved · credit
+  lg_nw1: K(10000, 1000, 100000, 1000), lr_nw1: K(200, 0, 2000, 10), // net worth · xp
+  lg_far: K(4, 1, 20, 1), lr_far: K(5, 0, 30, 1),                  // African and Indian ports seen · credit
+  lg_tier3: K(3, 2, 3, 1), lr_tier3: K(3000, 0, 20000, 100),       // a carrack · ducats
+  lg_trust3: K(3, 1, 10, 1), lr_trust3: K(300, 0, 3000, 10),       // ports at network 3 · xp
+  lg_bigsale: K(3000, 100, 50000, 100), lr_bigsale: K(2000, 0, 20000, 100), // profit on one sale · ducats
+  lg_invest: K(3, 1, 10, 1), lr_invest: K(10, 0, 30, 1),          // ventures paid back · credit
+  lg_credit: K(80, 10, 100, 5), lr_credit: K(400, 0, 3000, 10),    // credit · xp
+  lg_seas: K(4, 1, 4, 1), lr_seas: K(5000, 0, 50000, 500),         // seas with a port at network 1 · ducats
+  lg_east: K(4, 1, 20, 1), lr_east: K(10, 0, 30, 1),               // East Asian and New World ports seen · credit
+  lg_errands2: K(15, 1, 60, 1), lr_errands2: K(500, 0, 5000, 10),  // errands done · xp
+  lg_nw2: K(75000, 10000, 500000, 5000), lr_nw2: K(5000, 0, 50000, 500), // net worth · ducats
+  // heirlooms, one for each chapter done
+  hl_seal_fee: K(0.005, 0, 0.03, 0.005),   // the family seal: selling fee cut, every port
+  hl_compass_cut: K(1, 0, 3, 1),           // the grandfather's compass: hull lost in a storm
+  hl_medal_risk: K(0.1, 0, 0.5, 0.05),     // St Nicholas' medal: the sea's daily risk cut by this share
+  hl_letter_limit: K(2000, 0, 20000, 500), // the Doge's letter: the Rialto guild lends this much more
+  // the family council each March 1st
+  council_days: K(360, 30, 720, 30),       // how often (360: once a year)
+  council_need: K(3, 1, 10, 1),            // goals done in the year for the family's reward
+  council_cash: K(300, 0, 5000, 50),
+  council_credit: K(3, 0, 20, 1),
   // after play: small happenings at port, one at most an arrival
   pe_chance: K(0.3, 0, 1, 0.05),           // chance an arrival with no other card brings one
   pe_from_voyage: K(2, 0, 20, 1),          // not before this many voyages (the first trades are the tutorial)
