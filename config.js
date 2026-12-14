@@ -265,6 +265,15 @@ window.CONFIG = {
   sails_price: K(450, 0, 5000, 50),
   medic_cut: K(0.5, 0, 1, 0.05),           // medicine chest: share of fever crew loss left
   medic_price: K(350, 0, 5000, 50),
+  // after play: four pieces with a port's own colour
+  bigsail_price: K(450, 0, 5000, 50),      // a great lateen sail (Marseille, Barcelona)
+  bigsail_speed: K(0.06, 0, 0.3, 0.01),    // ... faster at sea by this share
+  casks_price: K(300, 0, 5000, 50),        // big casks (Candia, Naples)
+  casks_ups: K(3, 0, 10, 1),               // ... this many more rations of food or water a slot
+  bow_price: K(500, 0, 5000, 50),          // a Turkish bow (Istanbul, Izmir, Thessaloniki)
+  dice_bow: K(1, 0, 3, 1),                 // ... added to the throw when running from pirates
+  scales_price: K(550, 0, 5000, 50),       // a merchant's scales (Ragusa, Alexandria)
+  scales_fee: K(0.01, 0, 0.05, 0.005),     // ... the sale fee less by this everywhere
   pirate_loss: K(0.4, 0, 1, 0.05),         // share of cargo lost when pirates win
   tribute_loss: K(0.25, 0, 1, 0.05),       // share of cargo paid as tribute
   flee_fair: K(0.65, 0, 1, 0.05),          // chance to outrun pirates, fair wind

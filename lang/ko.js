@@ -26,6 +26,10 @@ LANGS.ko = {
     chart: ['포르톨라노 해도', '출항할 때 위험의 원인과 하루 확률이 보인다'],
     sails: ['예비 돛과 목수 연장', '폭풍에 상하는 내구 −{d}'],
     medic: ['약 상자', '풍토병으로 잃는 선원 절반'],
+    bigsail: ['라틴 큰 돛', '바다에서 배가 {d}% 빨라진다'],
+    casks: ['큰 통', '짐칸 한 칸에 식량·물 {d}개 (원래 {u}개)'],
+    bow: ['튀르크 활', '해적에게서 도망칠 때 주사위 +{p}'],
+    scales: ['상인의 저울', '팔 때 수수료 −{d}%p · 모든 항구'],
   },
   seasons: ['봄', '여름', '가을', '겨울'],
   tiers: ['낡은 바르카', '갤리', '카락'], // after play: named for the user's three ship pictures
@@ -123,7 +127,7 @@ LANGS.ko = {
   feverSail: '그대로 항해한다', feverSailNote: '선원 {n}명 손실', feverSpreadT: '병이 퍼졌다', feverSpread: '{n}명을 잃었다.',
   priceNow: '현재', daysAgo: '{d}일 전',
   shipBought: '{ship}를 샀다 · 화물칸 {cap}칸',
-  gearGot: '{item}을(를) 갖췄다 · {what}',
+  gearGot: '새 장비 · {item} · {what}',
   archersHired: '석궁수가 배에 올랐다 · 해적과 한 번 싸울 때까지 탄다 · 맞설 때 주사위 +{p}',
   archersDone: '석궁수들은 제 몫의 싸움을 마쳤다. 다음 항구에서 배를 내린다.',
   destSet: '목적지 {port} · {km} km', destChanged: '목적지를 {port}으로 바꿨다 · 자동 항해',
@@ -182,7 +186,9 @@ LANGS.ko = {
   rumourRow: '{port} {good} {state} {lo}~{hi} · {d}일 전 소식', rumourUpS: '품귀', rumourDownS: '과잉',
   intelH: '상인의 시세', intelNote: '날짜를 누르면 급사를 보낸다 · 현금의 {pct}% · 편지보다 {n}배 빠르다',
   legend: '특산지 · 붉은 값: 품귀 · 초록 값: 과잉 · 흐린 값: 지난 시세 · 금색 항구: 목적지',
-  shopGear: '장비는 한 번 사면 계속 쓴다. 파는 항구가 정해져 있다.',
+  shopGear: '장비는 한 번 사면 계속 쓴다. 항구마다 파는 장비가 다르다.',
+  shopNone: '이 항구 장비점에는 지금 팔 물건이 없다.',
+  fleeBow: ' + 튀르크 활 {p}', fleeBowNote: ' · 튀르크 활 +{p}',
   gearLine: '{ports} · {price} 두카트', owned: '갖췄다', buyFor: '산다 · {p}', buyAt: '{port}에서',
   chartHint: '항구를 누르면 목적지로 정한다 · 회색 항구는 아직 갈 수 없다',
   nearPorts: '가까운 항구', kmDays: '{km} km · 약 {d}일', toPort: '항구로',
@@ -441,7 +447,7 @@ LANGS.ko = {
       '겨울 바다에 낡은 배를 내보내는 건 선원을 버리는 겁니다.',
     ]],
     instrument: ['장비점 주인 조반니', [
-      // after play ("lines about what is sold here"): each line speaks of one of the five pieces of gear
+      // after play ("lines about what is sold here"): each line speaks of one of the pieces of gear
       '석궁과 갑옷을 실으면 해적과 맞서 볼 만합니다. 칼 한 자루만 믿고 나가진 마십시오.',
       '나침반과 아스트롤라베가 있으면 폭풍에 밀려도 길을 금방 되찾습니다. 늦어지는 날이 줄지요.',
       '이 아스트롤라베는 별을 읽습니다. 별은 길을 잃지 않지요.',
@@ -450,6 +456,10 @@ LANGS.ko = {
       '약 상자 하나면 풍토병이 돌아도 잃을 선원이 절반으로 줍니다. 먼 뱃길일수록 챙기십시오.',
       '장비는 한 번 사면 계속 씁니다. 항해 한 번 벌이로 평생 덕을 보는 셈이죠.',
       '제 물건은 아무 항구에나 없습니다. 보이실 때 사 두십시오.',
+      '마르세유와 바르셀로나 돛장이들의 큰 돛은 바람을 더 받습니다. 배가 눈에 띄게 빨라지지요.',
+      '칸디아와 나폴리의 큰 통을 쓰면 식량과 물이 짐칸을 덜 먹습니다. 그만큼 물건을 더 싣지요.',
+      '이스탄불 쪽 튀르크 활은 짧아도 멀리 나갑니다. 쫓아오는 해적을 떼어 놓기 좋지요.',
+      '라구사 상인들의 저울은 속이지 않습니다. 어느 항구에서 팔든 떼이는 돈이 줄지요.',
     ]],
     tavern: ['주점 주인 토니오', [
       '한잔하시오, 선장! 소문은 술값보다 싸다오.',

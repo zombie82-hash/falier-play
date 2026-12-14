@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='62384cf-1797252667'</script><script src="config.js?v=62384cf-1797252667"></script>
-<script src="theme.js?v=62384cf-1797252667"></script>
-<script src="ports.js?v=62384cf-1797252667"></script>
-<script src="assets/world.js?v=62384cf-1797252667"></script>
-<script src="assets/ports/list.js?v=62384cf-1797252667"></script>
-<script src="assets/ships/ships.js?v=62384cf-1797252667"></script>
-<script src="assets/icons/icons.js?v=62384cf-1797252667"></script>
-<script src="assets/title/title.js?v=62384cf-1797252667"></script>
-<script src="assets/crest/crest.js?v=62384cf-1797252667"></script>
-<script src="assets/goods/goods.js?v=62384cf-1797252667"></script>
-<script src="assets/goods/gear.js?v=62384cf-1797252667"></script>
-<script src="assets/mapart.js?v=62384cf-1797252667"></script>
-<script src="sea.js?v=62384cf-1797252667"></script>
-<script src="lang/ko.js?v=62384cf-1797252667"></script>
-<script src="lang/en.js?v=62384cf-1797252667"></script>
+<script>window.BUILD='0afc377-1797253814'</script><script src="config.js?v=0afc377-1797253814"></script>
+<script src="theme.js?v=0afc377-1797253814"></script>
+<script src="ports.js?v=0afc377-1797253814"></script>
+<script src="assets/world.js?v=0afc377-1797253814"></script>
+<script src="assets/ports/list.js?v=0afc377-1797253814"></script>
+<script src="assets/ships/ships.js?v=0afc377-1797253814"></script>
+<script src="assets/icons/icons.js?v=0afc377-1797253814"></script>
+<script src="assets/title/title.js?v=0afc377-1797253814"></script>
+<script src="assets/crest/crest.js?v=0afc377-1797253814"></script>
+<script src="assets/goods/goods.js?v=0afc377-1797253814"></script>
+<script src="assets/goods/gear.js?v=0afc377-1797253814"></script>
+<script src="assets/mapart.js?v=0afc377-1797253814"></script>
+<script src="sea.js?v=0afc377-1797253814"></script>
+<script src="lang/ko.js?v=0afc377-1797253814"></script>
+<script src="lang/en.js?v=0afc377-1797253814"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -282,12 +282,26 @@ const GEAR = [
   { id: 'chart', ports: ['venice', 'ragusa', 'palermo', 'marseille'] },
   { id: 'sails', ports: ['venice', 'ragusa', 'naples', 'candia', 'corfu'] },
   { id: 'medic', ports: ['naples', 'ancona', 'alexandria', 'istanbul', 'tunis'] },
+  // after play ("each port sells different gear"): four pieces with a port's own colour
+  { id: 'bigsail', ports: ['marseille', 'barcelona'] },          // a great lateen sail: faster at sea
+  { id: 'casks', ports: ['candia', 'naples'] },                  // big casks: more food and water a slot
+  { id: 'bow', ports: ['istanbul', 'izmir', 'thessaloniki'] },   // a Turkish bow: better odds running
+  { id: 'scales', ports: ['ragusa', 'alexandria'] },             // a merchant's scales: a smaller sale fee
 ];
+/** The gear Giovanni's shop has in this port. */
+const gearHere = k => GEAR.filter(g => g.ports.includes(k));
 const GEARK = {};
 for (const g of GEAR) { [g.n, g.note] = LANG.gear[g.id]; GEARK[g.id] = g; }
 const gearPrice = id => tune[id + '_price'];
 /** What a piece of gear does, with its numbers. */
-const gearWhat = id => String(GEARK[id].note).replace(/\{(\w+)\}/g, (_, n) => ({ p: tune.dice_arms, d: id === 'sails' ? tune.sails_cut : Math.round(tune.compass_cut * 100) })[n]);
+const gearWhat = id => {
+  const v = { arms: { p: tune.dice_arms }, sails: { d: tune.sails_cut }, compass: { d: Math.round(tune.compass_cut * 100) },
+    bigsail: { d: Math.round(tune.bigsail_speed * 100) }, casks: { d: tune.ups + tune.casks_ups, u: tune.ups },
+    bow: { p: tune.dice_bow }, scales: { d: +(tune.scales_fee * 100).toFixed(1) } }[id] || {};
+  return String(GEARK[id].note).replace(/\{(\w+)\}/g, (_, n) => v[n]);
+};
+/** Rations that fit in one hold slot: more with the big casks. */
+const upsNow = () => tune.ups + (S && S.gear && S.gear.includes('casks') ? tune.casks_ups : 0);
 const has = id => S.gear.includes(id);
 const isOpen = k => PORTS[k].tier <= S.open;
 const SEASN = LANG.seasons;
@@ -724,9 +738,9 @@ function newsCard() {
 const pricesNow = p => { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); return pr; };
 function snap(p) { S.known[p] = { day: S.day, prices: pricesNow(p) }; }
 function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level)); }
-const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0));
+const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0) - (has('scales') ? tune.scales_fee : 0));
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
-const slotsFor = (food, water) => Math.ceil(food / tune.ups) + Math.ceil(water / tune.ups);
+const slotsFor = (food, water) => Math.ceil(food / upsNow()) + Math.ceil(water / upsNow());
 const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
 // entrusted cargo is the investor's, not ours (spec v2.1 §2-5): it stays out of net worth; our own stake in a joint contract stays in
 const heldOf = g => (S.con && S.con.held[g]) || 0;
@@ -1010,7 +1024,7 @@ function windMult(hd) { // a smooth curve: best with the wind on the quarter, wo
 }
 function sailMult(v) { return v.anchor ? 0 : v.sail === 'full' ? 1 : tune.sail_half; }
 /** Target speed in km a day for the voyage's heading, sails and wind. */
-function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route')); }
+function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route') + (has('bigsail') ? tune.bigsail_speed : 0)); }
 const onLand = (x, y) => SEA.landAt(x, y);
 const kmTo = (v, k) => SEA.km(SEA.latOf(v.y), v.x, PORTS[k].lat, PORTS[k].lon);
 /** The port the ship is close enough to enter (an open one), or null; a closed one only warns. */
@@ -1392,7 +1406,8 @@ function triggerEvent(forced) {
   if (kind === 'pirate') {
     // run on the wind, fight at the odds shown, or pay
     // after play: both running and fighting are thrown with two dice, shown on screen
-    const ft = w.k === 'fair' ? tune.flee_t_fair : w.k === 'cross' ? tune.flee_t_cross : tune.flee_t_head, pf = diceOdds(ft);
+    const ft = w.k === 'fair' ? tune.flee_t_fair : w.k === 'cross' ? tune.flee_t_cross : tune.flee_t_head;
+    const fb = has('bow') ? tune.dice_bow : 0, pf = diceOdds(ft - fb); // after play: the Turkish bow helps a ship run
     const fo = fightOdds(), cap = eventCap('pirate');
     const pl = Math.min(cap, tune.pirate_loss), tl = Math.min(cap, tune.tribute_loss);
     // after play: a lost fight or a caught ship also costs a share of the coin aboard; bills are safe
@@ -1401,7 +1416,7 @@ function triggerEvent(forced) {
     const why = say('fightWhy', { t: fo.target, parts: fo.parts.map(([k, p]) => say(k, { p })).join('') || say('fightNone') });
     const hurt = n => { S.dur -= n; return S.dur <= 0; };
     ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, pct: Math.round(pf * 100), fight: Math.round(fo.p * 100) }), why, choices: [
-      { label: say('flee'), note: say('fleeNote', { t: ft, pct: Math.round(pf * 100), loss: Math.round(pl * 100), cl: clp }), fn: () => rollDice(say('flee'), 0, ft, [], sum => {
+      { label: say('flee'), note: say('fleeNote', { t: ft, pct: Math.round(pf * 100), loss: Math.round(pl * 100), cl: clp }) + (fb ? say('fleeBowNote', { p: fb }) : ''), fn: () => rollDice(say('flee'), fb, ft, fb ? [['fleeBow', fb]] : [], sum => {
         if (sum >= ft) return done(say('fledT'), [say('fled')]);
         done(say('caughtT'), [say('caught'), ...cargoLoss(pl), ...coin()]); }) },
       { label: say('fight'), note: say('fightNote', { t: fo.target, b: fo.bonus, pct: Math.round(fo.p * 100), loss: Math.round(pl * 100), cl: clp }), fight: true, fn: () => rollDice(say('fight'), fo.bonus, fo.target, fo.parts, sum => {
@@ -2200,7 +2215,7 @@ function toastBar() {
 }
 /** The hold as one bar: goods, food, water, then free slots. */
 function holdBar(x, y, w, h = 7) {
-  const cap = capOf(S.tier), gs = goodsCount(), fs = Math.ceil(S.food / tune.ups), ws = Math.ceil(S.water / tune.ups);
+  const cap = capOf(S.tier), gs = goodsCount(), fs = Math.ceil(S.food / upsNow()), ws = Math.ceil(S.water / upsNow());
   ctx.save(); rr(x, y, w, h, h / 2); ctx.clip(); ctx.fillStyle = T.meter.track; ctx.fillRect(x, y, w, h);
   let px = x;
   [[gs, T.meter.goods], [fs, T.meter.food], [ws, T.meter.water]].forEach(([n, c]) => { const pw = w * Math.min(n, cap) / cap; ctx.fillStyle = c; ctx.fillRect(px, y, pw, h); px += pw; });
@@ -2818,6 +2833,20 @@ function itemFig(id, x, y) {
     ctx.beginPath(); ctx.moveTo(-14, 14); ctx.lineTo(-2, -18); ctx.lineTo(4, 14); ctx.closePath(); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
     ink(C.ink, 2.4); ctx.beginPath(); ctx.moveTo(8, 16); ctx.lineTo(14, -4); ctx.stroke();
     ctx.fillStyle = C.ink; ctx.fillRect(7, -10, 14, 7); }
+  else if (id === 'bigsail') { // a lateen sail on its long yard
+    ctx.beginPath(); ctx.moveTo(-16, 14); ctx.lineTo(14, -18); ctx.lineTo(10, 14); ctx.closePath(); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ink(C.ink, 2); ctx.beginPath(); ctx.moveTo(-18, 16); ctx.lineTo(16, -20); ctx.moveTo(10, 16); ctx.lineTo(10, -6); ctx.stroke(); }
+  else if (id === 'casks') { // a big cask, hoops and bung
+    ctx.beginPath(); ctx.ellipse(0, 0, 14, 17, 0, 0, 6.283); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-13, -8); ctx.lineTo(13, -8); ctx.moveTo(-13, 8); ctx.lineTo(13, 8); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, 6.283); ctx.fillStyle = C.ink; ctx.fill(); }
+  else if (id === 'bow') { // a recurved bow with its string and an arrow
+    const limb = () => { ctx.beginPath(); ctx.moveTo(-6, -18); ctx.quadraticCurveTo(10, -10, 4, 0); ctx.quadraticCurveTo(10, 10, -6, 18); ctx.stroke(); };
+    ink(C.ink, 6); limb(); ink(C.lane, 3.5); limb(); // a pale limb outlined in ink, to read on the dark sheet
+    ink(C.lane, 1.5); ctx.beginPath(); ctx.moveTo(-6, -18); ctx.lineTo(-6, 18); ctx.moveTo(-16, 0); ctx.lineTo(14, 0); ctx.stroke(); }
+  else if (id === 'scales') { // a merchant's balance, pale lines to read on the dark sheet
+    ink(C.lane, 2); ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(0, 14); ctx.moveTo(-10, 14); ctx.lineTo(10, 14); ctx.moveTo(-14, -10); ctx.lineTo(14, -10); ctx.stroke();
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 14, -10); ctx.lineTo(s * 18, 2); ctx.lineTo(s * 10, 2); ctx.closePath(); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke(); } }
   else { // the medicine chest
     rr(-16, -12, 32, 26, 3); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
     ctx.fillStyle = C.danger; ctx.fillRect(-3, -7, 6, 16); ctx.fillRect(-8, -2, 16, 6);
@@ -2828,9 +2857,11 @@ function itemFig(id, x, y) {
 function drawShop(x0, y0, t) {
   // after play ("too much text"): the shop's rule sits behind the ⓘ beside the panel's title
   infoDot('shopGear', x0 + 312, y0 - 20, say('shopGear'));
-  // one card a piece of gear, stacked down the sheet
-  GEAR.forEach((g, i) => {
-    const x = x0, y = y0 - 2 + i * 55, own = has(g.id), here = g.ports.includes(S.loc), c = gearPrice(g.id);
+  // one card a piece of gear this port sells, stacked down the sheet (after play: each port its own)
+  const list = gearHere(S.loc);
+  if (!list.length) text(say('shopNone'), x0, y0 + 20, 12, t.soft, 'left', SANS, 400, 322);
+  list.forEach((g, i) => {
+    const x = x0, y = y0 - 2 + i * 55, own = has(g.id), here = true, c = gearPrice(g.id);
     rr(x, y, 322, 51, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !own) { ink(T.accent, 1); ctx.stroke(); }
     ctx.save(); ctx.translate(x + 22, y + 25); ctx.scale(0.7, 0.7); itemFig(g.id, 0, 0); ctx.restore();
     text(g.n, x + 44, y + 12, 12, own ? T.gain : t.text, 'left', SERIF, 700, 186);
@@ -3185,7 +3216,7 @@ const scenes = {
       [1, 2, 3].forEach((t, i) => { ship(150 + i * 200, 130, 1.3, t, false); text(say('figCaravel', { t }), 150 + i * 200, 200, 15, C.ink); });
       shield(960, 120, 1.3); text(say('figShield'), 960, 200, 15, C.ink);
       ROWS.forEach((r, i) => { const x = 50 + (i % 16) * 78, y = 262 + Math.floor(i / 16) * 92; icon(r, x, y, 1.7); text(GN[r], x, y + 40, 13, C.ink); });
-      GEAR.forEach((g, i) => { itemFig(g.id, 160 + i * 220, 630); text(g.n, 160 + i * 220, 672, 13, C.ink); });
+      GEAR.forEach((g, i) => { itemFig(g.id, 100 + i * 135, 630); text(g.n, 100 + i * 135, 672, 11, C.ink); });
       PK.slice(0, 4).forEach((p, i) => { glyph(p, 140 + i * 260, 500); text(PORTS[p].n, 140 + i * 260, 545, 15, C.ink); });
       compass(1160, 500, 44); text(say('figCompass'), 1160, 565, 15, C.ink);
       ctx.restore();

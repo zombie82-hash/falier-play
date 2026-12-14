@@ -411,6 +411,10 @@
 - { path: assets/goods/gear_chart.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
 - { path: assets/goods/gear_sails.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
 - { path: assets/goods/gear_medic.jpg, origin: ai, tool: "cell of gear_sheet.jpg, cut with sips", model: "unknown (Genspark image model)", date: 2026-12-13, ships: false }
+- { path: assets/goods/gear_bigsail.jpg, origin: ai, tool: "Genspark, made by the user (gear_bigsail.png, 1024 px) from art-prompts.md section 10; shrunk to 96 px jpg q85 with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: false }
+- { path: assets/goods/gear_casks.jpg, origin: ai, tool: "Genspark, made by the user (gear_casks.png, 1024 px) from art-prompts.md section 10; shrunk to 96 px jpg q85 with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: false }
+- { path: assets/goods/gear_bow.jpg, origin: ai, tool: "Genspark, made by the user (gear_bow.png, 1024 px) from art-prompts.md section 10; shrunk to 96 px jpg q85 with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: false }
+- { path: assets/goods/gear_scales.jpg, origin: ai, tool: "Genspark, made by the user (gear_scales.png, 1024 px) from art-prompts.md section 10; shrunk to 96 px jpg q85 with sips", model: "unknown (Genspark image model)", date: 2026-12-14, ships: false }
 - path: assets/music/ledger.m4a
   origin: ai
   tool: "Genspark music generation (made by the user from prompt 6, ledger, that Claude wrote); 06_Venice1502_Ledger_LoopMaster.wav shrunk to AAC 112 kbps with afconvert"
