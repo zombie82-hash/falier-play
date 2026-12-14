@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='a36d39f-1797260543'</script><script src="config.js?v=a36d39f-1797260543"></script>
-<script src="theme.js?v=a36d39f-1797260543"></script>
-<script src="ports.js?v=a36d39f-1797260543"></script>
-<script src="assets/world.js?v=a36d39f-1797260543"></script>
-<script src="assets/ports/list.js?v=a36d39f-1797260543"></script>
-<script src="assets/ships/ships.js?v=a36d39f-1797260543"></script>
-<script src="assets/icons/icons.js?v=a36d39f-1797260543"></script>
-<script src="assets/title/title.js?v=a36d39f-1797260543"></script>
-<script src="assets/crest/crest.js?v=a36d39f-1797260543"></script>
-<script src="assets/goods/goods.js?v=a36d39f-1797260543"></script>
-<script src="assets/goods/gear.js?v=a36d39f-1797260543"></script>
-<script src="assets/mapart.js?v=a36d39f-1797260543"></script>
-<script src="sea.js?v=a36d39f-1797260543"></script>
-<script src="lang/ko.js?v=a36d39f-1797260543"></script>
-<script src="lang/en.js?v=a36d39f-1797260543"></script>
+<script>window.BUILD='35e7892-1797289758'</script><script src="config.js?v=35e7892-1797289758"></script>
+<script src="theme.js?v=35e7892-1797289758"></script>
+<script src="ports.js?v=35e7892-1797289758"></script>
+<script src="assets/world.js?v=35e7892-1797289758"></script>
+<script src="assets/ports/list.js?v=35e7892-1797289758"></script>
+<script src="assets/ships/ships.js?v=35e7892-1797289758"></script>
+<script src="assets/icons/icons.js?v=35e7892-1797289758"></script>
+<script src="assets/title/title.js?v=35e7892-1797289758"></script>
+<script src="assets/crest/crest.js?v=35e7892-1797289758"></script>
+<script src="assets/goods/goods.js?v=35e7892-1797289758"></script>
+<script src="assets/goods/gear.js?v=35e7892-1797289758"></script>
+<script src="assets/mapart.js?v=35e7892-1797289758"></script>
+<script src="sea.js?v=35e7892-1797289758"></script>
+<script src="lang/ko.js?v=35e7892-1797289758"></script>
+<script src="lang/en.js?v=35e7892-1797289758"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -351,10 +351,24 @@ const d6 = () => 1 + Math.floor(rng() * 6);
  * then settle; a tap then hands over to `then(sum)` (sum = dice + bonus), which opens the result.
  */
 function rollDice(title, bonus, target, parts, then) {
-  const a = d6(), b = d6();
   const pic = S.modal && S.modal.pic; // the event's painting stays behind the dice
-  S.modal = { type: 'dice', title, a, b, bonus, target, parts, pic, t: 0, then: () => then(a + b + bonus) };
+  // after play ("widen what the dice do"): the faces are read when the card is closed, so a luck
+  // token can throw one again; then(sum, crit) gets 'hi' for double six, 'lo' for double one
+  const m = { type: 'dice', title, a: d6(), b: d6(), bonus, target, parts, pic, t: 0 };
+  m.then = () => then(m.a + m.b + bonus, diceCrit(m));
+  S.modal = m;
 }
+/** Double six is a great success, double one a disaster, whatever the target. */
+const diceCrit = m => (m.a === 6 && m.b === 6 ? 'hi' : m.a === 1 && m.b === 1 ? 'lo' : null);
+/** A luck token: the lower die is thrown again, once a throw. */
+function useLuck(m) {
+  if (S.luck <= 0 || m.lucky || m.t < tune.dice_roll_time) return;
+  S.luck--; m.lucky = true;
+  if (m.a <= m.b) m.a = d6(); else m.b = d6();
+  m.t = tune.dice_roll_time * 0.45; // a short tumble again
+}
+/** A luck token gained (the ledger's chapters, a good year, the dolphins), up to luck_max. */
+function gainLuck(n = 1) { const was = S.luck; S.luck = Math.min(tune.luck_max, S.luck + n); return S.luck - was; }
 function addCredit(n) { const was = S.credit; S.credit = clamp(S.credit + n, 0, 100); return S.credit - was; }
 const intelCost = () => Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost));
 const PORTRAIT = {}; // small pictures, loaded once each, by file
@@ -401,7 +415,8 @@ function reset() {
     con: null, q1: null, ladyPlus: 0, veil: 0, betrayed: 0, burned: [], betraySure: false,
     // after 28: the era (whispered, struck, heard per event), errands Q2 and Q4, waiting cards, the captain's rank
     era: {}, q2: null, q4: null, qL: null, qG: null, qT: null, qM: null, guildPlus: 0, parcel: null, pass: null, invest: null, peLast: null,
-    lg: { done: {}, best: 0, storms: 0, saved: 0, invWin: 0, small: 0, hl: 0, council: 0 }, // the family ledger feeCut: {}, queue: [],
+    lg: { done: {}, best: 0, storms: 0, saved: 0, invWin: 0, small: 0, hl: 0, council: 0 }, // the family ledger
+    luck: tune.luck_start, hg: null, // luck tokens for the dice; today's haggle at the market feeCut: {}, queue: [],
     xp: 0, rank: 1, pts: 0, skill: { haggle: 0, route: 0, lead: 0 },
   };
   for (const g of GOODS) { S.hold[g] = 0; S.cost[g] = 0; }
@@ -798,13 +813,31 @@ function quote(p, g, delta) {
  * are entrusted; a sale sells the entrusted units first, and their price goes back to the purse.
  * Per good: total, pu/pc (units and cost paid from the purse), eu/er (entrusted units sold and their price), dem.
  */
+/** Today's haggle at this port: the share off buying and on selling (negative after a bad throw). */
+const haggleNow = () => (S.hg && S.hg.loc === S.loc && S.hg.day === S.day ? S.hg.m : 0);
+const haggledToday = () => !!(S.hg && S.hg.loc === S.loc && S.hg.day === S.day);
+/**
+ * After play ("widen what the dice do"): once a day at a market, a throw to haggle, helped by the
+ * network there; made, today's trades here are haggle_good better; double six haggle_crit;
+ * missed, nothing; double one, the merchants are put out and it is worse by haggle_bad. No action.
+ */
+function haggle() {
+  if (S.mode !== 'port' || S.modal || haggledToday()) return;
+  const n = trustLv(S.loc), loc = S.loc, day = S.day;
+  rollDice(say('hgT'), n, tune.haggle_t, n ? [['hgNet', n]] : [], (sum, crit) => {
+    const m = crit === 'hi' ? tune.haggle_crit : crit === 'lo' ? -tune.haggle_bad : sum >= tune.haggle_t ? tune.haggle_good : 0;
+    S.hg = { loc, day, m };
+    const key = crit === 'hi' ? 'hgCritHi' : crit === 'lo' ? 'hgCritLo' : m > 0 ? 'hgOk' : 'hgNo';
+    S.modal = { type: 'result', title: say('hgT'), lines: [say(key, { p: Math.round(Math.abs(m) * 100) })] };
+  });
+}
 function tradeSplit() {
   const c = S.con, loc = S.loc, out = {}; let purse = c ? c.purse : 0;
   for (const g of GOODS) {
     const d = S.pend[g]; if (!d) continue;
     const n = Math.abs(d), ok = c && (!c.goods || c.goods.includes(g)), ent = d < 0 ? Math.min(n, heldOf(g)) : 0;
     const r = { total: 0, pu: 0, pc: 0, eu: 0, er: 0, dem: S.dem[loc][g] };
-    const hg = tune.skill_haggle * skillOf('haggle'); // the captain's haggling: buy cheaper, sell dearer
+    const hg = tune.skill_haggle * skillOf('haggle') + haggleNow(); // the captain's haggling, and today's throw: buy cheaper, sell dearer
     for (let i = 0; i < n; i++) {
       const u = Math.max(1, Math.round(priceAt(loc, g, r.dem) * (d > 0 ? 1 - hg : 1 + hg))); r.total += u;
       if (d > 0 && ok && purse >= u) { purse -= u; r.pu++; r.pc += u; }
@@ -1018,7 +1051,8 @@ function ledgerCheck() {
     if (!left && S.lg.hl < ch) {
       S.lg.hl = ch; const h = HEIRLOOMS[ch - 1];
       if (h === 'letter') S.guildPlus += tune.hl_letter_limit;
-      S.queue.push({ k: 'msg', win: true, pic: 'chapter_' + ch, title: say('lgChT', { n: ch, t: say('lgCh' + ch) }), lines: [say('lgChStory' + ch), say('hlGot', { h: say('hl_' + h), what: hlWhat(h) })] });
+      const lk = gainLuck(tune.luck_chapter);
+      S.queue.push({ k: 'msg', win: true, pic: 'chapter_' + ch, title: say('lgChT', { n: ch, t: say('lgCh' + ch) }), lines: [say('lgChStory' + ch), say('hlGot', { h: say('hl_' + h), what: hlWhat(h) }), ...(lk ? [say('luckGot', { n: lk, m: S.luck })] : [])] });
     }
     logLine(say('lgDoneT') + ' · ' + say('lg_' + g.id, { n: fmt(lgNeed(g)) }));
   }
@@ -1034,7 +1068,7 @@ function councilDay() {
   if (!S.lg || S.day <= 0 || S.day % tune.council_days) return;
   const n = Object.values(S.lg.done).filter(d => d > S.lg.council).length; S.lg.council = S.day;
   const lines = [say('councilN', { n, y: 1502 + Math.floor((2 + S.day / 30) / 12) - 1 })];
-  if (n >= tune.council_need) { S.cash += tune.council_cash; S.led.profit += tune.council_cash; const k = addCredit(tune.council_credit); lines.push(say('councilGood', { c: fmt(tune.council_cash), k })); }
+  if (n >= tune.council_need) { S.cash += tune.council_cash; S.led.profit += tune.council_cash; const k = addCredit(tune.council_credit); lines.push(say('councilGood', { c: fmt(tune.council_cash), k })); const lk = gainLuck(1); if (lk) lines.push(say('luckGot', { n: lk, m: S.luck })); }
   else lines.push(say('councilSoft', { n: tune.council_need }));
   const g = lgShown()[0]; if (g) lines.push(say('councilNext', { goal: say('lg_' + g.id, { n: fmt(lgNeed(g)) }) }));
   S.queue.push({ k: 'msg', win: n >= tune.council_need, title: say('councilT'), lines });
@@ -1555,7 +1589,8 @@ function portEvent(kind) {
     const his = d6() + d6();
     const bet = b => () => {
       if (S.cash < b) { S.toast = { text: say('qLNoCash', { c: fmt(b) }), t: 4 }; return; }
-      rollDice(say('peGambleT'), 0, his + 1, [], sum => {
+      rollDice(say('peGambleT'), 0, his + 1, [], (sum, crit) => {
+        if (crit === 'hi') { S.cash += 2 * b; S.led.profit += 2 * b; return res('peGambleT', [say('peGambleCrit', { c: fmt(2 * b) })]); } // double six pays double
         if (sum > his) { S.cash += b; S.led.profit += b; return res('peGambleT', [say('peGambleWon', { a: sum, b: his, c: fmt(b) })]); }
         S.cash -= b; S.led.spend += b; res('peGambleT', [say('peGambleLost', { a: sum, b: his, c: fmt(b) })]);
       });
@@ -1677,13 +1712,19 @@ function triggerEvent(forced) {
     const why = say('fightWhy', { t: fo.target, parts: fo.parts.map(([k, p]) => say(k, { p })).join('') || say('fightNone') });
     const hurt = n => { S.dur -= n; return S.dur <= 0; };
     ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, pct: Math.round(pf * 100), fight: Math.round(fo.p * 100) }), why, choices: [
-      { label: say('flee'), note: say('fleeNote', { t: ft, pct: Math.round(pf * 100), loss: Math.round(pl * 100), cl: clp }) + (fb ? say('fleeBowNote', { p: fb }) : ''), fn: () => rollDice(say('flee'), fb, ft, fb ? [['fleeBow', fb]] : [], sum => {
-        if (sum >= ft) return done(say('fledT'), [say('fled')]);
-        done(say('caughtT'), [say('caught'), ...cargoLoss(pl), ...coin()]); }) },
-      { label: say('fight'), note: say('fightNote', { t: fo.target, b: fo.bonus, pct: Math.round(fo.p * 100), loss: Math.round(pl * 100), cl: clp }), fight: true, fn: () => rollDice(say('fight'), fo.bonus, fo.target, fo.parts, sum => {
-        // five ways it can go, by how far the throw passed or missed the target
-        const m = sum - fo.target, lines = [];
+      { label: say('flee'), note: say('fleeNote', { t: ft, pct: Math.round(pf * 100), loss: Math.round(pl * 100), cl: clp }) + (fb ? say('fleeBowNote', { p: fb }) : ''), fn: () => rollDice(say('flee'), fb, ft, fb ? [['fleeBow', fb]] : [], (sum, crit) => {
+        // double six: away so cleanly the wind holds behind us; double one: caught with a rammed hull
+        if (crit === 'hi') { v.boost = S.day + 1; return done(say('fledT'), [say('fled'), say('fleeCritHi', { p: Math.round(tune.fair_boost * 100) })]); }
+        if (sum >= ft && crit !== 'lo') return done(say('fledT'), [say('fled')]);
+        const lines = [say('caught'), ...cargoLoss(pl), ...coin()];
+        if (crit === 'lo') { lines.push(say('fleeCritLo', { n: tune.crit_hull })); if (hurt(tune.crit_hull)) return done(say('wreckT'), [...lines, ...halfWreck()]); }
+        done(say('caughtT'), lines); }) },
+      { label: say('fight'), note: say('fightNote', { t: fo.target, b: fo.bonus, pct: Math.round(fo.p * 100), loss: Math.round(pl * 100), cl: clp }), fight: true, fn: () => rollDice(say('fight'), fo.bonus, fo.target, fo.parts, (sum, crit) => {
+        // five ways it can go, by how far the throw passed or missed the target;
+        // double six is a rout whatever the target, double one a crushing that costs a sailor too
+        const m = crit === 'hi' ? 99 : crit === 'lo' ? -99 : sum - fo.target, lines = [];
         let title, dmg;
+        if (crit === 'lo' && S.crew > 1) { S.crew--; lines.push(say('fightCritLo')); }
         if (m >= tune.dice_rout) { title = 'routT'; dmg = 0; S.cash += tune.pirate_loot; S.led.profit += tune.pirate_loot; lines.push(say('rout', { c: fmt(tune.pirate_loot) })); }
         else if (m >= 1) { title = 'foughtT'; dmg = 1; lines.push(say('fought')); }
         else if (m === 0) { title = 'narrowT'; dmg = 2; lines.push(say('narrow')); }
@@ -1699,11 +1740,20 @@ function triggerEvent(forced) {
     const sails = has('sails'), cut = (sails ? tune.sails_cut : 0) + (hlHas('compass') ? tune.hl_compass_cut : 0); // the grandfather's compass (ledger heirloom)
     const d1 = Math.max(0, tune.storm_dur - cut), hd = Math.max(0, 1 - cut), dl = delay(2);
     const notes = [sails && helps('sails'), has('compass') && helps('compass')].filter(Boolean).join(' ');
+    const sk = Math.floor(skillOf('route') / tune.storm_skill_per), tired = S.fatigue >= tune.storm_tired ? 1 : 0, dOk = Math.max(0, d1 - tune.storm_ok_cut);
+    const st = { t: tune.storm_t, b: sk - tired, parts: [...(sk ? [['stormSkill', sk]] : []), ...(tired ? [['stormTired', tired]] : [])] };
     ev = { title: say('stormT'), body: say('storm', { half: notes }), choices: [
-      { label: say('stormRun'), note: say('stormRunNote', { d: d1 }), fn: () => {
-        S.dur -= d1; S.lg.storms++;
-        if (S.dur <= 0) return done(say('wreckT'), [...halfWreck(), ...msStorm()]);
-        done(say('stormRanT'), [say('stormRan', { d: d1, dur: S.dur, max: durMax(S.tier) }), ...msStorm()]); } },
+      // after play ("widen what the dice do"): running the storm is a throw of seamanship: made, the
+      // hull takes less; missed, the full blow; double six, through it with a day's fair wind; double one, worse
+      { label: say('stormRun'), note: say('stormRunDice', { t: st.t, pct: Math.round(diceOdds(st.t - st.b) * 100), ok: dOk, d: d1 }), fight: true, fn: () => rollDice(say('stormRun'), st.b, st.t, st.parts, (sum, crit) => {
+        S.lg.storms++;
+        const n = crit === 'hi' ? 0 : crit === 'lo' ? d1 + tune.crit_hull : sum >= st.t ? dOk : d1;
+        S.dur -= n;
+        const lines = [say(crit === 'hi' ? 'stormCritHi' : crit === 'lo' ? 'stormCritLo' : sum >= st.t ? 'stormRanOk' : 'stormRanBad')];
+        if (crit === 'hi') v.boost = S.day + 1;
+        if (S.dur <= 0) return done(say('wreckT'), [...lines, ...halfWreck(), ...msStorm()]);
+        if (n) lines.push(say('stormRan', { d: n, dur: S.dur, max: durMax(S.tier) }));
+        done(say('stormRanT'), [...lines, ...msStorm()]); }) },
       { label: say('stormHide'), note: say(hd ? 'stormHideNote' : 'stormHideNote0', { d: dl }), fn: () => {
         S.dur -= hd;
         if (S.dur <= 0) return done(say('wreckT'), [...halfWreck(), ...msStorm()]);
@@ -1823,8 +1873,9 @@ function goodEvent(force) {
         v.boost = S.day + tune.fair_days; S.modal = null; S.toast = { text: say('gWindDone', { d: tune.fair_days }), t: 4 }; } }] };
   } else {
     ev = { title: say('gDolphT'), body: say('gDolph'), choices: [
-      { label: say('gDolphTake'), note: say('gDolphNote', { f: tune.dolphin_rest }), fight: true, fn: () => {
-        S.fatigue = Math.max(0, S.fatigue - tune.dolphin_rest); done(say('gDolphT'), [say('gDolphDone', { f: tune.dolphin_rest })]); } }] };
+      { label: say('gDolphTake'), note: say('gDolphNote', { f: tune.dolphin_rest }) + (S.luck < tune.luck_max ? say('luckNote') : ''), fight: true, fn: () => {
+        S.fatigue = Math.max(0, S.fatigue - tune.dolphin_rest); const lk = gainLuck(1); // sailors read dolphins as good luck
+        done(say('gDolphT'), [say('gDolphDone', { f: tune.dolphin_rest }), ...(lk ? [say('luckGot', { n: lk, m: S.luck })] : [])]); } }] };
   }
   ev.who = 'npc_navigator'; ev.good = true;
   S.modal = { type: 'event', ev, pic: kind, intro: true };
@@ -2003,10 +2054,14 @@ function repay() {
   if (up) S.toast = { text: say('creditUp', { n: up }), t: 3 };
 }
 function upgrade() {
-  const c = S.tier === 1 ? tune.upgrade2 : tune.upgrade3;
+  const c = upgradeCost(), n = newHands();
   if (S.mode !== 'port' || S.tier >= 3 || S.cash < c) return;
-  S.cash -= c; S.tier++; S.dur = durMax(S.tier); S.toast = { text: say('shipBought', { ship: TIERN[S.tier - 1], cap: capOf(S.tier) }), t: 4 }; checkGate();
+  // after play ("the bigger ship left us short-handed"): the hands she needs are signed on with her
+  S.cash -= c; S.led.spend += n * tune.crew_hire_cost; S.tier++; S.dur = durMax(S.tier); S.crew += n;
+  S.toast = { text: say('shipBought', { ship: TIERN[S.tier - 1], cap: capOf(S.tier) }) + (n ? say('shipCrew', { n, m: crewMax(S.tier) }) : ''), t: 4 }; checkGate();
 }
+/** Sailors to sign on with the next ship, to fill her crew. */
+const newHands = () => Math.max(0, crewMax(S.tier + 1) - S.crew);
 /** Buy a piece of gear at a port that sells it; each is bought once and kept. */
 function buyGear(id) {
   const g = GEARK[id], c = gearPrice(id);
@@ -2860,6 +2915,10 @@ function marketRows() {
 function drawMarket(sx, sy, sw, sh, t) {
   text(say('market'), sx + 14, sy + 20, 17, t.text, 'left', SERIF);
   actionDots(sx + 14 + measure(say('market'), 17, SERIF, 800) + 14, sy + 21, t.soft);
+  // after play: the day's haggle, a throw of the dice; once thrown, what it got
+  const hx = sx + 14 + measure(say('market'), 17, SERIF, 800) + 14 + actionDotsW() + 12;
+  if (!haggledToday()) btn(hx, sy + 8, measure(say('hgBtn'), 12, SANS, 700) + 22, 24, say('hgBtn'), haggle, { size: 12 });
+  else { const m = haggleNow(); chip(m ? say('hgChip', { p: (m > 0 ? '+' : '−') + Math.round(Math.abs(m) * 100) }) : say('hgChip0'), hx, sy + 20, 11, m > 0 ? '#1C1712' : T.base.text, m > 0 ? TC.gilt : 'rgba(255,255,255,0.08)'); }
   const rows = marketRows(), R = 29, top = sy + 52, fit = Math.floor((sh - 52 - 60) / R);
   // more rows than fit: the list scrolls, and always shows the selected row
   S.sel.row = clamp(S.sel.row, 0, rows.length - 1);
@@ -2955,11 +3014,12 @@ function drawShipTab(x0, y0, t) {
     const c = upgradeCost(), gy = y0 + 190;
     ink(t.line, 1); ctx.beginPath(); ctx.moveTo(x0, gy); ctx.lineTo(x0 + CW, gy); ctx.stroke();
     text(say('growShip'), x0, gy + 18, 13, TC.gilt, 'left', SANS, 700);
+    if (newHands()) text(say('growCrew', { n: newHands(), m: crewMax(S.tier + 1), c: fmt(newHands() * tune.crew_hire_cost) }), x0 + measure(say('growShip'), 13, SANS, 700) + 10, gy + 18, 11, t.soft, 'left');
     shipPic(S.tier + 1, x0 + CW - 70, gy + 4, 70, 70);
     btn(x0, gy + 32, CW - 80, 34, say('upgradeBtn', { ship: TIERN[S.tier], c: fmt(c), cap: capOf(S.tier + 1) }), upgrade, { dis, on: !dis, size: 12 });
   }
 }
-const upgradeCost = () => (S.tier === 1 ? tune.upgrade2 : tune.upgrade3);
+const upgradeCost = () => (S.tier === 1 ? tune.upgrade2 : tune.upgrade3) + newHands() * tune.crew_hire_cost; // the ship and the hands she needs
 /** True once the next ship is within the cash: the shipyard shows it, and the shipwright says so. */
 const canGrow = () => S.tier < 3 && S.cash >= upgradeCost();
 /** One of the user's ship paintings (data URLs, ships.js), fitted into a box; the drawn ship until it loads. */
@@ -3339,13 +3399,26 @@ function drawDice(m) {
   const fa = done ? m.a : 1 + ((k * 5 + 2) % 6), fb = done ? m.b : 1 + ((k * 3 + 4) % 6);
   const rot = done ? 0 : Math.sin(m.t * 17) * 0.5;
   die(x + w / 2 - 44, y + 104, 58, fa, rot); die(x + w / 2 + 44, y + 104, 58, fb, -rot);
+  // after play: what adds to the throw comes in one by one while the dice tumble, as gilt chips
+  if (m.parts.length) {
+    const ch = m.parts.map(([kk, p]) => say(kk, { p }).replace(/^ \+ /, '').trim()), shown = done ? ch.length : Math.min(ch.length, Math.floor(m.t / (tune.dice_roll_time / (ch.length + 1))));
+    const ws = ch.map(s => measure(s, 11, SANS, 700) + 14), tot = ws.reduce((a, b) => a + b + 6, -6);
+    let cx = x + w / 2 - tot / 2;
+    for (let i = 0; i < shown; i++) { chip(ch[i], cx, y + 168, 11, '#1C1712', TC.gilt); cx += ws[i] + 6; }
+  }
   if (!done) return;
-  const sum = m.a + m.b + m.bonus, ok = sum >= m.target;
-  const line = m.bonus ? say('diceSum', { a: m.a, b: m.b, bo: m.bonus, s: sum }) : say('diceSum0', { a: m.a, b: m.b, s: sum });
-  text(line, x + w / 2, y + 152, 14, t.text, 'center', SANS, 700);
-  if (m.parts.length) text(m.parts.map(([kk, p]) => say(kk, { p })).join('').replace(/^ \+ /, ''), x + w / 2, y + 172, 11, t.soft, 'center', SANS, 400, w - 40);
-  text(say(ok ? 'diceMade' : 'diceMissed', { t: m.target }), x + w / 2, y + 196, 16, ok ? T.gain : T.danger, 'center', SANS, 800);
-  btn(x + w / 2 - 70, y + h - 44, 140, 34, say('cont'), () => m.then(), { on: true, size: 14 });
+  const sum = m.a + m.b + m.bonus, ok = sum >= m.target, crit = diceCrit(m);
+  const line = m.bonus > 0 ? say('diceSum', { a: m.a, b: m.b, bo: m.bonus, s: sum }) : m.bonus < 0 ? say('diceSumNeg', { a: m.a, b: m.b, bo: -m.bonus, s: sum }) : say('diceSum0', { a: m.a, b: m.b, s: sum });
+  text(line, x + w / 2, y + 148, 14, t.text, 'center', SANS, 700);
+  // double six, double one, or one short of the target
+  const verdict = crit === 'hi' ? say('diceCritHi') : crit === 'lo' ? say('diceCritLo') : ok ? say('diceMade', { t: m.target }) : sum === m.target - 1 ? say('diceClose') : say('diceMissed', { t: m.target });
+  const vc = crit === 'hi' ? TC.gilt : crit === 'lo' ? T.danger : ok ? T.gain : T.danger;
+  text(verdict, x + w / 2, y + 196, crit ? 20 : 16, vc, 'center', SERIF, 800);
+  // a luck token: throw the lower die again, once, while the throw has missed
+  const canLuck = !ok && !m.lucky && S.luck > 0;
+  if (canLuck) btn(x + 16, y + h - 44, 170, 34, say('luckBtn', { n: S.luck }), () => useLuck(m), { size: 12 });
+  else if (S.luck > 0 || m.lucky) text(say('luckLeft', { n: S.luck }), x + 20, y + h - 26, 11, t.soft, 'left');
+  btn(x + w - 156, y + h - 44, 140, 34, say('cont'), () => m.then(), { on: true, size: 14 });
 }
 /** Opens the captain's status (tapped on the top bar's captain line). */
 function openStatus() { if (!S.modal && !S.ending) S.modal = { type: 'status' }; }
@@ -3635,7 +3708,7 @@ const scenes = {
       if (S.modal) {
         const m = S.modal;
         if (m.intro) { if (pressed('Space') || pressed('Enter')) m.intro = false; return; }
-        if (m.type === 'dice') { m.t += dt; if (m.t >= tune.dice_roll_time && (pressed('Space') || pressed('Enter'))) m.then(); return; }
+        if (m.type === 'dice') { m.t += dt; if (pressed('KeyL')) useLuck(m); if (m.t >= tune.dice_roll_time && (pressed('Space') || pressed('Enter'))) m.then(); return; }
         if (m.type === 'event') m.ev.choices.forEach((c, i) => { if (pressed('Digit' + (i + 1))) c.fn(); });
         else if (pressed('Space') || pressed('Enter')) modalNext();
         return;

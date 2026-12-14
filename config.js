@@ -368,6 +368,19 @@ window.CONFIG = {
   dice_archers: K(1, 0, 3, 1),             // crossbowmen aboard
   dice_sword: K(1, 0, 3, 1),               // Carlo's trait, the family sword
   dice_lead_per: K(2, 1, 5, 1),            // every this many points of leading: +1 to the fight roll
+  // after play ("widen what the dice do"): doubles, luck tokens, the storm's throw, the market's haggle
+  crit_hull: K(1, 0, 3, 1),                // double one: hull lost on top (a rammed run, a storm)
+  luck_start: K(1, 0, 3, 1),               // luck tokens at the start: one throw of the lower die again
+  luck_max: K(3, 1, 9, 1),                 // at most this many kept
+  luck_chapter: K(1, 0, 3, 1),             // gained for each ledger chapter done (also: a good year, the dolphins)
+  storm_t: K(7, 2, 12, 1),                 // running a storm: the throw to make
+  storm_skill_per: K(2, 1, 5, 1),          // +1 for each this many points of the route skill
+  storm_tired: K(60, 0, 100, 5),           // fatigue from which the throw is −1
+  storm_ok_cut: K(2, 0, 5, 1),             // made: the hull takes this much less
+  haggle_t: K(8, 2, 12, 1),                // the market haggle: the throw to make (+ network level there)
+  haggle_good: K(0.05, 0, 0.2, 0.01),      // made: buy this much cheaper and sell this much dearer, today here
+  haggle_crit: K(0.1, 0, 0.3, 0.01),       // double six
+  haggle_bad: K(0.03, 0, 0.2, 0.01),       // double one: this much worse instead
   dice_rout: K(3, 1, 6, 1),                // beat the target by this much: a rout, and loot
   pirate_loot: K(150, 0, 1000, 10),        // ducats salvaged from a routed pirate's cargo
   dice_roll_time: K(0.9, 0.2, 3, 0.1),     // seconds the dice tumble before they settle
