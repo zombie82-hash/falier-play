@@ -15,26 +15,26 @@
   @font-face { font-family: FalierSerif; font-weight: 700; src: url(vendor/fonts/FalierSerif-Bold.woff2) format('woff2'); }
   @font-face { font-family: FalierSerif; font-weight: 800; src: url(vendor/fonts/FalierSerif-ExtraBold.woff2) format('woff2'); }
   html, body { margin: 0; height: 100%; background: #241E1A; overflow: hidden; touch-action: manipulation; }
-  canvas { display: block; margin: 0 auto; }
+  canvas { display: block; margin: 0 auto; touch-action: none; } /* the game takes drags and pinches, not the page */
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='2488451-1797329319'</script><script src="config.js?v=2488451-1797329319"></script>
-<script src="theme.js?v=2488451-1797329319"></script>
-<script src="ports.js?v=2488451-1797329319"></script>
-<script src="assets/world.js?v=2488451-1797329319"></script>
-<script src="assets/ports/list.js?v=2488451-1797329319"></script>
-<script src="assets/ships/ships.js?v=2488451-1797329319"></script>
-<script src="assets/icons/icons.js?v=2488451-1797329319"></script>
-<script src="assets/title/title.js?v=2488451-1797329319"></script>
-<script src="assets/crest/crest.js?v=2488451-1797329319"></script>
-<script src="assets/goods/goods.js?v=2488451-1797329319"></script>
-<script src="assets/goods/gear.js?v=2488451-1797329319"></script>
-<script src="assets/mapart.js?v=2488451-1797329319"></script>
-<script src="sea.js?v=2488451-1797329319"></script>
-<script src="lang/ko.js?v=2488451-1797329319"></script>
-<script src="lang/en.js?v=2488451-1797329319"></script>
+<script>window.BUILD='507eb57-1797330744'</script><script src="config.js?v=507eb57-1797330744"></script>
+<script src="theme.js?v=507eb57-1797330744"></script>
+<script src="ports.js?v=507eb57-1797330744"></script>
+<script src="assets/world.js?v=507eb57-1797330744"></script>
+<script src="assets/ports/list.js?v=507eb57-1797330744"></script>
+<script src="assets/ships/ships.js?v=507eb57-1797330744"></script>
+<script src="assets/icons/icons.js?v=507eb57-1797330744"></script>
+<script src="assets/title/title.js?v=507eb57-1797330744"></script>
+<script src="assets/crest/crest.js?v=507eb57-1797330744"></script>
+<script src="assets/goods/goods.js?v=507eb57-1797330744"></script>
+<script src="assets/goods/gear.js?v=507eb57-1797330744"></script>
+<script src="assets/mapart.js?v=507eb57-1797330744"></script>
+<script src="sea.js?v=507eb57-1797330744"></script>
+<script src="lang/ko.js?v=507eb57-1797330744"></script>
+<script src="lang/en.js?v=507eb57-1797330744"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -199,14 +199,69 @@ function toLogical(e) {
   const r = canvas.getBoundingClientRect();
   return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
 }
-canvas.addEventListener('pointermove', e => { const p = toLogical(e); ui.mx = p.x; ui.my = p.y; });
+// after play ("on a phone, how does it move without keys?"): a finger off the buttons works the
+// chart. One finger drags the chart at port; a tap on the sea turns the ship that way; two fingers
+// pinch to zoom. A button held (the rudder) stands for its key while the finger stays on it.
+const touch = { pts: new Map(), held: new Map(), drag: null };
+canvas.addEventListener('pointermove', e => {
+  const p = toLogical(e); ui.mx = p.x; ui.my = p.y;
+  const q = touch.pts.get(e.pointerId); if (!q) return;
+  q.x = p.x; q.y = p.y;
+  if (touch.drag) touchMove();
+});
 canvas.addEventListener('pointerdown', e => {
   const p = toLogical(e); ui.mx = p.x; ui.my = p.y;
+  try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* an old browser */ }
   for (let i = ui.b.length - 1; i >= 0; i--) {
     const b = ui.b[i];
-    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { b.fn(); break; }
+    if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
+      if (b.hold) { down.add(b.hold); touch.held.set(e.pointerId, b.hold); } else b.fn();
+      return;
+    }
   }
+  if (!chartTouchable()) return;
+  touch.pts.set(e.pointerId, { x: p.x, y: p.y, x0: p.x, y0: p.y });
+  touchStart();
 });
+function touchEnd(e) {
+  const k = touch.held.get(e.pointerId); if (k) { down.delete(k); touch.held.delete(e.pointerId); }
+  const q = touch.pts.get(e.pointerId); if (!q) return;
+  touch.pts.delete(e.pointerId);
+  const d = touch.drag;
+  if (d && !d.moved && !d.pinched && e.type === 'pointerup') chartTap(q.x, q.y);
+  if (touch.pts.size) touchStart(); else touch.drag = null; // a lifted finger of two goes back to one
+}
+canvas.addEventListener('pointerup', touchEnd);
+canvas.addEventListener('pointercancel', touchEnd);
+// the mouse wheel zooms the chart too
+canvas.addEventListener('wheel', e => { if (!chartTouchable()) return; e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.25 : 1 / 1.25); }, { passive: false });
+/** The chart takes a finger only in play, with no card open, at sea or on the port's map. */
+const chartTouchable = () => scene === 'play' && typeof S !== 'undefined' && !S.modal && (S.mode === 'sail' || S.pick);
+function touchStart() {
+  const ps = [...touch.pts.values()], was = touch.drag;
+  touch.drag = { cx: cam.x, cy: cam.y, z0: S.zoom, moved: !!(was && was.moved), pinched: !!(was && was.pinched),
+    ax: ps[0].x, ay: ps[0].y, d0: ps.length > 1 ? Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) : 0 };
+}
+function touchMove() {
+  const ps = [...touch.pts.values()], d = touch.drag;
+  if (ps.length > 1 && d.d0 > 0) { // pinch
+    d.pinched = true;
+    S.zoom = clamp(d.z0 * Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) / d.d0, tune.zoom_min, tune.zoom_max);
+    return;
+  }
+  const dx = ps[0].x - d.ax, dy = ps[0].y - d.ay;
+  if (!d.moved && Math.hypot(dx, dy) < tune.touch_slop) return;
+  d.moved = true;
+  if (S.mode === 'sail') return; // at sea the view stays on the ship
+  cam.x = SEA.wrap(d.cx - dx / cam.z); cam.y = d.cy - dy / cam.z;
+}
+/** A tap on the sea: the ship turns toward it at its own rate, and the autopilot lets go. */
+function chartTap(sx, sy) {
+  if (S.mode !== 'sail' || !S.voy || sy < VY) return;
+  const v = S.voy, w = fromScr(sx, sy);
+  if (v.auto) setAuto(v, false);
+  v.aim = (bearing(v.x, v.y, w.x, w.y) + 360) % 360; v.aimFx = { x: w.x, y: w.y, t: 1 };
+}
 function btn(x, y, w, h, label, fn, o = {}) {
   const hov = !ui.block && !o.dis && ui.mx >= x && ui.mx <= x + w && ui.my >= y && ui.my <= y + h;
   const t = o.on ? T.buttonOn : T.button;
@@ -225,6 +280,11 @@ function btn(x, y, w, h, label, fn, o = {}) {
   if (!ui.block) ui.b.push({ x, y, w, h, fn });
 }
 function hitArea(x, y, w, h, fn) { if (!ui.block) ui.b.push({ x, y, w, h, fn }); }
+/** A button held down: it stands for a key (code) while the finger or mouse stays on it. */
+function holdBtn(x, y, w, h, label, code, o = {}) {
+  btn(x, y, w, h, label, () => {}, { ...o, on: down.has(code) });
+  const b = ui.b[ui.b.length - 1]; if (b && b.x === x && b.y === y) b.hold = code;
+}
 
 // ---- World data (after play: the world's ports, ports.js; the coast, assets/world.js) ------------
 const PORTS = {}; for (const p of PORTDATA) PORTS[p.id] = { ...p, n: (LANG.ports && LANG.ports[p.id]) || p.n };
@@ -526,20 +586,33 @@ function reset() {
 function logLine(s) { S.log.push(s); if (S.log.length > 5) S.log.shift(); }
 
 // ---- Save: after play, the voyage keeps itself between visits, and when a phone puts the game away ----
-const SAVE_KEY = 'falier.save.1';
-let SAVED = null, saveT = 0; // the save the title offers; time since the last autosave
-/** Writes the voyage to localStorage. Skipped while an event waits on its choice (its choices are
- *  functions, and skipping also keeps an event from being dodged by reloading) and after the end. */
+// after play ("세이브도 여러 개를 저장할 수 있게"): three slots. The first is the old single save's
+// own key, so a voyage saved before the slots came is slot 1 as it was. SLOT is the one in play.
+const SLOTS = 3, saveKey = i => 'falier.save.' + (i + 1);
+let SLOT = 0;
+try { SLOT = clamp(+localStorage.getItem('falier.slot') || 0, 0, SLOTS - 1); } catch (e) { /* private mode */ }
+const setSlot = i => { SLOT = i; try { localStorage.setItem('falier.slot', String(i)); } catch (e) { /* private mode */ } };
+let SAVED = null, saveT = 0; // the save the title offers (the slot last played); time since the last autosave
+/** Writes the voyage to its slot. Skipped while an event waits on its choice (its choices are
+ *  functions, and skipping also keeps an event from being dodged by reloading) and after the end.
+ *  A short summary rides along, for the slot list (which cannot rebuild the state to count it). */
 function saveGame() {
   if (!S || S.ending || (S.modal && S.modal.type === 'event')) return false;
   const { toast, gainFx, xpFx, fade, ...keep } = S;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, seed, S: keep })); return true; } catch (e) { return false; }
+  let sum = null; try { sum = { nw: Math.round(netWorth()), open: S.open, at: Date.now() }; } catch (e) { /* a half-built state */ }
+  try { localStorage.setItem(saveKey(SLOT), JSON.stringify({ v: 1, seed, S: keep, sum })); return true; } catch (e) { return false; }
 }
-/** The saved voyage, or null when there is none or it cannot be read. */
-function readSave() {
-  try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.v === 1 && d.S && PORTS[d.S.loc] ? d : null; } catch (e) { return null; }
+/** A slot's saved voyage, or null when there is none or it cannot be read. */
+function readSave(i = SLOT) {
+  try { const d = JSON.parse(localStorage.getItem(saveKey(i))); return d && d.v === 1 && d.S && PORTS[d.S.loc] ? d : null; } catch (e) { return null; }
 }
-function dropSave() { SAVED = null; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* private mode */ } }
+function dropSave(i = SLOT) { if (i === SLOT) SAVED = null; try { localStorage.removeItem(saveKey(i)); } catch (e) { /* private mode */ } }
+/** The title offers the slot last played, or else the first that holds a voyage. */
+function pickSaved() {
+  if (readSave(SLOT)) return readSave(SLOT);
+  for (let i = 0; i < SLOTS; i++) if (readSave(i)) { setSlot(i); return readSave(i); }
+  return null;
+}
 /** Puts a saved voyage back over a fresh state, so a key added since the save keeps its start value. */
 function loadGame(d) {
   reset(); const fresh = S;
@@ -555,9 +628,44 @@ function saveSummary(d) {
   const s = d.S, where = s.voy ? `${PORTS[s.voy.from].n} → ${PORTS[s.voy.to].n}` : PORTS[s.loc].n;
   return say('saveLine', { name: heroInfo(s.hero || 'carlo')[0], date: dateOf(s.day), port: where });
 }
-function continueGame() {
-  const d = readSave(); if (!d) { SAVED = null; return; }
-  loadGame(d); scene = 'play';
+function continueGame(i = SLOT) {
+  const d = readSave(i); if (!d) { SAVED = pickSaved(); return; }
+  setSlot(i); loadGame(d); scene = 'play';
+}
+// ---- The slot list: load, start anew, or wipe, each slot on its own row -----------------------
+let slotAsk = null; // { i, what: 'new' | 'drop' } while a slot waits on its second tap
+function toSlots() { slotAsk = null; scene = 'slots'; }
+/** A new voyage in slot i: the pick screen, then startGame writes to it. */
+function newIn(i) { setSlot(i); SAVED = null; slotAsk = null; toPick(); }
+function drawSlots() {
+  ui.b = []; frameBg(); ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H);
+  const x = SAFE + 40, w = W - 2 * SAFE - 80;
+  text(say('slotsT'), W / 2, 30, 18, C.paper, 'center', SERIF, 800);
+  for (let i = 0; i < SLOTS; i++) {
+    const d = readSave(i), y = 56 + i * 86, ask = slotAsk && slotAsk.i === i ? slotAsk.what : null;
+    rr(x, y, w, 76, 10); ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill(); ink(i === SLOT && d ? TC.gilt : T.button.line, i === SLOT && d ? 1.5 : 1); ctx.stroke();
+    text(say('slotN', { n: i + 1 }), x + 16, y + 22, 13, TC.gilt, 'left', SERIF, 800);
+    if (d) {
+      const s = d.S, where = s.voy ? `${PORTS[s.voy.from].n} → ${PORTS[s.voy.to].n}` : PORTS[s.loc].n;
+      text(`${heroInfo(s.hero || 'carlo')[0]} · ${dateOf(s.day)} · ${where}`, x + 16, y + 44, 12, T.base.text, 'left', SANS, 600, w - 330);
+      text(d.sum ? say('slotSum', { nw: fmt(d.sum.nw), ch: d.sum.open || 1 }) : say('slotOld'), x + 16, y + 62, 11, T.base.soft, 'left', SANS, 400, w - 330);
+      const bx = x + w - 310;
+      if (ask) { // the second tap, in red: a voyage is not wiped by one stray touch
+        text(say(ask === 'new' ? 'slotSureNew' : 'slotSureDrop'), bx, y + 20, 11, T.danger, 'left', SANS, 700, 300);
+        btn(bx, y + 32, 146, 34, say(ask === 'new' ? 'slotYesNew' : 'slotYesDrop'), () => ask === 'new' ? newIn(i) : (dropSave(i), slotAsk = null), { fill: T.danger, size: 12 });
+        btn(bx + 154, y + 32, 146, 34, say('slotNo'), () => { slotAsk = null; }, { size: 12 });
+      } else {
+        btn(bx, y + 21, 120, 34, say('slotLoad'), () => continueGame(i), { on: true, size: 13 });
+        btn(bx + 128, y + 21, 96, 34, say('newBtn'), () => { slotAsk = { i, what: 'new' }; }, { size: 12 });
+        btn(bx + 232, y + 21, 68, 34, say('slotDrop'), () => { slotAsk = { i, what: 'drop' }; }, { size: 12 });
+      }
+    } else {
+      text(say('slotEmpty'), x + 16, y + 50, 12, T.base.soft, 'left');
+      btn(x + w - 150, y + 21, 140, 34, say('newBtn'), () => newIn(i), { on: true, size: 13 });
+    }
+  }
+  btn(x, H - 50, 120, 36, say('pickBack'), () => { SAVED = pickSaved(); scene = 'title'; }, { size: 13 });
+  text(say('slotHow'), x + 136, H - 32, 10, T.base.soft, 'left', SANS, 400, w - 140);
 }
 /** The main title's painting (a data URL from assets/title/title.js, once the user's art is in), or null. */
 let TITLEIMG = null;
@@ -566,7 +674,7 @@ function titleArt() {
   if (!TITLEIMG) { TITLEIMG = new Image(); TITLEIMG.src = window.TITLE_PIC; }
   return TITLEIMG.complete && TITLEIMG.naturalWidth ? TITLEIMG : null;
 }
-function toTitle() { saveGame(); SAVED = readSave(); scene = 'title'; }
+function toTitle() { saveGame(); SAVED = pickSaved(); scene = 'title'; }
 // a phone may close the game at any moment once it is put away: save then, and pause
 function putAway() {
   if (scene !== 'play' && scene !== 'pause') return;
@@ -1661,7 +1769,12 @@ function setAuto(v, on) {
 function steer(v, dt) {
   const turn = (down.has('ArrowRight') || down.has('KeyD') ? 1 : 0) - (down.has('ArrowLeft') || down.has('KeyA') ? 1 : 0);
   if (turn && v.auto) setAuto(v, false);
-  if (v.auto && !v.anchor) autoHelm(v); else v.hd = (v.hd + turn * tune.turn_rate * dt + 360) % 360;
+  if (turn || v.auto) v.aim = null; // the rudder or the autopilot takes over from a tap
+  if (v.auto && !v.anchor) autoHelm(v);
+  else if (v.aim != null && !v.anchor) { // a tapped heading, reached at the ship's own rate of turn
+    const diff = ((v.aim - v.hd + 540) % 360) - 180, st = tune.turn_rate * dt;
+    if (Math.abs(diff) <= st) { v.hd = v.aim; v.aim = null; } else v.hd = (v.hd + Math.sign(diff) * st + 360) % 360;
+  } else v.hd = (v.hd + turn * tune.turn_rate * dt + 360) % 360;
   v.spd += (seaSpeed(v) - v.spd) * Math.min(1, dt * tune.accel);
   // km this step, turned into chart units at this latitude (Mercator: the same both ways)
   const u = v.spd / tune.day_seconds * dt / SEA.kmPerUnit(SEA.latOf(v.y)), r = v.hd * Math.PI / 180;
@@ -3251,6 +3364,12 @@ function drawMap() {
     if (v.wake.length) { const s = toScr(at.x, at.y); ctx.lineTo(s.x, s.y); } ctx.stroke(); ctx.setLineDash([]);
     const s = toScr(at.x, at.y);
     shipTop(s.x, s.y, v.hd, v.anchor ? 'none' : v.sail, 0.9);
+    // a tapped point on the sea: a ring that fades as the ship comes about
+    if (v.aimFx) {
+      v.aimFx.t -= 1 / 60; const a = toScr(v.aimFx.x, v.aimFx.y), k = Math.max(0, v.aimFx.t);
+      ctx.globalAlpha = k; ink(TC.route, 2); ctx.beginPath(); ctx.arc(a.x, a.y, 8 + (1 - k) * 14, 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1;
+      if (k <= 0) v.aimFx = null;
+    }
   } else { const s = toScr(PXY[S.loc].x, PXY[S.loc].y); shipTop(s.x - 12, s.y + 13, 200, 'none', 0.62); }
   ctx.restore();
   if (sea) destMarker();
@@ -4219,6 +4338,10 @@ function drawSeaHud() {
   btn(SAFE + 262, y, 50, h, say('sailFull'), () => { v.sail = 'full'; v.anchor = false; }, { on: v.sail === 'full' && !v.anchor, size: 13 });
   btn(SAFE + 314, y, 50, h, say('sailHalf'), () => { v.sail = 'half'; v.anchor = false; }, { on: v.sail === 'half' && !v.anchor, size: 13 });
   btn(SAFE + 372, y, 46, h, say('anchor'), () => { v.anchor = !v.anchor; }, { on: v.anchor, size: 14 });
+  // after play: the rudder for a finger, held like the arrow keys (a tap on the sea also turns her)
+  holdBtn(SAFE + 430, y, 44, h, '◀', 'ArrowLeft', { size: 15 });
+  holdBtn(SAFE + 478, y, 44, h, '▶', 'ArrowRight', { size: 15 });
+  infoDot('helmHow', SAFE + 536, y + h / 2, say('helmHow'));
   btn(W - 20 - 166, y, 40, h, '−', () => zoomBy(1 / 1.6), { size: 18 });
   btn(W - 20 - 122, y, 40, h, '+', () => zoomBy(1.6), { size: 18 });
   // the chart button pulls far out to pick another port, and back in to the ship
@@ -4521,32 +4644,38 @@ const scenes = {
       btn(SAFE + 102, 10, 96, 26, say(SFX.on ? 'sfxOn' : 'sfxOff'), sfxToggle, { on: SFX.on, size: 11 });
       Object.values(LANGS).forEach((L, i, all) => btn(W - SAFE - (all.length - i) * 70 + 6, 10, 64, 26, L.label,
         () => { if (L.code !== LANG.code) setLang(L.code); }, { on: L.code === LANG.code, size: 11 }));
-      if (SAVED) { // a saved voyage comes first; a new one goes to the pick screen, which warns
-        btn(cx - 170, 304, 160, 40, say('continueBtn'), continueGame, { on: true, size: 15 });
-        btn(cx + 10, 304, 160, 40, say('newBtn'), toPick, { size: 15 });
-        text(saveSummary(SAVED), cx, 360, 11, T.base.text, 'center', SANS, 400, 520);
+      if (SAVED) { // the slot last played comes first; the slot list holds the others and new voyages
+        btn(cx - 170, 304, 160, 40, say('continueBtn'), () => continueGame(), { on: true, size: 15 });
+        btn(cx + 10, 304, 160, 40, say('slotsBtn'), toSlots, { size: 15 });
+        text(say('slotN', { n: SLOT + 1 }) + ' · ' + saveSummary(SAVED), cx, 360, 11, T.base.text, 'center', SANS, 400, 560);
       } else {
         btn(cx - 90, 304, 180, 42, say('startBtn'), toPick, { on: true, size: 16 });
         text(say('titleHint'), cx, 362, 10, T.base.soft, 'center');
       }
     },
   },
+  // after play: the three save slots
+  slots: {
+    update() { if (pressed('Escape')) { SAVED = pickSaved(); scene = 'title'; } },
+    draw: drawSlots,
+  },
   // after play: pick the captain, Carlo (force) or Elena (trade)
   pick: {
     update() {
       if (pressed('ArrowLeft') || pressed('ArrowRight')) pickSel = pickSel === 'carlo' ? 'elena' : 'carlo';
       if (pressed('Enter')) startGame(pickSel);
-      if (pressed('Escape')) scene = 'title';
+      if (pressed('Escape')) { SAVED = pickSaved(); scene = 'title'; }
     },
     draw() {
       ui.b = []; frameBg(); ctx.fillStyle = T.backdrop; ctx.fillRect(0, 0, W, H);
       const cx = W / 2 + 20, cw = 330, gap = 18, y = 46, ht = 246;
       text(say('pickT'), cx, 28, 18, C.paper, 'center', SERIF, 800);
       HEROES.forEach((h, i) => heroCard(h, cx - cw - gap / 2 + i * (cw + gap), y, cw, ht));
-      btn(cx - cw - gap / 2, 310, 120, 38, say('pickBack'), () => { scene = 'title'; }, { size: 13 });
+      btn(cx - cw - gap / 2, 310, 120, 38, say('pickBack'), () => { SAVED = pickSaved(); scene = 'title'; }, { size: 13 });
       btn(cx - 110, 310, 220, 38, say('pickGo'), () => startGame(pickSel), { on: true, size: 15 });
-      // after play: the story's one line, moved here from the title
-      text(SAVED ? say('saveNew') : say('blurb'), cx, 368, 11, SAVED ? T.danger : T.base.soft, 'center', SANS, 400, 640);
+      // after play: the story's one line, moved here from the title; a slot about to be written over says so
+      const over = !!readSave(SLOT);
+      text(over ? say('saveNew', { n: SLOT + 1 }) : say('blurb'), cx, 368, 11, over ? T.danger : T.base.soft, 'center', SANS, 400, 640);
     },
   },
   play: {
@@ -4693,7 +4822,7 @@ window.game = {
 };
 
 reset();
-SAVED = readSave();
+SAVED = pickSaved();
 scene = params.get('scene') || 'title';
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();

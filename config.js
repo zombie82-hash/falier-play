@@ -359,6 +359,7 @@ window.CONFIG = {
   wind_run: K(1.2, 0.5, 2, 0.1),           // wind straight from behind (best is a quarter wind: wind_fair)
   sail_half: K(0.55, 0.2, 1, 0.05),        // speed with sails half set (full = 1)
   turn_rate: K(90, 30, 200, 5),            // degrees a second the helm turns the ship
+  touch_slop: K(10, 2, 40, 1),             // after play: a finger moved this far (logical px) drags instead of taps
   accel: K(1.5, 0.3, 5, 0.1),              // how fast speed follows sail and wind
   dock_km: K(30, 10, 120, 2),              // km from a port where the ship enters it
   ship_len: K(48, 20, 120, 2),             // the ship picture's length on screen at scale 1 (after play: pictures from above)
