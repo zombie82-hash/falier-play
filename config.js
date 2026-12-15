@@ -415,6 +415,45 @@ window.CONFIG = {
   dice_bow: K(1, 0, 3, 1),                 // ... added to the throw when running from pirates
   scales_price: K(550, 0, 5000, 50),       // a merchant's scales (Ragusa, Alexandria)
   scales_fee: K(0.01, 0, 0.05, 0.005),     // ... the sale fee less by this everywhere
+  // after play ("gear that grows with each chapter, in tiers, a list to collect"): slots by ship, and new pieces
+  gear_slots1: K(3, 1, 10, 1),             // pieces of gear a barca carries (the rest wait at home)
+  gear_slots2: K(4, 1, 10, 1),             // ... a galley
+  gear_slots3: K(5, 1, 10, 1),             // ... a carrack
+  glass_price: K(700, 0, 5000, 50),        // far-seeing glass (Venice): sails seen first
+  glass_dice: K(1, 0, 3, 1),               // ... added to the throw when running from pirates
+  pitch_price: K(300, 0, 5000, 50),        // a pitched hull (Ancona, Corfu)
+  pitch_cut: K(1, 0, 3, 1),                // ... storm hull damage less
+  lens_price: K(500, 0, 5000, 50),         // an appraiser's lens (Ragusa, Alexandria)
+  lens_fake: K(0.1, 0, 0.3, 0.01),         // ... a market treasure's chance of a fake less
+  sinker_price: K(250, 0, 5000, 50),       // a diver's lead (Candia, Tunis)
+  sinker_dive: K(1, 0, 3, 1),              // ... added to the dive throw at a wreck
+  astro_price: K(650, 0, 5000, 50),        // a mariner's astrolabe (Lisbon, Porto)
+  astro_cut: K(0.15, 0, 0.5, 0.05),        // ... days lost to drift and storm less, after the compass
+  verso_price: K(800, 0, 5000, 50),        // a swivel gun (Lisbon, Seville)
+  verso_dice: K(1, 0, 3, 1),               // ... added to the fight roll
+  saltmeat_price: K(350, 0, 5000, 50),     // salt meat barrels (Hamburg, Bremen, Amsterdam)
+  saltmeat_cut: K(0.2, 0, 0.5, 0.05),      // ... the crew eats this share less a day
+  pump_price: K(450, 0, 5000, 50),         // a bilge pump (London, Antwerp)
+  pump_cut: K(1, 0, 3, 1),                 // ... storm hull damage less
+  // after play: rare and legendary gear is found by rumour. Ask in a tavern (an action and a fee, once a
+  // call); a piece's fragments, once all heard, name the port that has it, and it is sold there.
+  gfrag_cost: K(60, 0, 500, 10),           // ducats for a round of drinks and questions
+  gfrag_p: K(0.4, 0, 1, 0.05),             // chance a fragment is heard ...
+  gfrag_know: K(0.2, 0, 0.5, 0.05),        // ... more by this at knowledge 100
+  gfrag_rare: K(3, 1, 10, 1),              // fragments to find a rare piece
+  gfrag_legend: K(5, 1, 10, 1),            // ... a legendary one
+  mail_price: K(1500, 0, 9000, 50),        // Milanese plate (rare, Genoa)
+  mail_dice: K(2, 0, 4, 1),                // ... added to the fight roll
+  pilot_price: K(1400, 0, 9000, 50),       // a Ragusan pilot's book (rare, Ragusa)
+  pilot_speed: K(0.08, 0, 0.3, 0.01),      // ... faster at sea by this share
+  icon_price: K(2500, 0, 9000, 50),        // the Cretan icon of Saint Nicholas (legendary, Candia)
+  icon_dice: K(2, 0, 4, 1),                // ... added to the storm throw
+  anchor2_price: K(1600, 0, 9000, 50),     // a double anchor (rare, Cadiz)
+  anchor2_cut: K(2, 0, 4, 1),              // ... storm hull damage less
+  hansa_price: K(1500, 0, 9000, 50),       // a Hanseatic pass (rare, Lubeck)
+  hansa_fee: K(0.01, 0, 0.05, 0.005),      // ... the sale fee less by this everywhere
+  padrao_price: K(3000, 0, 9000, 50),      // the Portuguese royal chart (legendary, Lisbon)
+  padrao_cut: K(0.3, 0, 0.6, 0.05),        // ... days lost to drift and storm less; it also shows a route's risks
   pirate_loss: K(0.4, 0, 1, 0.05),         // share of cargo lost when pirates win
   tribute_loss: K(0.25, 0, 1, 0.05),       // share of cargo paid as tribute
   flee_fair: K(0.65, 0, 1, 0.05),          // chance to outrun pirates, fair wind

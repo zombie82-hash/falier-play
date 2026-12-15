@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='5d6d9d2-1797327298'</script><script src="config.js?v=5d6d9d2-1797327298"></script>
-<script src="theme.js?v=5d6d9d2-1797327298"></script>
-<script src="ports.js?v=5d6d9d2-1797327298"></script>
-<script src="assets/world.js?v=5d6d9d2-1797327298"></script>
-<script src="assets/ports/list.js?v=5d6d9d2-1797327298"></script>
-<script src="assets/ships/ships.js?v=5d6d9d2-1797327298"></script>
-<script src="assets/icons/icons.js?v=5d6d9d2-1797327298"></script>
-<script src="assets/title/title.js?v=5d6d9d2-1797327298"></script>
-<script src="assets/crest/crest.js?v=5d6d9d2-1797327298"></script>
-<script src="assets/goods/goods.js?v=5d6d9d2-1797327298"></script>
-<script src="assets/goods/gear.js?v=5d6d9d2-1797327298"></script>
-<script src="assets/mapart.js?v=5d6d9d2-1797327298"></script>
-<script src="sea.js?v=5d6d9d2-1797327298"></script>
-<script src="lang/ko.js?v=5d6d9d2-1797327298"></script>
-<script src="lang/en.js?v=5d6d9d2-1797327298"></script>
+<script>window.BUILD='2488451-1797329319'</script><script src="config.js?v=2488451-1797329319"></script>
+<script src="theme.js?v=2488451-1797329319"></script>
+<script src="ports.js?v=2488451-1797329319"></script>
+<script src="assets/world.js?v=2488451-1797329319"></script>
+<script src="assets/ports/list.js?v=2488451-1797329319"></script>
+<script src="assets/ships/ships.js?v=2488451-1797329319"></script>
+<script src="assets/icons/icons.js?v=2488451-1797329319"></script>
+<script src="assets/title/title.js?v=2488451-1797329319"></script>
+<script src="assets/crest/crest.js?v=2488451-1797329319"></script>
+<script src="assets/goods/goods.js?v=2488451-1797329319"></script>
+<script src="assets/goods/gear.js?v=2488451-1797329319"></script>
+<script src="assets/mapart.js?v=2488451-1797329319"></script>
+<script src="sea.js?v=2488451-1797329319"></script>
+<script src="lang/ko.js?v=2488451-1797329319"></script>
+<script src="lang/en.js?v=2488451-1797329319"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -276,20 +276,89 @@ function regionAt(lon, lat) {
 }
 // Gear (spec v2.1, after play: luck items and navigators gave way to it). Giovanni's shop sells it at
 // a few ports each; bought once and kept. What each piece does and costs lives in config.js.
+// After play ("gear that grows with each chapter, in tiers, a list to collect"): each piece has a
+// tier (common, fine; rare and legend come by rumour) and a chapter (the sea it belongs to); a ship
+// carries only so many (gear_slots by ship), and the house's catalogue lists every piece.
 const GEAR = [
-  { id: 'arms', ports: ['venice', 'genoa', 'barcelona', 'istanbul'] },
-  { id: 'compass', ports: ['venice', 'genoa', 'lisbon'] },
-  { id: 'chart', ports: ['venice', 'ragusa', 'palermo', 'marseille'] },
-  { id: 'sails', ports: ['venice', 'ragusa', 'naples', 'candia', 'corfu'] },
-  { id: 'medic', ports: ['naples', 'ancona', 'alexandria', 'istanbul', 'tunis'] },
-  // after play ("each port sells different gear"): four pieces with a port's own colour
-  { id: 'bigsail', ports: ['marseille', 'barcelona'] },          // a great lateen sail: faster at sea
-  { id: 'casks', ports: ['candia', 'naples'] },                  // big casks: more food and water a slot
-  { id: 'bow', ports: ['istanbul', 'izmir', 'thessaloniki'] },   // a Turkish bow: better odds running
-  { id: 'scales', ports: ['ragusa', 'alexandria'] },             // a merchant's scales: a smaller sale fee
+  { id: 'arms', tier: 'common', ch: 1, ports: ['venice', 'genoa', 'barcelona', 'istanbul'] },
+  { id: 'compass', tier: 'common', ch: 1, ports: ['venice', 'genoa', 'lisbon'] },
+  { id: 'sails', tier: 'common', ch: 1, ports: ['venice', 'naples', 'candia', 'corfu'] },
+  { id: 'medic', tier: 'common', ch: 1, ports: ['naples', 'ancona', 'alexandria', 'istanbul', 'tunis'] },
+  { id: 'casks', tier: 'common', ch: 1, ports: ['candia', 'naples'] },                  // big casks: more food and water a slot
+  { id: 'pitch', tier: 'common', ch: 1, ports: ['ancona', 'corfu'] },                   // a pitched hull: less storm damage
+  { id: 'sinker', tier: 'common', ch: 1, ports: ['candia', 'tunis'] },                  // a diver's lead: better dives at a wreck
+  { id: 'chart', tier: 'fine', ch: 1, ports: ['venice', 'ragusa', 'palermo', 'marseille'] },
+  { id: 'bigsail', tier: 'fine', ch: 1, ports: ['marseille', 'barcelona'] },          // a great lateen sail: faster at sea
+  { id: 'bow', tier: 'fine', ch: 1, ports: ['istanbul', 'izmir', 'thessaloniki'] },   // a Turkish bow: better odds running
+  { id: 'scales', tier: 'fine', ch: 1, ports: ['ragusa', 'alexandria'] },             // a merchant's scales: a smaller sale fee
+  { id: 'glass', tier: 'fine', ch: 1, ports: ['venice'] },                            // far-seeing glass of Murano: sails seen first
+  { id: 'lens', tier: 'fine', ch: 1, ports: ['ragusa', 'alexandria'] },               // an appraiser's lens: fewer fakes bought
+  { id: 'saltmeat', tier: 'common', ch: 2, ports: ['hamburg', 'bremen', 'amsterdam'] }, // salt meat: the crew eats less
+  { id: 'pump', tier: 'common', ch: 2, ports: ['london', 'antwerp'] },                // a bilge pump: less storm damage
+  { id: 'astro', tier: 'fine', ch: 2, ports: ['lisbon', 'porto'] },                   // a mariner's astrolabe: fewer days lost
+  { id: 'verso', tier: 'fine', ch: 2, ports: ['lisbon', 'seville'] },                 // a swivel gun: better fights
+  // rare and legendary: in no shop; their rumour's fragments lead to the one port that has them (home)
+  { id: 'mail', tier: 'rare', ch: 1, ports: [], home: 'genoa' },       // Milanese plate: a better fight
+  { id: 'pilot', tier: 'rare', ch: 1, ports: [], home: 'ragusa' },     // a Ragusan pilot's book: faster at sea
+  { id: 'icon', tier: 'legend', ch: 1, ports: [], home: 'candia' },    // the Cretan icon of Saint Nicholas: storms
+  { id: 'anchor2', tier: 'rare', ch: 2, ports: [], home: 'cadiz' },    // a double anchor: less storm damage
+  { id: 'hansa', tier: 'rare', ch: 2, ports: [], home: 'lubeck' },     // a Hanseatic pass: a smaller sale fee
+  { id: 'padrao', tier: 'legend', ch: 2, ports: [], home: 'lisbon' },  // the Portuguese royal chart: risks shown, days saved
 ];
-/** The gear Giovanni's shop has in this port. */
-const gearHere = k => GEAR.filter(g => g.ports.includes(k));
+const GEAR_TIERS = ['common', 'fine', 'rare', 'legend'];
+/** The gear Giovanni's shop has in this port (its chapter's sea open). */
+const gearHere = k => GEAR.filter(g => g.ports.includes(k) && g.ch <= S.open);
+/** Gear slots on the ship now, and the pieces actually carried (owned and fitted, within the slots). */
+const gearSlots = () => tune['gear_slots' + clamp(S.tier, 1, 3)];
+const fitted = () => (S.fit || S.gear).slice(0, gearSlots());
+const owns = id => S.gear.includes(id);
+// ---- Rare gear by rumour (after play: "rare items found by gathering rumours") -------------------
+// In a tavern the captain can ask after rare things: an action and a round of drinks, once a call. At
+// the odds shown a fragment is heard of one rare or legendary piece of an open sea not yet found. The
+// first names it, the one before last its sea, the last the port that has it; there it is offered.
+const gfNeed = g => (g.tier === 'legend' ? tune.gfrag_legend : tune.gfrag_rare);
+const gfHave = id => (S.gfrag && S.gfrag[id]) || 0;
+const gfOdds = () => clamp(tune.gfrag_p + tune.gfrag_know * S.know / 100, 0, 1);
+/** The rare pieces whose rumour can still be heard: their sea open, not yet owned, not all fragments in. */
+const gfOpen = () => GEAR.filter(g => g.home && g.ch <= S.open && !owns(g.id) && gfHave(g.id) < gfNeed(g));
+const gfCall = () => `${S.voyCount}:${S.loc}`; // one round of questions a call at port
+function gfAsk() {
+  if (S.mode !== 'port' || S.actions <= 0 || S.cash < tune.gfrag_cost || S.gfAsked === gfCall() || !gfOpen().length) return;
+  S.cash -= tune.gfrag_cost; S.led.spend += tune.gfrag_cost; S.gfAsked = gfCall();
+  const heard = rng() < gfOdds(), pool = gfOpen(), g = heard ? pool[Math.floor(rng() * pool.length)] : null;
+  let line;
+  if (g) {
+    const n = (S.gfrag = S.gfrag || {})[g.id] = gfHave(g.id) + 1, m = gfNeed(g), v = { t: GEARK[g.id].n, n, m, sea: SEANAME[g.ch - 1], port: PORTS[g.home].n };
+    line = say(n >= m ? 'gfLast' : n === 1 ? 'gfFirst' : n === m - 1 ? 'gfSea' : 'gfMore', v);
+    if (n >= m) newsAdd(say('gfNews', v));
+  } else line = say('gfNothing');
+  S.modal = { type: 'result', win: !!g, title: say('gfT'), lines: [line] };
+  useAction();
+}
+/** At port: a rare piece whose last fragment named this port is offered. */
+function gfArrive(k) {
+  const g = GEAR.find(x => x.home === k && !owns(x.id) && gfHave(x.id) >= gfNeed(x));
+  if (g) { S.gfHere = g.id; S.queue.push({ k: 'gfFind' }); }
+}
+function gfCard() {
+  const g = GEARK[S.gfHere], c = gearPrice(g.id), v = { t: g.n, c: fmt(c), what: gearWhat(g.id), tier: say('tier_' + g.tier) };
+  return { type: 'event', ev: { who: 'npc_merchant', whoName: say('gfWho_' + g.id), good: true, title: say('gfFindT', v), body: say('gfFind_' + g.id, v), choices: [
+    { label: say('gfBuy', v), note: S.cash >= c ? say('gfBuyNote', v) : say('qLNoCash', { c: fmt(c) }), fight: true, fn: () => {
+      if (S.cash < c) { S.toast = { text: say('qLNoCash', { c: fmt(c) }), t: 4 }; return; }
+      S.cash -= c; S.led.spend += c; S.gear.push(g.id);
+      S.fit = fitted().slice(); const aboard = S.fit.length < gearSlots(); if (aboard) S.fit.push(g.id);
+      S.modal = { type: 'result', win: true, title: say('gfFindT', v), lines: [say('gearGot', { item: g.n, what: gearWhat(g.id) }) + (aboard ? '' : say('gearHome', { n: gearSlots() }))] };
+    } },
+    { label: say('qLater'), note: say('gfLaterNote'), fn: () => { S.modal = null; } }] } };
+}
+/** Puts a piece aboard or takes it off (at port only); a full ship must take one off first. */
+function toggleFit(id) {
+  if (S.mode !== 'port' || !owns(id)) return;
+  S.fit = fitted().slice();
+  if (S.fit.includes(id)) S.fit = S.fit.filter(x => x !== id);
+  else if (S.fit.length < gearSlots()) S.fit.push(id);
+  else S.toast = { text: say('gearFull', { n: gearSlots() }), t: 3 };
+}
 const GEARK = {};
 for (const g of GEAR) { [g.n, g.note] = LANG.gear[g.id]; GEARK[g.id] = g; }
 const gearPrice = id => tune[id + '_price'];
@@ -297,12 +366,16 @@ const gearPrice = id => tune[id + '_price'];
 const gearWhat = id => {
   const v = { arms: { p: tune.dice_arms }, sails: { d: tune.sails_cut }, compass: { d: Math.round(tune.compass_cut * 100) },
     bigsail: { d: Math.round(tune.bigsail_speed * 100) }, casks: { d: tune.ups + tune.casks_ups, u: tune.ups },
-    bow: { p: tune.dice_bow }, scales: { d: +(tune.scales_fee * 100).toFixed(1) } }[id] || {};
+    bow: { p: tune.dice_bow }, scales: { d: +(tune.scales_fee * 100).toFixed(1) },
+    glass: { p: tune.glass_dice }, pitch: { d: tune.pitch_cut }, lens: { d: Math.round(tune.lens_fake * 100) }, sinker: { p: tune.sinker_dive },
+    astro: { d: Math.round(tune.astro_cut * 100) }, verso: { p: tune.verso_dice }, saltmeat: { d: Math.round(tune.saltmeat_cut * 100) }, pump: { d: tune.pump_cut },
+    mail: { p: tune.mail_dice }, pilot: { d: Math.round(tune.pilot_speed * 100) }, icon: { p: tune.icon_dice }, anchor2: { d: tune.anchor2_cut },
+    hansa: { d: +(tune.hansa_fee * 100).toFixed(1) }, padrao: { d: Math.round(tune.padrao_cut * 100) } }[id] || {};
   return String(GEARK[id].note).replace(/\{(\w+)\}/g, (_, n) => v[n]);
 };
 /** Rations that fit in one hold slot: more with the big casks. */
-const upsNow = () => tune.ups + (S && S.gear && S.gear.includes('casks') ? tune.casks_ups : 0);
-const has = id => S.gear.includes(id);
+const upsNow = () => tune.ups + (S && S.gear && has('casks') ? tune.casks_ups : 0);
+const has = id => fitted().includes(id); // after play: only gear carried aboard does its work
 const isOpen = k => PORTS[k].tier <= S.open;
 const SEASN = LANG.seasons;
 const WINDFROM = ['W', 'NW', 'NE', 'E', 'SE', 'SW']; // index = direction the wind blows toward, 60 degrees apart from east
@@ -332,6 +405,8 @@ function fightOdds() {
   // after play: the fight is two dice plus these bonuses against the pirates' target
   const parts = [];
   if (has('arms')) parts.push(['fightArms', tune.dice_arms]);
+  if (has('verso')) parts.push(['fightVerso', tune.verso_dice]);
+  if (has('mail')) parts.push(['fightMail', tune.mail_dice]);
   if (S.voy && S.voy.archers) parts.push(['fightArchers', tune.dice_archers]);
   if (S.hero === 'carlo') parts.push(['fightSword', tune.dice_sword]);
   const lead = Math.floor((S.skill.lead || 0) / tune.dice_lead_per);
@@ -422,7 +497,7 @@ function reset() {
     day: 0, loc: 'venice', mode: 'port', tier: 1, fatigue: 0, cash: tune.start_cash, debt: tune.start_debt,
     dur: durMax(1), crew: crewMax(1), food: tune.start_food, water: tune.start_water,
     hold: {}, cost: {}, pend: {},
-    actions: tune.actions, wind: 1, voyCount: 0, deficits: 0, rescue: 0, gear: [], archers: false, rumors: [],
+    actions: tune.actions, wind: 1, voyCount: 0, deficits: 0, rescue: 0, gear: [], fit: [], gearSeen: {}, archers: false, rumors: [],
     credit: 0, know: 0, visited: ['venice'], repaid: 0, bill: 0, ins: false, borrowed: 0, bankPage: 0, passSure: false, letters: [], sentAt: {},
     dem: {}, noise: {}, known: {}, trust: {}, wx: {}, laneProfit: {}, lastLane: null, 
     open: 1, speed: 1, auto: true, zoom: tune.zoom_sea, pick: false,
@@ -915,7 +990,7 @@ function newsCard() {
 const pricesNow = p => { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); return pr; };
 function snap(p) { S.known[p] = { day: S.day, prices: pricesNow(p) }; }
 function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level) + (hlHas('letter') ? tune.hl_letter_trust : 0)); }
-const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0) - (has('scales') ? tune.scales_fee : 0) - (hlHas('seal') ? tune.hl_seal_fee : 0));
+const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0) - (has('scales') ? tune.scales_fee : 0) - (has('hansa') ? tune.hansa_fee : 0) - (hlHas('seal') ? tune.hl_seal_fee : 0));
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
 const slotsFor = (food, water) => Math.ceil(food / upsNow()) + Math.ceil(water / upsNow());
 const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
@@ -1375,10 +1450,11 @@ function drawLedger() {
   // after play: two pages, the house's goals and the errands
   const tw = measure(say('lgT'), 20, SERIF, 800), live = jobsMet().filter(e => e.s.st === 'on' || e.s.st === 'ready').length;
   // after play ("contracts and goals in one place"): the house's window: goals, errands, investors
-  [say('lgPgGoals'), say('lgPgJobs') + (live ? ` · ${live}` : ''), say('lgPgInv') + (S.con ? ' · 1' : '')].forEach((l, i) => btn(x + 36 + tw + i * 96, y + 11, 90, 30, l, () => { S.lgPage = i; }, { on: page === i, size: 13 }));
+  [say('lgPgGoals'), say('lgPgJobs') + (live ? ` · ${live}` : ''), say('lgPgInv') + (S.con ? ' · 1' : ''), say('lgPgGear')].forEach((l, i) => btn(x + 30 + tw + i * 92, y + 11, 86, 30, l, () => { S.lgPage = i; }, { on: page === i, size: 13 }));
   btn(x + w - 96, y + 10, 80, 30, say('close'), () => { S.modal = null; }, { on: true, size: 13 });
   if (page === 1) return drawJobs(x, y, w, h, t);
   if (page === 2) return drawContracts(x + 20, y + 62, t, w - 40);
+  if (page === 3) return drawCatalogue(x, y, w, h, t);
   text(ch <= 4 ? say('lgChT', { n: ch, t: say('lgCh' + ch) }) + ' · ' + say('lgCount', { n: all, m: LEDGER.length }) : say('lgAll'), x + 20, y + 62, 13, TC.gilt, 'left', SANS, 700);
   const shown = lgShown();
   if (!shown.length) text(S.open < 4 && lgChapter() > S.open ? say('lgWaitSea', { sea: SEANAME[S.open] }) : say('lgAll'), x + 20, y + 96, 13, t.soft, 'left', SANS, 400, w - 40);
@@ -1416,7 +1492,64 @@ function drawVeil(x, y, w, t) {
 }
 /** The line for a result card when a fold is lifted: the count, and the captain's few words. */
 const veilUp = () => say('veilUp', { n: Math.min(S.veil, VEIL.length), m: VEIL.length, cap: capName(), s: say('veilUpSay' + Math.min(S.veil, VEIL.length)) });
-/** Opens the house's window at a page: 0 goals, 1 errands, 2 investors. */
+// ---- The catalogue of gear (after play: "a list of everything, to collect") ---------------------
+const TIER_COL = { common: '#A89A86', fine: '#7FA7C9', rare: '#B48CD8', legend: '#E0B44C' };
+/** A piece is named once it has been seen in a shop (or owned); until then the catalogue shows a question mark. */
+const gearKnown = id => owns(id) || (S.gearSeen && S.gearSeen[id]) || gfHave(id) > 0 || (S.mode === 'port' && gearHere(S.loc).some(g => g.id === id));
+/** The ship's gear slots in a row: the pieces aboard, then the empty slots; a tap opens the catalogue. */
+function gearSlotRow(x, y, tap) {
+  const f = fitted(), n = gearSlots();
+  for (let i = 0; i < n; i++) {
+    const cx = x + i * 38;
+    if (f[i]) { ctx.save(); ctx.translate(cx, y); ctx.scale(0.62, 0.62); itemFig(f[i], 0, 0); ctx.restore(); }
+    else { rr(cx - 14, y - 14, 28, 28, 6); ink('rgba(255,255,255,0.25)', 1); ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  if (tap) hitArea(x - 18, y - 18, n * 38 + 4, 36, tap);
+}
+/** The catalogue page: every piece by chapter, its tier as its frame; the picked one told on the right. */
+function drawCatalogue(x, y, w, h, t) {
+  const own = GEAR.filter(g => owns(g.id)).length;
+  text(say('catCount', { n: own, m: GEAR.length, f: fitted().length, s: gearSlots() }), x + 20, y + 62, 13, TC.gilt, 'left', SANS, 700);
+  infoDot('catHow', x + 20 + measure(say('catCount', { n: own, m: GEAR.length, f: fitted().length, s: gearSlots() }), 13, SANS, 700) + 14, y + 62, say('catHow', { a: tune.gear_slots1, b: tune.gear_slots2, c: tune.gear_slots3 }));
+  const LW = 452, cs = 44;
+  if (!S.catSel) S.catSel = GEAR[0].id;
+  let gy = y + 84;
+  [...new Set(GEAR.map(g => g.ch))].forEach(ch => {
+    const list = GEAR.filter(g => g.ch === ch), open = ch <= S.open;
+    text(say('catCh', { n: ch, sea: SEANAME[ch - 1] }), x + 20, gy + 8, 11, open ? t.text : t.soft, 'left', SANS, 700);
+    gy += 18;
+    list.forEach((g, i) => {
+      const cx = x + 20 + (i % 10) * cs, cy = gy + Math.floor(i / 10) * cs, known = gearKnown(g.id), mine = owns(g.id), sel = S.catSel === g.id;
+      rr(cx, cy, cs - 4, cs - 4, 6); ctx.fillStyle = mine ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.25)'; ctx.fill();
+      ink(sel ? T.accent : TIER_COL[g.tier], sel ? 2.4 : 1.4); ctx.stroke();
+      if (known) { ctx.save(); ctx.globalAlpha = mine ? 1 : 0.4; ctx.translate(cx + 20, cy + 20); ctx.scale(0.7, 0.7); itemFig(g.id, 0, 0); ctx.restore(); }
+      else text('?', cx + 20, cy + 21, 18, t.soft, 'center', SERIF, 700);
+      if (has(g.id)) { ctx.beginPath(); ctx.arc(cx + cs - 10, cy + 6, 5, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
+      hitArea(cx, cy, cs - 4, cs - 4, () => { S.catSel = g.id; });
+    });
+    gy += Math.ceil(list.length / 10) * cs + 6;
+  });
+  // the picked piece
+  const g = GEARK[S.catSel], rx = x + 20 + LW + 12, rw = w - (rx - x) - 20, known = gearKnown(g.id), mine = owns(g.id), on = has(g.id);
+  rr(rx, y + 52, rw, h - 64, 8); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill(); ink(TC_TIER(g.tier), 1.2); ctx.stroke();
+  let ly = y + 74;
+  text(known ? g.n : '???', rx + 12, ly, 15, t.text, 'left', SERIF, 700, rw - 24); ly += 20;
+  text(say('tier_' + g.tier) + ' · ' + say('catCh', { n: g.ch, sea: SEANAME[g.ch - 1] }), rx + 12, ly, 11, TC_TIER(g.tier), 'left', SANS, 700, rw - 24); ly += 20;
+  const body = known ? gearWhat(g.id) : say(g.home ? 'catUnknownRare' : 'catUnknown');
+  wrap(body, rw - 24, 11).slice(0, 3).forEach(l => { text(l, rx + 12, ly, 11, t.text, 'left'); ly += 15; });
+  ly += 4;
+  const fh = gfHave(g.id), fm = g.home ? gfNeed(g) : 0;
+  const where = g.ch > S.open ? say(g.home ? 'catLockedRare' : 'catLocked', { n: g.ch })
+    : g.home ? say('catRumour', { n: fh, m: fm, at: fh >= fm ? PORTS[g.home].n : fh >= fm - 1 ? SEANAME[g.ch - 1] : '?', p: fmt(gearPrice(g.id)) })
+    : say('catWhere', { ports: g.ports.map(p => PORTS[p].n).join(' · '), p: fmt(gearPrice(g.id)) });
+  wrap(where, rw - 24, 11).slice(0, 3).forEach(l => { text(l, rx + 12, ly, 11, t.soft, 'left'); ly += 15; });
+  const st = on ? say('catAboard') : mine ? say('catHome') : say('catNotYet');
+  text(st, rx + 12, y + h - 66, 11, on ? T.gain : t.soft, 'left', SANS, 600, rw - 24);
+  if (mine) btn(rx + 12, y + h - 52, rw - 24, 32, on ? say('gearTakeOff') : say('gearPutOn'), () => toggleFit(g.id), { dis: S.mode !== 'port', on: S.mode === 'port' && !on, size: 12 });
+  if (mine && S.mode !== 'port') text(say('catAtPort'), rx + 12, y + h - 8, 10, t.soft, 'left');
+}
+const TC_TIER = k => TIER_COL[k];
+/** Opens the house's window at a page: 0 goals, 1 errands, 2 investors, 3 the catalogue. */
 function openHouse(page) { S.lgPage = page; openLedger(); }
 function checkGate() {
   if (S.ending) return;
@@ -1490,7 +1623,7 @@ function windMult(hd) { // a smooth curve: best with the wind on the quarter, wo
 }
 function sailMult(v) { return v.anchor ? 0 : v.sail === 'full' ? 1 : tune.sail_half; }
 /** Target speed in km a day for the voyage's heading, sails and wind. */
-function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route') + (has('bigsail') ? tune.bigsail_speed : 0) + (hlHas('compass') ? tune.hl_compass_speed : 0) + (v.boost && S.day < v.boost ? tune.fair_boost : 0)); }
+function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route') + (has('bigsail') ? tune.bigsail_speed : 0) + (has('pilot') ? tune.pilot_speed : 0) + (hlHas('compass') ? tune.hl_compass_speed : 0) + (v.boost && S.day < v.boost ? tune.fair_boost : 0)); }
 const onLand = (x, y) => SEA.landAt(x, y);
 const kmTo = (v, k) => SEA.km(SEA.latOf(v.y), v.x, PORTS[k].lat, PORTS[k].lon);
 /** The port the ship is close enough to enter (an open one), or null; a closed one only warns. */
@@ -1550,7 +1683,7 @@ function steer(v, dt) {
   if (v.wakeT > 0.25) { v.wakeT = 0; v.wake.push([v.x, v.y]); if (v.wake.length > 80) v.wake.shift(); }
 }
 /** Rations of food (and of water) the crew gets through in a day. */
-const eatDay = () => Math.ceil(S.crew * tune.ration) + (S.qT && S.qT.state === 'on' && S.qT.freed ? 1 : 0) // the ransomed son eats a ration too
+const eatDay = () => Math.ceil(S.crew * tune.ration * (has('saltmeat') ? 1 - tune.saltmeat_cut : 1)) + (S.qT && S.qT.state === 'on' && S.qT.freed ? 1 : 0) // the ransomed son eats a ration too
   + (S.pass ? Math.ceil(S.pass.n * tune.ration) : 0); // and passengers eat as sailors do
 /** Whole days the food and water last at sea. */
 const supplyDays = () => Math.floor(Math.min(S.food, S.water) / Math.max(1, eatDay()));
@@ -1592,6 +1725,7 @@ function voyageDay() {
 function arrive(k) {
   const v = S.voy; if (!k || S.modal) return;
   v.to = k; S.mode = 'port'; S.loc = k; S.tab = 0; S.fade = 0.45; S.actions = tune.actions; S.voyCount++; S.stats.voyages++; S.fatigue = 0;
+  gearHere(k).forEach(g => { (S.gearSeen = S.gearSeen || {})[g.id] = true; }); // after play: the catalogue names what has been seen in a shop
   S.lastLane = `${PORTS[v.from].n}–${PORTS[v.to].n}`; snap(v.to);
   const t = PORTS[v.to];
   logLine(`${t.n} 도착 ${t.lat.toFixed(2)}°N ${t.lon.toFixed(2)}°E · ${WINDFROM[S.wind]} ${windFor(v.hd).label} · ${SEASN[seasonIdx()]}`);
@@ -1679,6 +1813,7 @@ function errandsAt(k) {
   if (k === 'venice' && !S.qM && S.credit >= tune.qM_credit) S.queue.push({ k: 'qMoffer' });
   if (S.qM && S.qM.state === 'on' && S.qM.aboard && k === S.qM.port) S.queue.push({ k: 'qMland' });
   trArrive(k);
+  gfArrive(k); // after play: a rare piece whose rumour led here
 }
 /** Leaving Venice with the runaway: the Ten's men search the ship; Venice friends make it less likely. */
 function runawaySearch() {
@@ -1710,7 +1845,7 @@ const trPrice = id => tune['tr_p_' + id];
 const trReg = () => S.trRegard || 0;
 /** What the collector pays: the price times tr_pay_mult, more with regard, less if more time was asked. */
 const trPay = (id, long) => Math.round(trPrice(id) * tune.tr_pay_mult * (1 + trReg() * tune.tr_regard_pay) * (long ? 1 - tune.tr_long_cut : 1));
-const trFakeP = () => clamp(tune.tr_fake - tune.tr_fake_know * S.know / 100, 0, 1);
+const trFakeP = () => clamp(tune.tr_fake - tune.tr_fake_know * S.know / 100 - (has('lens') ? tune.lens_fake : 0), 0, 1);
 const trHaggleB = () => Math.min(tune.tr_haggle_max, Math.floor(skillOf('haggle') / 2));
 /** The treasure the collector will ask for next: at full regard the map, once; else one from an open port, not the last one. */
 function trPick() {
@@ -1850,7 +1985,8 @@ function trSeaCheck() {
     }
     o.found = true;
   }
-  const src = PORTS[TREASURES[o.id]], full = S.crew >= crewMax(S.tier), b = full ? tune.tr_dive_crew : 0, t = tune.tr_dive_target, parts = b ? [['trDiveCrew', b]] : [];
+  const src = PORTS[TREASURES[o.id]], full = S.crew >= crewMax(S.tier), t = tune.tr_dive_target;
+  const parts = [...(full ? [['trDiveCrew', tune.tr_dive_crew]] : []), ...(has('sinker') ? [['trDiveSinker', tune.sinker_dive]] : [])], b = parts.reduce((a, x) => a + x[1], 0);
   const vv = { t: say('tr_' + o.id), port: src.n, d: tune.tr_dive_days, pct: Math.round(diceOdds(t - b) * 100), n: t };
   const ev = { who: 'npc_navigator', good: true, title: say('trWreckT'), body: say(o.dived ? 'trWreckAgain' : 'trWreck', vv), choices: [
     { label: say('trDive'), note: say('trDiveNote', vv) + parts.map(([k, p]) => say(k + 'Note', { p })).join(''), fight: true, fn: () => rollDice(say('trDive'), b, t, parts, sum => {
@@ -1868,6 +2004,7 @@ function errandCard(kind) {
   // after play: an errand once offered stays on the errand page as one that can be taken
   if (kind.endsWith('offer')) (S.seen = S.seen || {})[kind.slice(0, -5)] = S.day;
   if (kind.startsWith('tr')) return trCard(kind);
+  if (kind === 'gfFind') return gfCard();
   if (kind === 'q2offer') {
     const pr = Math.round(priceAt('naples', 'wheat', S.dem.naples.wheat) * tune.q2_mult);
     const take = side => () => { S.q2 = { side, state: 'on', due: S.day + tune.q2_days }; S.modal = null; S.toast = { text: say('q2Took', { side: say('side_' + side), d: tune.q2_days }), t: 5 }; };
@@ -2229,7 +2366,10 @@ function triggerEvent(forced) {
   const done = (title, lines) => { S.modal = { type: 'result', title, lines }; gainXp(tune.xp_event); };
   // gear softens its own kind of trouble (spec v2.1): spare sails the storm's hull damage, the compass
   // the days lost to storm and drift, the medicine chest the fever
-  const delay = d => (has('compass') ? Math.max(1, Math.floor(d * (1 - tune.compass_cut))) : d);
+  const delay = d => {
+    const cut = 1 - (1 - (has('compass') ? tune.compass_cut : 0)) * (1 - (has('astro') ? tune.astro_cut : 0)) * (1 - (has('padrao') ? tune.padrao_cut : 0)); // each after the other
+    return cut > 0 ? Math.max(1, Math.floor(d * (1 - cut))) : d;
+  };
   const helps = id => say('gearHelps', { gear: GEARK[id].n });
   let ev, pic = kind; // pic: the painting shown before the card (assets/events)
   if (kind === 'pirate') {
@@ -2237,7 +2377,7 @@ function triggerEvent(forced) {
     // after play: both running and fighting are thrown with two dice, shown on screen
     const ft = w.k === 'fair' ? tune.flee_t_fair : w.k === 'cross' ? tune.flee_t_cross : tune.flee_t_head;
     // after play: the Turkish bow helps a ship run; so does St Nicholas' medal (the chapter-3 heirloom)
-    const fparts = [...(has('bow') ? [['fleeBow', tune.dice_bow]] : []), ...(hlHas('medal') ? [['hlMedalPart', tune.hl_medal_dice]] : [])];
+    const fparts = [...(has('bow') ? [['fleeBow', tune.dice_bow]] : []), ...(has('glass') ? [['fleeGlass', tune.glass_dice]] : []), ...(hlHas('medal') ? [['hlMedalPart', tune.hl_medal_dice]] : [])];
     const fb = fparts.reduce((a, x) => a + x[1], 0), pf = diceOdds(ft - fb);
     const fo = fightOdds(), cap = eventCap('pirate');
     const pl = Math.min(cap, tune.pirate_loss), tl = Math.min(cap, tune.tribute_loss);
@@ -2272,11 +2412,13 @@ function triggerEvent(forced) {
         done(say('tributeT'), [say('tributeLine'), ...cargoLoss(tl)]); } },
     ] };
   } else if (kind === 'storm') {
-    const sails = has('sails'), cut = (sails ? tune.sails_cut : 0) + (hlHas('compass') ? tune.hl_compass_cut : 0); // the grandfather's compass (ledger heirloom)
+    const sails = has('sails'), cut = (sails ? tune.sails_cut : 0) + (has('pitch') ? tune.pitch_cut : 0) + (has('pump') ? tune.pump_cut : 0) + (has('anchor2') ? tune.anchor2_cut : 0)
+      + (hlHas('compass') ? tune.hl_compass_cut : 0); // the grandfather's compass (ledger heirloom)
     const d1 = Math.max(0, tune.storm_dur - cut), hd = Math.max(0, 1 - cut), dl = delay(2);
-    const notes = [sails && helps('sails'), has('compass') && helps('compass')].filter(Boolean).join(' ');
+    const notes = ['sails', 'pitch', 'pump', 'anchor2', 'compass', 'astro', 'padrao'].filter(has).map(helps).join(' ');
     const sk = Math.floor(skillOf('route') / tune.storm_skill_per), tired = S.fatigue >= tune.storm_tired ? 1 : 0, dOk = Math.max(0, d1 - tune.storm_ok_cut);
-    const st = { t: tune.storm_t, b: sk - tired, parts: [...(sk ? [['stormSkill', sk]] : []), ...(tired ? [['stormTired', tired]] : [])] };
+    const ic = has('icon') ? tune.icon_dice : 0; // the Cretan icon of Saint Nicholas: the crew holds steadier
+    const st = { t: tune.storm_t, b: sk - tired + ic, parts: [...(sk ? [['stormSkill', sk]] : []), ...(ic ? [['stormIcon', ic]] : []), ...(tired ? [['stormTired', tired]] : [])] };
     ev = { title: say('stormT'), body: say('storm', { half: notes }), choices: [
       // after play ("widen what the dice do"): running the storm is a throw of seamanship: made, the
       // hull takes less; missed, the full blow; double six, through it with a day's fair wind; double one, worse
@@ -2627,9 +2769,11 @@ const newHands = () => Math.max(0, crewMax(S.tier + 1) - S.crew);
 /** Buy a piece of gear at a port that sells it; each is bought once and kept. */
 function buyGear(id) {
   const g = GEARK[id], c = gearPrice(id);
-  if (!g || S.mode !== 'port' || !g.ports.includes(S.loc) || has(id) || S.cash < c) return;
+  if (!g || S.mode !== 'port' || !g.ports.includes(S.loc) || owns(id) || S.cash < c) return;
   S.cash -= c; S.led.spend += c; S.gear.push(id);
-  S.toast = { text: say('gearGot', { item: g.n, what: gearWhat(id) }), t: 4 }; logLine(`${PORTS[S.loc].n}에서 ${g.n}`);
+  // after play: aboard if a slot is free, otherwise kept at home until one is taken off
+  S.fit = fitted().slice(); const aboard = S.fit.length < gearSlots(); if (aboard) S.fit.push(id);
+  S.toast = { text: say('gearGot', { item: g.n, what: gearWhat(id) }) + (aboard ? '' : say('gearHome', { n: gearSlots() })), t: 4 }; logLine(`${PORTS[S.loc].n}에서 ${g.n}`);
 }
 /** Crossbowmen from the tavern: paid now, they sail the next voyage only. */
 function hireArchers() {
@@ -3387,10 +3531,15 @@ function drawRail() {
   });
 }
 /** The port's name over its picture, with its goods and our standing there. */
+/** One line on what a port was in 1502 (after play: "players will have no background"). */
+const portDesc = k => (LANG.portDesc || LANGS.ko.portDesc)[k] || '';
 function portTitle(x, y) {
   const k = S.loc;
   ctx.font = fontOf(28, SERIF); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   ctx.lineWidth = 5; ctx.strokeStyle = T.backdrop; ctx.strokeText(PORTS[k].n, x, y + 14); ctx.fillStyle = T.accentText; ctx.fillText(PORTS[k].n, x, y + 14);
+  // the port's line under its name, gilt on a dark chip so it reads over the painting (the other chips one row down)
+  chip(portDesc(k), x, y + 44, 11, TC.gilt, 'rgba(36,30,26,0.85)');
+  y += 26;
   // after play: '특산 유리' read as one name; the label now ends in a colon, and trust has its own chip
   const cw = chip(say('specChip', { list: sup(k).map(g => GN[g]).join(' · ') }), x, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
   chip(say('trustChip', { n: trustLv(k) }), x + cw + 6, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
@@ -3581,9 +3730,9 @@ function drawShipTab(x0, y0, t) {
   const days = supplyDays();
   row(x0, y0 + 130, say('rowFood'), `${S.food} · ${S.water}`, say('perDay', { n: eatDay(), d: days }), null, days < 3);
   // the gear aboard, as small figures with their names
-  text(say('gearH'), x0, y0 + 166, 12, t.soft, 'left');
-  if (!S.gear.length) text(say('noGear'), x0 + 118, y0 + 166, 11, t.soft, 'left');
-  S.gear.forEach((id, i) => { ctx.save(); ctx.translate(x0 + 128 + i * 38, y0 + 168); ctx.scale(0.62, 0.62); itemFig(id, 0, 0); ctx.restore(); });
+  // after play: the slots, filled and empty; a tap opens the house's catalogue
+  text(say('gearSlotsH', { n: fitted().length, m: gearSlots() }), x0, y0 + 166, 12, t.soft, 'left');
+  gearSlotRow(x0 + 128, y0 + 168, () => openHouse(3));
   // after play ("too much text"): the settlement's cost is the bank's; it is no longer said twice
   // below: the next ship, only once it can be paid for
   if (canGrow()) {
@@ -3785,10 +3934,23 @@ function drawTavRumours(x0, y0, t) {
   let ry = y0 + 28;
   rs.slice(-5).reverse().forEach(r => {
     const ls = wrap(say('rumourRow', { port: PORTS[r.p].n, good: GN[r.g], state: say(r.up ? 'rumourUpS' : 'rumourDownS'), lo: r.lo ?? '?', hi: r.hi ?? '?', d: S.day - (r.day ?? S.day) }), LW, 11).slice(0, 2);
-    if (ry + ls.length * 15 > y0 + 236) return;
+    if (ry + ls.length * 15 > y0 + 150) return;
     ls.forEach(l => { text(l, x0, ry, 11, r.up ? T.danger : T.gain, 'left', SANS, 600); ry += 15; }); ry += 6;
   });
   infoDot('rumourW', x0 + measure(say('rumoursH'), 13, SANS, 600) + 14, y0 + 6, say('rumourW', { w: Math.round(rumorW() * 100) }));
+  // after play: rare things, asked after over a round of drinks
+  drawGfAsk(x0, y0 + 160, LW, t);
+}
+/** The tavern's question about rare things: the odds first, what is known so far, and the button. */
+function drawGfAsk(x, y, w, t) {
+  rr(x, y, w, 80, 8); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill(); ink(TIER_COL.rare, 1); ctx.stroke();
+  text(say('gfH'), x + 10, y + 16, 12, TIER_COL.rare, 'left', SANS, 700);
+  infoDot('gfHow', x + 10 + measure(say('gfH'), 12, SANS, 700) + 14, y + 16, say('gfHow', { r: tune.gfrag_rare, l: tune.gfrag_legend }));
+  const open = gfOpen(), going = GEAR.filter(g => g.home && gfHave(g.id) > 0 && !owns(g.id));
+  const known = going.length ? going.map(g => `${GEARK[g.id].n} ${gfHave(g.id)}/${gfNeed(g)}`).join(' · ') : say('gfNone');
+  text(known, x + 10, y + 36, 10, t.soft, 'left', SANS, 400, w - 20);
+  const lock = !open.length ? say('gfAllHeard') : S.gfAsked === gfCall() ? say('gfAskedHere') : S.actions <= 0 ? say('spNoAct') : S.cash < tune.gfrag_cost ? say('qLNoCash', { c: fmt(tune.gfrag_cost) }) : '';
+  btn(x + 10, y + 46, w - 20, 28, lock || say('gfAsk', { c: fmt(tune.gfrag_cost), p: Math.round(gfOdds() * 100) }), gfAsk, { dis: !!lock, on: !lock, size: 11 });
 }
 /** The tavern's prices page: here and the three nearest open ports by sea, bought from merchants. */
 function drawTavPrices(x0, y0, t) {
@@ -3864,6 +4026,60 @@ function itemFig(id, x, y) {
   else if (id === 'scales') { // a merchant's balance, pale lines to read on the dark sheet
     ink(C.lane, 2); ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(0, 14); ctx.moveTo(-10, 14); ctx.lineTo(10, 14); ctx.moveTo(-14, -10); ctx.lineTo(14, -10); ctx.stroke();
     for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 14, -10); ctx.lineTo(s * 18, 2); ctx.lineTo(s * 10, 2); ctx.closePath(); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke(); } }
+  // after play: the new pieces, drawn the same plain way (pale lines read on the dark sheet)
+  else if (id === 'glass') { // a tube of Murano glass, its lens catching the light
+    ctx.save(); ctx.rotate(-0.5); rr(-17, -6, 34, 12, 4); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(17, 0, 3, 7, 0, 0, 6.283); ctx.fillStyle = '#9FC7D8'; ctx.fill(); ctx.stroke(); ctx.restore(); }
+  else if (id === 'pitch') { // a bucket of black pitch and its brush
+    ctx.beginPath(); ctx.moveTo(-12, -6); ctx.lineTo(12, -6); ctx.lineTo(9, 16); ctx.lineTo(-9, 16); ctx.closePath(); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, -6, 12, 4, 0, 0, 6.283); ctx.fillStyle = C.ink; ctx.fill();
+    ink(C.ink, 2.4); ctx.beginPath(); ctx.moveTo(2, -6); ctx.lineTo(10, -20); ctx.stroke(); }
+  else if (id === 'lens') { // a round lens on a handle
+    ink(C.lane, 3); ctx.beginPath(); ctx.moveTo(6, 6); ctx.lineTo(16, 16); ctx.stroke();
+    ink(C.ink, 1.5); ctx.beginPath(); ctx.arc(-3, -3, 11, 0, 6.283); ctx.fillStyle = '#9FC7D8'; ctx.fill(); ctx.stroke(); }
+  else if (id === 'sinker') { // a lead weight on its line
+    ink(C.lane, 1.5); ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(0, -4); ctx.stroke();
+    ink(C.ink, 1.5); ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(6, -4); ctx.lineTo(9, 16); ctx.lineTo(-9, 16); ctx.closePath(); ctx.fillStyle = '#8A8F96'; ctx.fill(); ctx.stroke(); }
+  else if (id === 'astro') { // a brass ring with its sighting bar
+    ink(C.ink, 1.5); ctx.beginPath(); ctx.arc(0, 2, 15, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 2, 10, 0, 6.283); ctx.fillStyle = C.deep; ctx.fill();
+    ink(C.lane, 2); ctx.beginPath(); ctx.moveTo(-12, 8); ctx.lineTo(12, -4); ctx.stroke();
+    ink(C.ink, 1.5); ctx.beginPath(); ctx.arc(0, -15, 3, 0, 6.283); ctx.stroke(); }
+  else if (id === 'verso') { // a small gun on its swivel fork
+    ctx.save(); ctx.rotate(-0.25); rr(-16, -5, 30, 10, 4); ctx.fillStyle = '#6E737A'; ctx.fill(); ctx.stroke(); ctx.restore();
+    ink(C.lane, 2); ctx.beginPath(); ctx.moveTo(-2, 2); ctx.lineTo(-2, 16); ctx.moveTo(-8, 16); ctx.lineTo(4, 16); ctx.stroke(); }
+  else if (id === 'saltmeat') { // a small barrel with a cut of meat on its lid
+    rr(-12, -6, 24, 22, 4); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-12, 3); ctx.lineTo(12, 3); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, -10, 9, 6, 0, 0, 6.283); ctx.fillStyle = '#B5564A'; ctx.fill(); ctx.stroke(); }
+  else if (id === 'pump') { // an upright pump with its handle and spout
+    rr(-6, -16, 12, 32, 3); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ink(C.lane, 2.4); ctx.beginPath(); ctx.moveTo(4, -12); ctx.lineTo(16, -18); ctx.moveTo(-6, -4); ctx.lineTo(-14, -4); ctx.lineTo(-14, 2); ctx.stroke(); }
+  // the rare and legendary pieces
+  else if (id === 'mail') { // a steel breastplate
+    ctx.beginPath(); ctx.moveTo(-13, -14); ctx.lineTo(13, -14); ctx.lineTo(11, 6); ctx.quadraticCurveTo(0, 18, -11, 6); ctx.closePath(); ctx.fillStyle = '#B8BEC6'; ctx.fill(); ctx.stroke();
+    ink(C.ink, 1); ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(0, 12); ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.stroke(); }
+  else if (id === 'pilot') { // a small bound book with a clasp
+    rr(-12, -16, 24, 32, 3); ctx.fillStyle = '#7A4A2E'; ctx.fill(); ctx.stroke();
+    ink(C.lane, 1.5); ctx.beginPath(); ctx.moveTo(-8, -16); ctx.lineTo(-8, 16); ctx.stroke();
+    ctx.fillStyle = TC.gilt; ctx.fillRect(8, -3, 6, 6); }
+  else if (id === 'icon') { // a gilt icon panel with a haloed figure
+    rr(-13, -17, 26, 34, 3); ctx.fillStyle = TC.gilt; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -6, 7, 0, 6.283); ctx.fillStyle = '#F3DB8A'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -6, 3.5, 0, 6.283); ctx.fillStyle = '#C08A5A'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-7, 14); ctx.lineTo(-5, 2); ctx.lineTo(5, 2); ctx.lineTo(7, 14); ctx.closePath(); ctx.fillStyle = '#8E2E2A'; ctx.fill(); }
+  else if (id === 'anchor2') { // two anchors crossed
+    ink(C.lane, 2.4);
+    for (const s of [-1, 1]) { ctx.save(); ctx.rotate(s * 0.35); ctx.beginPath(); ctx.moveTo(0, -16); ctx.lineTo(0, 14); ctx.moveTo(-6, -10); ctx.lineTo(6, -10);
+      ctx.moveTo(-10, 8); ctx.quadraticCurveTo(0, 20, 10, 8); ctx.stroke(); ctx.restore(); } }
+  else if (id === 'hansa') { // a folded pass under a red wax seal
+    ctx.beginPath(); ctx.moveTo(-15, -10); ctx.lineTo(15, -10); ctx.lineTo(15, 12); ctx.lineTo(-15, 12); ctx.closePath(); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ink(C.ink, 1); ctx.beginPath(); ctx.moveTo(-15, -10); ctx.lineTo(0, 2); ctx.lineTo(15, -10); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 4, 5, 0, 6.283); ctx.fillStyle = '#B03A2E'; ctx.fill(); }
+  else if (id === 'padrao') { // a rolled royal chart, tied with a gilt cord
+    ctx.beginPath(); ctx.ellipse(0, 0, 17, 8, -0.4, 0, 6.283); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
+    ink(C.danger, 1); ctx.beginPath(); ctx.moveTo(-10, 6); ctx.lineTo(10, -6); ctx.moveTo(-6, -2); ctx.lineTo(8, 4); ctx.stroke();
+    ink(TC.gilt, 3); ctx.beginPath(); ctx.moveTo(-3, -8); ctx.lineTo(3, 8); ctx.stroke(); }
   else { // the medicine chest
     rr(-16, -12, 32, 26, 3); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
     ctx.fillStyle = C.danger; ctx.fillRect(-3, -7, 6, 16); ctx.fillRect(-8, -2, 16, 6);
@@ -3873,19 +4089,20 @@ function itemFig(id, x, y) {
 /** Giovanni's shop: the gear, each bought once and kept, each sold at a few ports. */
 function drawShop(x0, y0, t) {
   // after play ("too much text"): the shop's rule sits behind the ⓘ beside the panel's title
-  infoDot('shopGear', x0 + 312, y0 - 20, say('shopGear'));
+  infoDot('shopGear', x0 + 312, y0 - 20, say('shopGear', { n: gearSlots() }));
   // one card a piece of gear this port sells, stacked down the sheet (after play: each port its own)
   const list = gearHere(S.loc);
   if (!list.length) text(say('shopNone'), x0, y0 + 20, 12, t.soft, 'left', SANS, 400, 322);
   list.forEach((g, i) => {
-    const x = x0, y = y0 - 2 + i * 55, own = has(g.id), here = true, c = gearPrice(g.id);
+    const x = x0, y = y0 - 2 + i * 55, own = owns(g.id), here = true, c = gearPrice(g.id), aboard = has(g.id);
     rr(x, y, 322, 51, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !own) { ink(T.accent, 1); ctx.stroke(); }
     ctx.save(); ctx.translate(x + 22, y + 25); ctx.scale(0.7, 0.7); itemFig(g.id, 0, 0); ctx.restore();
     text(g.n, x + 44, y + 12, 12, own ? T.gain : t.text, 'left', SERIF, 700, 186);
     text(gearWhat(g.id), x + 44, y + 27, 10, t.text, 'left', SANS, 400, 186);
     text(say('gearLine', { ports: g.ports.map(p => PORTS[p].n).join('·'), price: fmt(c) }), x + 44, y + 41, 10, t.soft, 'left', SANS, 400, 186);
-    const label = own ? say('owned') : here ? say('buyFor', { p: fmt(c) }) : say('buyAt', { port: PORTS[g.ports[0]].n });
-    btn(x + 236, y + 10, 80, 30, label, () => buyGear(g.id), { dis: own || !here || S.cash < c, on: here && !own && S.cash >= c, size: 11 });
+    // after play: an owned piece left at home can be put aboard from here
+    if (own) btn(x + 236, y + 10, 80, 30, aboard ? say('gearAboard') : say('gearPutOn'), () => toggleFit(g.id), { dis: aboard, on: !aboard, size: 11 });
+    else btn(x + 236, y + 10, 80, 30, say('buyFor', { p: fmt(c) }), () => buyGear(g.id), { dis: S.cash < c, on: S.cash >= c, size: 11 });
   });
 }
 /** The chart at port: the whole screen is the map; a card at the bottom right sets up the voyage. */
@@ -3910,19 +4127,21 @@ function drawChartPick() {
     btn(W - 20 - sw, by, sw, bh, say('depart'), () => { if (!departBlock()) { S.pick = false; depart(); } }, { dis: !!blk0, on: !blk0, size: 14 });
     return;
   }
-  const cw = 270, ch = 184, cx = W - 20 - cw, cy = H - 10 - ch;
+  const cw = 270, ch = 198, cx = W - 20 - cw, cy = H - 10 - ch;
   const t = panel(cx, cy, cw, ch, 'card'), ix = cx + 14, iw = cw - 28;
   const w = windFor(headingDeg(S.loc, d));
   btn(cx + cw - 34, cy + 8, 26, 26, '✕', () => { S.pickHide = true; }, { size: 13 });
   text(PORTS[d].n, ix, cy + 22, 22, t.text, 'left', SERIF);
   chip(rw.t, ix + iw - 32, cy + 22, 11, rw.c === C.danger ? T.danger : T.spec, T.button.bg, 'right');
-  text(say('destLine', { km: fmt(g.km), d: g.days, wind: w.label }), ix, cy + 48, 12, t.soft, 'left', SANS, undefined, iw);
-  text(say('specLine', { list: sup(d).map(x => GN[x]).join(' · ') }), ix, cy + 68, 12, t.text, 'left', SANS, undefined, iw);
+  text(portDesc(d), ix, cy + 44, 11, TC.gilt, 'left', SANS, 600, iw); // after play: what the port was in 1502
+  text(say('destLine', { km: fmt(g.km), d: g.days, wind: w.label }), ix, cy + 62, 12, t.soft, 'left', SANS, undefined, iw);
+  text(say('specLine', { list: sup(d).map(x => GN[x]).join(' · ') }), ix, cy + 82, 12, t.text, 'left', SANS, undefined, iw);
   const need = g.days * eatDay(), have = Math.min(S.food, S.water), short = have < need;
-  text(say(short ? 'supplyShort' : 'supplyOk', { s: supplyDays(), d: g.days }), ix, cy + 88, 12, short ? T.danger : t.soft, 'left', SANS, short ? 600 : 400, iw);
+  text(say(short ? 'supplyShort' : 'supplyOk', { s: supplyDays(), d: g.days }), ix, cy + 102, 12, short ? T.danger : t.soft, 'left', SANS, short ? 600 : 400, iw);
   // the portolan chart names what makes the route risky; without it, a hint that it would
-  const why = has('chart') && riskWhy(S.loc, d);
-  text(why ? say('chartWhy', { why }) : say('chartNone'), ix, cy + 108, 11, why ? T.spec : t.soft, 'left', SANS, why ? 600 : 400, iw);
+  // after play ("the portolan line on every port"): said only by the chart itself, when it is aboard
+  const why = (has('chart') || has('padrao')) && riskWhy(S.loc, d); // the royal chart shows it too
+  if (why) text(say('chartWhy', { why }), ix, cy + 122, 11, T.spec, 'left', SANS, 600, iw);
   const blk = departBlock();
   btn(ix, cy + ch - 50, 96, 40, say('toPort'), () => { S.pick = false; }, { size: 14 });
   btn(ix + 104, cy + ch - 50, iw - 104, 40, blk || say('depart'), () => { if (!departBlock()) { S.pick = false; depart(); } }, { dis: !!blk, on: !blk, size: blk ? 13 : 16 });
@@ -4123,9 +4342,8 @@ function drawStatus() {
   text(say('underWayH'), rx, y + 240, 13, t.text, 'left', SANS, 600);
   text(er.length ? er.join(' · ') : say('underWayNone'), rx, y + 260, 11, er.length ? TC.gilt : t.soft, 'left', SANS, 600, RW);
   // the gear aboard
-  text(say('gearH'), rx, y + 292, 13, t.text, 'left', SANS, 600);
-  if (!S.gear.length) text(say('noGear'), rx + 70, y + 292, 11, t.soft, 'left');
-  S.gear.forEach((id, i) => { ctx.save(); ctx.translate(rx + 84 + i * 38, y + 294); ctx.scale(0.62, 0.62); itemFig(id, 0, 0); ctx.restore(); });
+  text(say('gearSlotsH', { n: fitted().length, m: gearSlots() }), rx, y + 292, 13, t.text, 'left', SANS, 600);
+  gearSlotRow(rx + 100, y + 294, () => { S.modal = null; openHouse(3); });
 }
 function drawModal() {
   const m = S.modal, im = m.type === 'event' || m.type === 'dice' || m.type === 'result' ? eventPic(m.pic) : null; // a ledger chapter's result card has its painting too
