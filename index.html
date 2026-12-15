@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='fe75eee-1797323149'</script><script src="config.js?v=fe75eee-1797323149"></script>
-<script src="theme.js?v=fe75eee-1797323149"></script>
-<script src="ports.js?v=fe75eee-1797323149"></script>
-<script src="assets/world.js?v=fe75eee-1797323149"></script>
-<script src="assets/ports/list.js?v=fe75eee-1797323149"></script>
-<script src="assets/ships/ships.js?v=fe75eee-1797323149"></script>
-<script src="assets/icons/icons.js?v=fe75eee-1797323149"></script>
-<script src="assets/title/title.js?v=fe75eee-1797323149"></script>
-<script src="assets/crest/crest.js?v=fe75eee-1797323149"></script>
-<script src="assets/goods/goods.js?v=fe75eee-1797323149"></script>
-<script src="assets/goods/gear.js?v=fe75eee-1797323149"></script>
-<script src="assets/mapart.js?v=fe75eee-1797323149"></script>
-<script src="sea.js?v=fe75eee-1797323149"></script>
-<script src="lang/ko.js?v=fe75eee-1797323149"></script>
-<script src="lang/en.js?v=fe75eee-1797323149"></script>
+<script>window.BUILD='01c5e7b-1797324050'</script><script src="config.js?v=01c5e7b-1797324050"></script>
+<script src="theme.js?v=01c5e7b-1797324050"></script>
+<script src="ports.js?v=01c5e7b-1797324050"></script>
+<script src="assets/world.js?v=01c5e7b-1797324050"></script>
+<script src="assets/ports/list.js?v=01c5e7b-1797324050"></script>
+<script src="assets/ships/ships.js?v=01c5e7b-1797324050"></script>
+<script src="assets/icons/icons.js?v=01c5e7b-1797324050"></script>
+<script src="assets/title/title.js?v=01c5e7b-1797324050"></script>
+<script src="assets/crest/crest.js?v=01c5e7b-1797324050"></script>
+<script src="assets/goods/goods.js?v=01c5e7b-1797324050"></script>
+<script src="assets/goods/gear.js?v=01c5e7b-1797324050"></script>
+<script src="assets/mapart.js?v=01c5e7b-1797324050"></script>
+<script src="sea.js?v=01c5e7b-1797324050"></script>
+<script src="lang/ko.js?v=01c5e7b-1797324050"></script>
+<script src="lang/en.js?v=01c5e7b-1797324050"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -681,6 +681,54 @@ function eraRisk(id) {
  * Each day: a whisper era_warn days ahead (spec §13-1), the event itself on its day, and its news when
  * it reaches the captain from the port it started at. The news waits as a card until no other is open.
  */
+// ---- The clients' letters (after play: "the errands need back and forth") ----------------------
+// While an errand is under way its client writes twice: once when letter_mid of the time has gone
+// (the words follow where the errand stands), and once when letter_near days are left, for the
+// errands that really fail late. A thank-you follows one done. Every letter only tells; none changes
+// a number. They come in the news, as late as the client's town is far.
+/** Who writes, from where, which stage the errand is at (1: still to get, 2: to bring), and whether it fails late. */
+const LETTERS = {
+  q2: { home: 'naples', stage: o => (ownOf('wheat') >= tune.q2_need ? 2 : 1), late: true },
+  q4: { home: 'corfu', stage: () => 2, late: true },
+  qL: { home: 'venice', stage: o => (o.letter ? 2 : 1), late: true },
+  qG: { home: 'venice', stage: o => (o.ms ? 2 : 1), late: true },
+  qT: { home: 'palermo', stage: o => (o.freed ? 2 : 1), late: true },
+  qM: { home: 'venice', stage: o => (o.aboard ? 0 : 1), late: true }, // aboard, he says it to the captain's face: no letter
+  tr: { home: 'venice', stage: o => (o.held ? 2 : 1), late: false },
+};
+const ltWho = id => whoName(JOBS.find(j => j.id === id).who[0][1]);
+/** Sends a client's letter: it reaches the news when a letter from home would. */
+function ltSend(id, key, v = {}) {
+  const L = LETTERS[id], o = S[id], text = say('ltFrom', { who: ltWho(id), text: say(key, v) });
+  (S.ltq = S.ltq || []).push({ day: S.day + (S.mode === 'port' && S.loc === L.home ? 0 : newsDelay(L.home)), text,
+    id, due: o.due, stage: o.state === 'on' ? L.stage(o) : null });
+}
+/** A letter overtaken by events (the errand done, or a step taken, before it came) is not delivered. */
+function ltStale(l) {
+  const o = S[l.id];
+  if (l.stage == null) return false; // a thank-you is never stale
+  return !o || o.due !== l.due || o.state !== 'on' || LETTERS[l.id].stage(o) !== l.stage;
+}
+function letterDay() {
+  S.lt = S.lt || {};
+  for (const id in LETTERS) {
+    const o = S[id], L = LETTERS[id];
+    if (!o) continue;
+    const tag = id + ':' + o.due; // the collector asks again and again; one set of letters an ask
+    if (o.state === 'on') {
+      const t = S.lt[tag] = S.lt[tag] || { start: S.day }, left = o.due - S.day, v = id === 'tr' ? { t: say('tr_' + o.id), port: PORTS[TREASURES[o.id]].n } : {};
+      v.d = left; v.c = tune.q_fail_credit;
+      const st = L.stage(o);
+      if (!t.mid && S.day - t.start >= (o.due - t.start) * tune.letter_mid && left > tune.letter_near) { t.mid = true; if (st) ltSend(id, `lt_${id}_mid${st}`, v); }
+      if (L.late && !t.near && left <= tune.letter_near && left >= 0) { t.near = true; if (st) ltSend(id, `lt_${id}_near`, v); }
+    } else if (o.state === 'done' && S.lt[tag] && !S.lt[tag].thanks) {
+      S.lt[tag].thanks = true;
+      ltSend(id, `lt_${id}_thanks`, id === 'tr' ? { t: say('tr_' + o.id) } : id === 'qM' ? { port: PORTS[o.port].n } : {});
+    }
+  }
+  (S.ltq || []).filter(l => S.day >= l.day && !ltStale(l)).forEach(l => newsAdd(l.text));
+  if (S.ltq) S.ltq = S.ltq.filter(l => S.day < l.day);
+}
 function eraDay() {
   for (const e of ERA) {
     const d = tune['era_' + e.id], st = S.era[e.id] || (S.era[e.id] = {});
@@ -695,6 +743,7 @@ function eraDay() {
     S.qL.state = 'lost'; newsAdd(say('qLRivalWon'));
     S.queue.push({ k: 'msg', title: say('qLT'), lines: [say('qLRivalWon'), say('qLRivalNote')] });
   }
+  letterDay();
   // errands past their day
   for (const q of ['q2', 'q4', 'qL', 'qG', 'qT', 'qM']) if (S[q] && S[q].state === 'on' && S.day > S[q].due) {
     S[q].state = 'failed'; addCredit(-tune.q_fail_credit);
@@ -852,7 +901,7 @@ function newsAdd(text) {
   sfx('news'); // the only word of it, as there is no pop-up
 }
 function newsCard() {
-  const n = S.news.slice().reverse().slice(0, 8);
+  const n = S.news.slice().reverse().slice(0, 6); // after play: six, as clients' letters run to two lines and the button must stay on screen
   S.modal = { type: 'result', title: say('newsT'), lines: n.length ? n.map(e => `${dateOf(e.day)} · ${e.text}`) : [say('newsNone')] };
   S.newsNew = 0;
 }
