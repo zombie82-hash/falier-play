@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='ca1ce9f-1797317096'</script><script src="config.js?v=ca1ce9f-1797317096"></script>
-<script src="theme.js?v=ca1ce9f-1797317096"></script>
-<script src="ports.js?v=ca1ce9f-1797317096"></script>
-<script src="assets/world.js?v=ca1ce9f-1797317096"></script>
-<script src="assets/ports/list.js?v=ca1ce9f-1797317096"></script>
-<script src="assets/ships/ships.js?v=ca1ce9f-1797317096"></script>
-<script src="assets/icons/icons.js?v=ca1ce9f-1797317096"></script>
-<script src="assets/title/title.js?v=ca1ce9f-1797317096"></script>
-<script src="assets/crest/crest.js?v=ca1ce9f-1797317096"></script>
-<script src="assets/goods/goods.js?v=ca1ce9f-1797317096"></script>
-<script src="assets/goods/gear.js?v=ca1ce9f-1797317096"></script>
-<script src="assets/mapart.js?v=ca1ce9f-1797317096"></script>
-<script src="sea.js?v=ca1ce9f-1797317096"></script>
-<script src="lang/ko.js?v=ca1ce9f-1797317096"></script>
-<script src="lang/en.js?v=ca1ce9f-1797317096"></script>
+<script>window.BUILD='c85a340-1797317830'</script><script src="config.js?v=c85a340-1797317830"></script>
+<script src="theme.js?v=c85a340-1797317830"></script>
+<script src="ports.js?v=c85a340-1797317830"></script>
+<script src="assets/world.js?v=c85a340-1797317830"></script>
+<script src="assets/ports/list.js?v=c85a340-1797317830"></script>
+<script src="assets/ships/ships.js?v=c85a340-1797317830"></script>
+<script src="assets/icons/icons.js?v=c85a340-1797317830"></script>
+<script src="assets/title/title.js?v=c85a340-1797317830"></script>
+<script src="assets/crest/crest.js?v=c85a340-1797317830"></script>
+<script src="assets/goods/goods.js?v=c85a340-1797317830"></script>
+<script src="assets/goods/gear.js?v=c85a340-1797317830"></script>
+<script src="assets/mapart.js?v=c85a340-1797317830"></script>
+<script src="sea.js?v=c85a340-1797317830"></script>
+<script src="lang/ko.js?v=c85a340-1797317830"></script>
+<script src="lang/en.js?v=c85a340-1797317830"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -767,6 +767,43 @@ function rollRumor() {
   r.heard = S.day + newsDelay(p);
   hearNews();
 }
+// ---- Spreading a rumour (spec v2.3 §3) ---------------------------------------------------------
+// The other side of the news: pay a tavern to send a false word to another port. It goes the way
+// news goes and lands late; from then the good's price there moves by spread_power for spread_days.
+// The chance it is traced back is shown first and is the real one; traced, it does nothing, and
+// credit and that port's network are lost. One port takes one rumour a spread_cd days.
+const spreadCatch = () => clamp(tune.spread_catch - tune.spread_know_cut * S.know / 100, 0, 1);
+/** Why a rumour cannot go to p now, or ''. */
+function spreadLock(p) {
+  if (!p || p === S.loc) return say('spHere');
+  const last = (S.spreadAt || {})[p];
+  if (last != null && S.day - last < tune.spread_cd) return say('spWait', { d: tune.spread_cd - (S.day - last) });
+  if (S.cash < tune.spread_cost) return say('qLNoCash', { c: fmt(tune.spread_cost) });
+  if (S.actions <= 0) return say('spNoAct');
+  return '';
+}
+function spreadRumour(p, g, up) {
+  if (S.mode !== 'port' || spreadLock(p)) return;
+  const land = S.day + newsDelay(p), c = spreadCatch();
+  S.cash -= tune.spread_cost; S.led.spend += tune.spread_cost; useAction();
+  S.spreadAt = S.spreadAt || {}; S.spreadAt[p] = S.day;
+  // a rumour like any other, but ours: it is not told back to us, and is judged when it lands
+  S.rumors.push({ p, g, up, m: up ? 1 + tune.spread_power : 1 - tune.spread_power, day: S.day, from: land, until: land + tune.spread_days,
+    heard: land, told: true, checked: true, mine: true, catch: c });
+  S.toast = { text: say('spSent', { port: PORTS[p].n, g: GN[g], dir: say(up ? 'spUpW' : 'spDownW'), d: land - S.day }), t: 5 };
+  logLine(S.toast.text);
+}
+/** Each day: our rumours that land today are believed, or traced back to us. */
+function spreadDay() {
+  for (const r of S.rumors) if (r.mine && !r.landed && S.day >= r.from) {
+    r.landed = true;
+    if (rng() < r.catch) {
+      r.until = S.day; r.caught = true; // it dies at once
+      const k = addCredit(-tune.spread_credit_loss); S.trust[r.p] = Math.max(0, S.trust[r.p] - tune.spread_fame_loss * tune.trust_per_level);
+      const l = say('spCaught', { port: PORTS[r.p].n, c: -k, n: tune.spread_fame_loss }); newsAdd(l); logLine(l);
+    } else { const l = say('spLanded', { port: PORTS[r.p].n, g: GN[r.g], s: r.up ? '+' : '−', p: Math.round(tune.spread_power * 100), d: tune.spread_days }); newsAdd(l); logLine(l); }
+  }
+}
 /** A rumour's price range, ± share: narrows from rumor_w_max to rumor_w_min as knowledge grows. */
 const rumorW = () => tune.rumor_w_max - (tune.rumor_w_max - tune.rumor_w_min) * S.know / 100;
 /** Where the captain is now: the port, or the ship at sea. */
@@ -780,7 +817,7 @@ function newsDelay(p, div = 1) {
 // A rumour moves prices until its 'until'; the news of it is told for rumor_days from the day it is
 // heard, so far news can arrive after the shortage itself has passed (spec v2.1 §4: old news is a risk).
 const rumorGone = r => Math.max(r.until, (r.heard ?? 0) + tune.rumor_days) <= S.day;
-const rumoursHeard = () => S.rumors.filter(r => !rumorGone(r) && (r.heard ?? 0) <= S.day);
+const rumoursHeard = () => S.rumors.filter(r => !r.mine && !rumorGone(r) && (r.heard ?? 0) <= S.day); // our own are not heard back
 /** The day's news: ports at network level 1+ write; letters, couriers and rumours that have arrived are read. */
 function hearNews() {
   for (const p of PK) {
@@ -1002,7 +1039,7 @@ function advanceDay() {
   if (!(S.voyCount === 0 && S.mode === 'sail') && rng() < tune.wind_change) {
     S.wind = (S.wind + (rng() < 0.7 ? (rng() < 0.5 ? 1 : 5) : Math.floor(rng() * 6))) % 6;
   }
-  rollWeather(); rollRumor(); hearNews(); conDay(); eraDay();
+  rollWeather(); rollRumor(); spreadDay(); hearNews(); conDay(); eraDay();
   if (S.day % tune.ledger_days === 0) doLedger();
   if (S.mode === 'port') snap(S.loc);
 }
@@ -3281,10 +3318,42 @@ function mateFig(x, y, c = C.navyHi) {
 function drawTavern(x0, y0, t) {
   // after play ("the crew and the prices apart, not on one screen"): two pages, picked beside the title
   // three pages on the narrow sheet: crew, rumours, prices
+  // spec v2.3 §3: a fourth page, to send a rumour
   const page = S.tavPage || 0;
-  [say('tavCrew'), say('tavRumour'), say('tavPrice')].forEach((l, i) => btn(x0 + i * 109, y0 - 4, 104, 26, l, () => { S.tavPage = i; }, { on: page === i, size: 12 }));
+  [say('tavCrew'), say('tavRumour'), say('tavPrice'), say('tavSpread')].forEach((l, i) => btn(x0 + i * 82, y0 - 4, 76, 26, l, () => { S.tavPage = i; }, { on: page === i, size: 12 }));
   const y1 = y0 + 34;
-  if (page === 0) drawTavCrew(x0, y1, t); else if (page === 1) drawTavRumours(x0, y1, t); else drawTavPrices(x0, y1, t);
+  if (page === 0) drawTavCrew(x0, y1, t); else if (page === 1) drawTavRumours(x0, y1, t); else if (page === 2) drawTavPrices(x0, y1, t); else drawTavSpread(x0, y1, t);
+}
+/** The tavern's rumour page (spec v2.3 §3): pick a port, a good and which way; the odds of being traced come first. */
+function drawTavSpread(x0, y0, t) {
+  const LW = 322, ports = PK.filter(p => isOpen(p) && p !== S.loc).sort((a, b) => newsDelay(a) - newsDelay(b));
+  if (!ports.length) return;
+  const sel = S.spSel || (S.spSel = { i: 0, gi: 0, up: true });
+  const p = ports[sel.i % ports.length], g = GOODS[sel.gi % GOODS.length], d = newsDelay(p);
+  const step = (k, n, dd) => () => { sel[k] = (sel[k] % n + dd + n) % n; };
+  text(say('spH'), x0, y0 + 6, 13, t.text, 'left', SANS, 600);
+  infoDot('spHow', x0 + measure(say('spH'), 13, SANS, 600) + 14, y0 + 6, say('spHow', { d: tune.spread_days, cd: tune.spread_cd }));
+  // a row: a label, the choice between two arrows
+  const row = (y, lab, val, k, n) => {
+    text(lab, x0, y, 12, t.soft, 'left', SANS, 600);
+    btn(x0 + 56, y - 13, 30, 26, '◀', step(k, n, -1), { size: 12 });
+    rr(x0 + 90, y - 13, LW - 128, 26, 6); ctx.fillStyle = T.button.bg; ctx.fill();
+    text(val, x0 + 90 + (LW - 128) / 2, y, 12, t.text, 'center', SANS, 700, LW - 136);
+    btn(x0 + LW - 34, y - 13, 30, 26, '▶', step(k, n, 1), { size: 12 });
+  };
+  row(y0 + 38, say('spPort'), say('spPortV', { port: PORTS[p].n, d }), 'i', ports.length);
+  row(y0 + 70, say('spGood'), GN[g] + (sup(p).includes(g) ? say('spSpec') : ''), 'gi', GOODS.length);
+  btn(x0, y0 + 90, LW / 2 - 4, 28, say('spUp'), () => { sel.up = true; }, { on: sel.up, size: 12 });
+  btn(x0 + LW / 2 + 4, y0 + 90, LW / 2 - 4, 28, say('spDown'), () => { sel.up = false; }, { on: !sel.up, size: 12 });
+  text(say('spEffect', { d, g: GN[g], s: sel.up ? '+' : '−', p: Math.round(tune.spread_power * 100), n: tune.spread_days }), x0, y0 + 134, 11, t.text, 'left', SANS, 600, LW);
+  // the odds first (spec §0: shown odds are the real odds)
+  wrap(say('spRisk', { c: Math.round(spreadCatch() * 100), k: tune.spread_credit_loss, n: tune.spread_fame_loss }), LW, 11).slice(0, 2)
+    .forEach((l, i) => text(l, x0, y0 + 152 + i * 15, 11, T.danger, 'left', SANS, 600));
+  const lock = spreadLock(p);
+  btn(x0, y0 + 186, LW, 34, lock || say('spSend', { c: fmt(tune.spread_cost) }), () => spreadRumour(p, g, sel.up), { dis: !!lock, on: !lock, size: 12 });
+  // ours still on the road
+  const going = S.rumors.filter(r => r.mine && !r.landed);
+  if (going.length) text(say('spGoing', { list: going.slice(-3).map(r => `${PORTS[r.p].n} ${GN[r.g]} ${r.up ? '↑' : '↓'} ${Math.max(0, r.from - S.day)}`).join(' · ') }), x0, y0 + 236, 11, t.soft, 'left', SANS, 400, LW);
 }
 /** The tavern's crew page: sailors, then crossbowmen for the next voyage. */
 function drawTavCrew(x0, y0, t) {

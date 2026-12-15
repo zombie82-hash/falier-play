@@ -275,6 +275,15 @@ window.CONFIG = {
   rumor_up: K(1.7, 1, 3, 0.05),            // price multiplier of a shortage rumour
   rumor_down: K(0.6, 0.2, 1, 0.05),        // price multiplier of a glut rumour
   rumor_days: K(12, 3, 40, 1),             // how long a rumour holds
+  // spec v2.3 §3: a rumour the player sends, from a tavern, to another port (it travels as news does)
+  spread_cost: K(200, 100, 1000, 10),      // ducats
+  spread_power: K(0.2, 0.1, 0.4, 0.05),    // the good's price there moves this much, up or down
+  spread_days: K(12, 3, 30, 1),            // days it holds once it lands
+  spread_catch: K(0.25, 0, 0.5, 0.05),     // chance it is traced back to us when it lands (shown before sending) ...
+  spread_know_cut: K(0.1, 0, 0.3, 0.01),   // ... less this much at knowledge 100
+  spread_credit_loss: K(10, 5, 20, 1),     // credit lost when traced
+  spread_fame_loss: K(1, 1, 3, 1),         // network levels lost at that port when traced
+  spread_cd: K(30, 7, 90, 1),              // days before the same port can be sent another
   fee: K(0.05, 0, 0.2, 0.005),             // sale fee (doc 5%)
   buy_rise: K(0.0015, 0, 0.02, 0.0005),    // demand added per slot bought (doc)
   sell_drop: K(0.012, 0, 0.05, 0.001),     // demand removed per slot sold (guessed)
