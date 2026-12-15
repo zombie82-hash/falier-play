@@ -233,6 +233,46 @@
   tool: "Genspark, made by the user (npc_notary_anime.png) from a prompt Claude wrote, 832x1248 PNG converted to 512x768 JPG with sips"
   date: 2026-12-13
   ships: true
+- path: assets/characters/npc_collector.jpg
+  origin: ai
+  tool: "Genspark, made by the user from art-prompts §14 (npc_collector.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-15
+  ships: true
+- path: assets/characters/npc_lady.jpg
+  origin: ai
+  tool: "Genspark, made by the user from art-prompts §14 (npc_lady.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-15
+  ships: true
+- path: assets/characters/npc_governor.jpg
+  origin: ai
+  tool: "Genspark, made by the user from art-prompts §14 (npc_governor.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-15
+  ships: true
+- path: assets/characters/npc_proofreader.jpg
+  origin: ai
+  tool: "Genspark, made by the user from art-prompts §14 (npc_proofreader.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-15
+  ships: true
+- path: assets/characters/npc_mother.jpg
+  origin: ai
+  tool: "Genspark, made by the user from art-prompts §14 (npc_mother.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-15
+  ships: true
+- path: assets/characters/npc_glassmaker.jpg
+  origin: ai
+  tool: "Genspark, made by the user from art-prompts §14 (npc_glassmaker.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-15
+  ships: true
+- path: assets/characters/npc_rival.jpg
+  origin: ai
+  tool: "Genspark, made by the user from art-prompts §14 (npc_rival.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-15
+  ships: true
+- path: assets/characters/npc_monk.jpg
+  origin: ai
+  tool: "Genspark, made by the user from art-prompts §14 (npc_monk.png), 832x1248 PNG converted to 512x768 JPG with sips"
+  date: 2026-12-15
+  ships: true
 - path: assets/ships/ship1.png
   origin: ai
   tool: "Made by the user (ship_icon_barca.png, 1024x1024 on flat teal); teal keyed out to transparency (flood fill from the edges plus enclosed sea pockets), cropped, 256 px tall PNG, with PIL"

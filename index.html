@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='367026b-1797318943'</script><script src="config.js?v=367026b-1797318943"></script>
-<script src="theme.js?v=367026b-1797318943"></script>
-<script src="ports.js?v=367026b-1797318943"></script>
-<script src="assets/world.js?v=367026b-1797318943"></script>
-<script src="assets/ports/list.js?v=367026b-1797318943"></script>
-<script src="assets/ships/ships.js?v=367026b-1797318943"></script>
-<script src="assets/icons/icons.js?v=367026b-1797318943"></script>
-<script src="assets/title/title.js?v=367026b-1797318943"></script>
-<script src="assets/crest/crest.js?v=367026b-1797318943"></script>
-<script src="assets/goods/goods.js?v=367026b-1797318943"></script>
-<script src="assets/goods/gear.js?v=367026b-1797318943"></script>
-<script src="assets/mapart.js?v=367026b-1797318943"></script>
-<script src="sea.js?v=367026b-1797318943"></script>
-<script src="lang/ko.js?v=367026b-1797318943"></script>
-<script src="lang/en.js?v=367026b-1797318943"></script>
+<script>window.BUILD='1bc5677-1797320102'</script><script src="config.js?v=1bc5677-1797320102"></script>
+<script src="theme.js?v=1bc5677-1797320102"></script>
+<script src="ports.js?v=1bc5677-1797320102"></script>
+<script src="assets/world.js?v=1bc5677-1797320102"></script>
+<script src="assets/ports/list.js?v=1bc5677-1797320102"></script>
+<script src="assets/ships/ships.js?v=1bc5677-1797320102"></script>
+<script src="assets/icons/icons.js?v=1bc5677-1797320102"></script>
+<script src="assets/title/title.js?v=1bc5677-1797320102"></script>
+<script src="assets/crest/crest.js?v=1bc5677-1797320102"></script>
+<script src="assets/goods/goods.js?v=1bc5677-1797320102"></script>
+<script src="assets/goods/gear.js?v=1bc5677-1797320102"></script>
+<script src="assets/mapart.js?v=1bc5677-1797320102"></script>
+<script src="sea.js?v=1bc5677-1797320102"></script>
+<script src="lang/ko.js?v=1bc5677-1797320102"></script>
+<script src="lang/en.js?v=1bc5677-1797320102"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -1722,7 +1722,7 @@ function errandCard(kind) {
       if (read) S.queue.push({ k: 'msg', title: say('q4T'), lines: [say('q4Read', { date: dateOf(tune.era_levant) })] });
       else S.toast = { text: say('q4Took', { d }), t: 5 };
     };
-    return { type: 'event', ev: { who: 'npc_navigator', title: say('q4T'), body: say('q4Body', { d }), choices: [
+    return { type: 'event', ev: { who: 'npc_governor', whoName: say('jbWhoCorfu'), title: say('q4T'), body: say('q4Body', { d }), choices: [
       { label: say('q4Take'), note: say('q4TakeNote', { d }), fight: true, fn: take(false) },
       { label: say('q4Peek'), note: say('q4PeekNote', { p: Math.round(tune.q4_caught * 100), c: tune.q4_caught_credit }), fn: take(true) },
       { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
@@ -1782,7 +1782,7 @@ function errandCard(kind) {
   }
   if (kind === 'qGgive') {
     const pay = msPay(tune.qG_pay), wet = S.qG.ms === 'wet';
-    return { type: 'event', ev: { who: 'npc_tavern', whoName: keeper, title: say('qGT'), body: say(wet ? 'qGGiveWet' : 'qGGive', { c: fmt(pay) }), choices: [
+    return { type: 'event', ev: { who: 'npc_proofreader', whoName: say('jbWho_qG'), title: say('qGT'), body: say(wet ? 'qGGiveWet' : 'qGGive', { c: fmt(pay) }), choices: [
       { label: say('qGGiveYes'), note: say('qGGiveNote', { c: fmt(pay), k: tune.qG_know }), fight: true, fn: () => {
         S.qG.state = 'done'; S.cash += pay; S.know = Math.min(100, S.know + tune.qG_know); gainXp(tune.xp_quest);
         S.modal = { type: 'result', win: true, title: say('qGT'), lines: [say('qGDone', { c: fmt(pay), k: tune.qG_know })] }; } },
@@ -3514,12 +3514,15 @@ function drawContracts(x0, y0, t) {
   INVK.forEach((id, i) => {
     const x = x0, y = top + i * 62, inv = INV[id], here = S.loc === inv.city, lock = lockOf(id);
     rr(x, y, W, 58, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !lock) { ink(T.accent, 1); ctx.stroke(); }
-    const tw = here ? W - 92 : W - 24;
-    text(LANG.invN[id], x + 12, y + 13, 13, t.text, 'left', SERIF, 700, tw);
-    text(say('conCard', { kind: LANG.conKind[inv.kind], c: fmt(offerOf(id)), d: termOf(id), port: PORTS[inv.city].n }), x + 12, y + 30, 11, t.soft, 'left', SANS, 400, tw);
+    // after play: each investor's face (art-prompts §14), the Rialto guild by its banker
+    const fx = portrait('npc_' + id) ? 46 : 0;
+    if (fx) drawPortrait('npc_' + id, x + 4, y + 4, 40, 50, 6, 1.6);
+    const tw = (here ? W - 92 : W - 24) - fx;
+    text(LANG.invN[id], x + 12 + fx, y + 13, 13, t.text, 'left', SERIF, 700, tw);
+    text(say('conCard', { kind: LANG.conKind[inv.kind], c: fmt(offerOf(id)), d: termOf(id), port: PORTS[inv.city].n }), x + 12 + fx, y + 30, 11, t.soft, 'left', SANS, 400, tw);
     const q1 = id === 'lady' && q1Open();
     const note = lock || (q1 ? say('q1Offer') : say('invNote_' + id, { s: Math.round(tune.joint_stake * 100), p: Math.round(shareOf(inv.kind) * 100) }));
-    text(note, x + 12, y + 46, 11, lock ? T.danger : q1 ? TC.gilt : t.soft, 'left', SANS, 400, tw);
+    text(note, x + 12 + fx, y + 46, 11, lock ? T.danger : q1 ? TC.gilt : t.soft, 'left', SANS, 400, tw);
     if (here) btn(x + W - 76, y + 13, 66, 32, say('conSign'), () => takeContract(id), { dis: !port || !!lock || S.actions <= 0, on: port && !lock && S.actions > 0, size: 13 });
   });
 }
