@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='4d8c471-1797336793'</script><script src="config.js?v=4d8c471-1797336793"></script>
-<script src="theme.js?v=4d8c471-1797336793"></script>
-<script src="ports.js?v=4d8c471-1797336793"></script>
-<script src="assets/world.js?v=4d8c471-1797336793"></script>
-<script src="assets/ports/list.js?v=4d8c471-1797336793"></script>
-<script src="assets/ships/ships.js?v=4d8c471-1797336793"></script>
-<script src="assets/icons/icons.js?v=4d8c471-1797336793"></script>
-<script src="assets/title/title.js?v=4d8c471-1797336793"></script>
-<script src="assets/crest/crest.js?v=4d8c471-1797336793"></script>
-<script src="assets/goods/goods.js?v=4d8c471-1797336793"></script>
-<script src="assets/goods/gear.js?v=4d8c471-1797336793"></script>
-<script src="assets/mapart.js?v=4d8c471-1797336793"></script>
-<script src="sea.js?v=4d8c471-1797336793"></script>
-<script src="lang/ko.js?v=4d8c471-1797336793"></script>
-<script src="lang/en.js?v=4d8c471-1797336793"></script>
+<script>window.BUILD='1a6e566-1797337048'</script><script src="config.js?v=1a6e566-1797337048"></script>
+<script src="theme.js?v=1a6e566-1797337048"></script>
+<script src="ports.js?v=1a6e566-1797337048"></script>
+<script src="assets/world.js?v=1a6e566-1797337048"></script>
+<script src="assets/ports/list.js?v=1a6e566-1797337048"></script>
+<script src="assets/ships/ships.js?v=1a6e566-1797337048"></script>
+<script src="assets/icons/icons.js?v=1a6e566-1797337048"></script>
+<script src="assets/title/title.js?v=1a6e566-1797337048"></script>
+<script src="assets/crest/crest.js?v=1a6e566-1797337048"></script>
+<script src="assets/goods/goods.js?v=1a6e566-1797337048"></script>
+<script src="assets/goods/gear.js?v=1a6e566-1797337048"></script>
+<script src="assets/mapart.js?v=1a6e566-1797337048"></script>
+<script src="sea.js?v=1a6e566-1797337048"></script>
+<script src="lang/ko.js?v=1a6e566-1797337048"></script>
+<script src="lang/en.js?v=1a6e566-1797337048"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -99,7 +99,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 function fit() {
   const k = Math.min(innerWidth / W, innerHeight / H);
-  const r = k * (devicePixelRatio || 1);
+  const r = k * Math.min(devicePixelRatio || 1, CONFIG.dpr_max.value); // after play: a 3x phone held a 12 MB canvas
   canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
   canvas.style.width = Math.round(W * k) + 'px'; canvas.style.height = Math.round(H * k) + 'px';
   canvas.style.marginTop = Math.max(0, Math.floor((innerHeight - H * k) / 2)) + 'px';
@@ -544,13 +544,26 @@ function useLuck(m) {
 function gainLuck(n = 1) { const was = S.luck; S.luck = Math.min(tune.luck_max, S.luck + n); return S.luck - was; }
 function addCredit(n) { const was = S.credit; S.credit = clamp(S.credit + n, 0, 100); return S.credit - was; }
 const intelCost = () => Math.max(10, Math.round(Math.max(0, S.cash) * tune.intel_cost));
-const PORTRAIT = {}; // small pictures, loaded once each, by file
+// After play ("메모리 비우는 것도"): pictures loaded on first use are let go after pic_keep seconds
+// unused, so a long voyage does not pile every face and event painting up in a phone's memory.
+/** A picture from a cache: loading (null), loaded (the image), or missing (false); its use is stamped. */
+function memoPic(cache, key, src) {
+  let e = cache[key];
+  if (!e) { e = cache[key] = { im: null, t: 0 }; const im = new Image(); im.onload = () => { e.im = im; }; im.onerror = () => { e.im = false; }; im.src = src; }
+  e.t = performance.now(); return e.im;
+}
+/** Lets go of the loaded pictures not used for pic_keep seconds (a missing one stays marked missing). */
+function memoSweep(cache) {
+  const now = performance.now();
+  for (const k in cache) { const e = cache[k]; if (e.im && now - e.t > tune.pic_keep * 1000) { e.im.src = ''; delete cache[k]; } }
+}
+const PORTRAIT = {}; // faces, by file
 function portrait(h) {
   // the navigator speaks at sea, over the chart: his picture comes as a data URL (assets/mapart.js)
   const f = h === 'npc_navigator' && window.MAP_ART ? MAP_ART.navigator : heroImg(h);
-  if (!(f in PORTRAIT)) { PORTRAIT[f] = null; const im = new Image(); im.onload = () => { PORTRAIT[f] = im; }; im.onerror = () => { PORTRAIT[f] = false; }; im.src = f; }
+  const im = memoPic(PORTRAIT, f, f);
   // after play: a quest's own person (art-prompts §14) is used once the file is in; until then a stand-in
-  return PORTRAIT[f] || (PORTRAIT[f] === false && NPC_FB[h] ? portrait(NPC_FB[h]) : null);
+  return im || (im === false && NPC_FB[h] ? portrait(NPC_FB[h]) : null);
 }
 const NPC_FB = { npc_collector: 'npc_merchant', npc_rialto: 'npc_banker' };
 /** A portrait cropped to fill x, y, w, h from the top (the faces sit in the upper part); zoom > 1 closes in on the face. */
@@ -2710,8 +2723,7 @@ const EVPIC = {};
 /** The painting of a sea event (assets/events/<key>.jpg), loaded the first time it is wanted. */
 function eventPic(key) {
   if (!key) return null;
-  if (!(key in EVPIC)) { EVPIC[key] = null; const im = new Image(); im.onload = () => { EVPIC[key] = im; }; im.src = fresh(`assets/events/${key}.jpg`); }
-  return EVPIC[key];
+  return memoPic(EVPIC, key, fresh(`assets/events/${key}.jpg`)) || null;
 }
 /** Draws a picture over the whole screen, cropped to cover it. */
 function coverPic(im) {
@@ -3500,6 +3512,7 @@ function portArt(k) {
   const key = artKey(k), file = key && window.PORT_ART[key];
   if (!file) return null;
   if (ART.file !== file) {
+    if (ART.im) ART.im.src = ''; // the last port's painting is let go at once (phone memory)
     const want = { file, im: null, wait: 0, seen: 0 }, im = new Image(); ART = want;
     im.onload = () => { if (ART === want) want.im = im; }; // a late load for a port already left is dropped
     im.src = fresh(`assets/ports/${file}`);
@@ -4863,12 +4876,13 @@ function step() {
   if (S && S.voy) { S.voy.px = S.voy.x; S.voy.py = S.voy.y; }
   scenes[scene].update(STEP); hit.clear(); musicTick(); sfxWatch();
 }
-let last, acc = 0, ALPHA = 1;
+let last, acc = 0, ALPHA = 1, sweptAt = 0;
 function tick() {
   const now = clock.now();
   acc += Math.min(now - last, 0.25); last = now;
   while (acc >= STEP) { step(); acc -= STEP; }
   ALPHA = acc / STEP;
+  if (now - sweptAt > 10) { sweptAt = now; memoSweep(PORTRAIT); memoSweep(EVPIC); } // unused pictures let go
   drawFrame();
 }
 function drawFrame() { const t0 = performance.now(); scenes[scene].draw(); if (FPS) fpsMeter(t0); }

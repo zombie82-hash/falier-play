@@ -31,7 +31,9 @@
   ships: true
 # The other eight Mediterranean ports: Higgsfield, 21:9 4k high quality, each port's prompt from
 # art-prompts.md with venice.jpg's job as the style reference; 3840x1648, resized to 1920 wide with sips.
-# (All port paintings were made 1920 wide in iteration 17, from the 3840 originals, for phone memory.)
+# (All port paintings were made 1920 wide in iteration 17, from the 3840 originals, for phone memory;
+# in iteration 69 all 26 were made 1440 wide with sips at quality 82, again for phone memory. The 1920
+# copies are in git history before iteration 69.)
 # Second pass: the prompts also forbid gondolas and striped poles (they leaked from the Venice
 # reference) and name each port's own boats; the first-pass jobs are kept in the user's Higgsfield library.
 - path: assets/ports/ragusa.jpg

@@ -364,6 +364,8 @@ window.CONFIG = {
   dock_km: K(30, 10, 120, 2),              // km from a port where the ship enters it
   ship_len: K(48, 20, 120, 2),             // the ship picture's length on screen at scale 1 (after play: pictures from above)
   art_fade: K(0.6, 0.1, 2, 0.1),           // seconds for a port painting to fade in over its blurred copy (after play)
+  dpr_max: K(2, 1, 4, 0.5),                // the screen's sharpness is capped here: a phone at 3x drew 2.2x the pixels for little gain
+  pic_keep: K(60, 10, 600, 10),            // seconds an event painting or a face stays in memory unused before it is let go
   medal_zoom: K(24, 8, 80, 1),             // chart scale from which ports show their painting in a medal (after play: realistic marks)
   zoom_sea: K(40, 4, 160, 1),              // chart scale at sea, pixels a degree; the view follows the ship
   zoom_min: K(2.2, 1, 10, 0.1),            // the whole world
