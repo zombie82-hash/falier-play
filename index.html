@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='01c5e7b-1797324050'</script><script src="config.js?v=01c5e7b-1797324050"></script>
-<script src="theme.js?v=01c5e7b-1797324050"></script>
-<script src="ports.js?v=01c5e7b-1797324050"></script>
-<script src="assets/world.js?v=01c5e7b-1797324050"></script>
-<script src="assets/ports/list.js?v=01c5e7b-1797324050"></script>
-<script src="assets/ships/ships.js?v=01c5e7b-1797324050"></script>
-<script src="assets/icons/icons.js?v=01c5e7b-1797324050"></script>
-<script src="assets/title/title.js?v=01c5e7b-1797324050"></script>
-<script src="assets/crest/crest.js?v=01c5e7b-1797324050"></script>
-<script src="assets/goods/goods.js?v=01c5e7b-1797324050"></script>
-<script src="assets/goods/gear.js?v=01c5e7b-1797324050"></script>
-<script src="assets/mapart.js?v=01c5e7b-1797324050"></script>
-<script src="sea.js?v=01c5e7b-1797324050"></script>
-<script src="lang/ko.js?v=01c5e7b-1797324050"></script>
-<script src="lang/en.js?v=01c5e7b-1797324050"></script>
+<script>window.BUILD='d6f96d0-1797325156'</script><script src="config.js?v=d6f96d0-1797325156"></script>
+<script src="theme.js?v=d6f96d0-1797325156"></script>
+<script src="ports.js?v=d6f96d0-1797325156"></script>
+<script src="assets/world.js?v=d6f96d0-1797325156"></script>
+<script src="assets/ports/list.js?v=d6f96d0-1797325156"></script>
+<script src="assets/ships/ships.js?v=d6f96d0-1797325156"></script>
+<script src="assets/icons/icons.js?v=d6f96d0-1797325156"></script>
+<script src="assets/title/title.js?v=d6f96d0-1797325156"></script>
+<script src="assets/crest/crest.js?v=d6f96d0-1797325156"></script>
+<script src="assets/goods/goods.js?v=d6f96d0-1797325156"></script>
+<script src="assets/goods/gear.js?v=d6f96d0-1797325156"></script>
+<script src="assets/mapart.js?v=d6f96d0-1797325156"></script>
+<script src="sea.js?v=d6f96d0-1797325156"></script>
+<script src="lang/ko.js?v=d6f96d0-1797325156"></script>
+<script src="lang/en.js?v=d6f96d0-1797325156"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -694,7 +694,7 @@ const LETTERS = {
   qG: { home: 'venice', stage: o => (o.ms ? 2 : 1), late: true },
   qT: { home: 'palermo', stage: o => (o.freed ? 2 : 1), late: true },
   qM: { home: 'venice', stage: o => (o.aboard ? 0 : 1), late: true }, // aboard, he says it to the captain's face: no letter
-  tr: { home: 'venice', stage: o => (o.held ? 2 : 1), late: false },
+  tr: { home: 'venice', stage: o => (o.held ? 2 : 1), late: true },
 };
 const ltWho = id => whoName(JOBS.find(j => j.id === id).who[0][1]);
 /** Sends a client's letter: it reaches the news when a letter from home would. */
@@ -749,6 +749,13 @@ function eraDay() {
     S[q].state = 'failed'; addCredit(-tune.q_fail_credit);
     if (q === 'qT' && !S.qT.paid) ransomBack(); // the family takes its money back
     S.queue.push({ k: 'msg', title: say(q + 'T'), lines: [say('qFailed', { c: tune.q_fail_credit })] });
+  }
+  // after play: the collector's errand taken and not brought in time: credit and regard both drop,
+  // and money taken up front goes back to him
+  if (S.tr && S.tr.state === 'on' && S.day > S.tr.due) {
+    const adv = S.tr.adv || 0, dn = addCredit(-tune.q_fail_credit);
+    trEnd('late'); S.cash -= adv;
+    S.queue.push({ k: 'msg', title: say('trT'), lines: [say('trLate', { c: -dn, g: trReg(), m: tune.tr_regard_max })].concat(adv ? [say('trAdvBack', { a: fmt(adv) })] : []) });
   }
   // the manuscript sold in Istanbul: Venice hears of it when the news has come that far
   if (S.qG && S.qG.leak && S.day >= S.qG.leak) {
@@ -1274,7 +1281,7 @@ function jobState(j) {
         line: say(o.held ? 'trLine2' : o.spot ? 'trLine1Spot' : 'trLine1', { t: say('tr_' + o.id), port: PORTS[src].n, d, n: o.searched || 0, m: tune.tr_search_max }) };
     }
     if (S.trAsk) return { st: 'offer', dest: 'venice', n, again: true };
-    return n ? { st: o && o.state === 'sold' ? 'lost' : 'done', n, again: true } : null;
+    return n ? { st: o && (o.state === 'sold' || o.state === 'late') ? 'lost' : 'done', n, again: true } : null;
   }
   const o = S[j.id];
   if (!o) return S.seen && S.seen[j.id] != null ? { st: 'offer', dest: j.at } : null;
@@ -1697,7 +1704,7 @@ function trArrive(k) {
   if (o && o.held && k === 'genoa') S.queue.push({ k: 'trSell' });
 }
 function trEnd(state) {
-  S.tr.state = state; S.trLast = S.tr.id; S.trNext = S.day + tune.tr_cd; S.lg.trs = (S.lg.trs || 0) + 1; gainXp(tune.xp_quest);
+  S.tr.state = state; S.trLast = S.tr.id; S.trNext = S.day + tune.tr_cd; S.lg.trs = (S.lg.trs || 0) + 1; if (state !== 'late') gainXp(tune.xp_quest);
   if (S.tr.id === 'map') S.trMapDone = true;
   S.trRegard = clamp(trReg() + (state === 'done' ? 1 : -1), 0, tune.tr_regard_max); S.trCold = state === 'sold';
 }
@@ -1710,7 +1717,7 @@ function trCard(kind) {
     const id = S.trAsk, src = TREASURES[id], d = trFar(id) ? tune.tr_days_far : tune.tr_days, deal = S.trDeal || {};
     const adv = deal.adv ? Math.round(trPay(id) * tune.tr_advance) : 0;
     const v = { t: say('tr_' + id), port: PORTS[src].n, b: fmt(trPrice(id)), p: fmt(trPay(id)), d, k: tune.tr_credit, w: tune.tr_know, a: fmt(adv),
-      pl: fmt(trPay(id, true)), dl: d + tune.tr_long_days, ap: fmt(Math.round(trPay(id) * tune.tr_advance)), cut: Math.round(tune.tr_long_cut * 100) };
+      pl: fmt(trPay(id, true)), dl: d + tune.tr_long_days, ap: fmt(Math.round(trPay(id) * tune.tr_advance)), cut: Math.round(tune.tr_long_cut * 100), lc: tune.q_fail_credit };
     const take = long => () => {
       S.tr = { id, state: 'on', due: S.day + (long ? v.dl : d), held: null, long, adv };
       if (adv) { S.cash += adv; S.led.profit += adv; }
