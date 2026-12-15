@@ -7,6 +7,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>팔리에르 — 가문의 바다</title>
+<!-- after play ("PWA로 만들어줘"): installable from the phone's browser, the house's crest as its icon -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#241E1A">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/appicon/icon-192.png">
+<link rel="apple-touch-icon" href="assets/appicon/apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="팔리에르">
 <style>
   /* after play: bundled Korean fonts, a sans for the body and a myeongjo for titles (vendor/fonts) */
   @font-face { font-family: FalierSans; font-weight: 400; src: url(vendor/fonts/FalierSans-Regular.woff2) format('woff2'); }
@@ -20,21 +29,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='1a6e566-1797337048'</script><script src="config.js?v=1a6e566-1797337048"></script>
-<script src="theme.js?v=1a6e566-1797337048"></script>
-<script src="ports.js?v=1a6e566-1797337048"></script>
-<script src="assets/world.js?v=1a6e566-1797337048"></script>
-<script src="assets/ports/list.js?v=1a6e566-1797337048"></script>
-<script src="assets/ships/ships.js?v=1a6e566-1797337048"></script>
-<script src="assets/icons/icons.js?v=1a6e566-1797337048"></script>
-<script src="assets/title/title.js?v=1a6e566-1797337048"></script>
-<script src="assets/crest/crest.js?v=1a6e566-1797337048"></script>
-<script src="assets/goods/goods.js?v=1a6e566-1797337048"></script>
-<script src="assets/goods/gear.js?v=1a6e566-1797337048"></script>
-<script src="assets/mapart.js?v=1a6e566-1797337048"></script>
-<script src="sea.js?v=1a6e566-1797337048"></script>
-<script src="lang/ko.js?v=1a6e566-1797337048"></script>
-<script src="lang/en.js?v=1a6e566-1797337048"></script>
+<script>window.BUILD='3e54639-1797337491'</script><script src="config.js?v=3e54639-1797337491"></script>
+<script src="theme.js?v=3e54639-1797337491"></script>
+<script src="ports.js?v=3e54639-1797337491"></script>
+<script src="assets/world.js?v=3e54639-1797337491"></script>
+<script src="assets/ports/list.js?v=3e54639-1797337491"></script>
+<script src="assets/ships/ships.js?v=3e54639-1797337491"></script>
+<script src="assets/icons/icons.js?v=3e54639-1797337491"></script>
+<script src="assets/title/title.js?v=3e54639-1797337491"></script>
+<script src="assets/crest/crest.js?v=3e54639-1797337491"></script>
+<script src="assets/goods/goods.js?v=3e54639-1797337491"></script>
+<script src="assets/goods/gear.js?v=3e54639-1797337491"></script>
+<script src="assets/mapart.js?v=3e54639-1797337491"></script>
+<script src="sea.js?v=3e54639-1797337491"></script>
+<script src="lang/ko.js?v=3e54639-1797337491"></script>
+<script src="lang/en.js?v=3e54639-1797337491"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -604,7 +613,8 @@ function reset() {
     // after 28: the era (whispered, struck, heard per event), errands Q2 and Q4, waiting cards, the captain's rank
     era: {}, rv: { ships: [] }, q2: null, q4: null, qL: null, qG: null, qT: null, qM: null, guildPlus: 0, parcel: null, pass: null, invest: null, peLast: null,
     lg: { done: {}, best: 0, storms: 0, saved: 0, invWin: 0, small: 0, cons: 0, hl: 0, council: 0 }, // the family ledger
-    luck: tune.luck_start, hg: null, // luck tokens for the dice; today's haggle at the market feeCut: {}, queue: [],
+    luck: tune.luck_start, hg: null, // luck tokens for the dice; today's haggle at the market
+    feeCut: {}, queue: [], // (after play: these two had slipped into the comment above in iteration 49, so a new voyage stopped at once)
     xp: 0, rank: 1, pts: 0, skill: { haggle: 0, route: 0, lead: 0 },
   };
   for (const g of GOODS) { S.hold[g] = 0; S.cost[g] = 0; }
@@ -4923,6 +4933,13 @@ scene = params.get('scene') || 'title';
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();
 else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+<script>
+// The service worker (sw.js) keeps the game's files on the phone. Only the published build registers
+// it (publish-falier.sh sets window.BUILD), over https or on this computer with ?sw=1 to try it; the
+// working folder and the test runs stay without it, so they always read the files as they are.
+if ('serviceWorker' in navigator && (window.BUILD && location.protocol === 'https:' || new URLSearchParams(location.search).get('sw') === '1'))
+  navigator.serviceWorker.register('sw.js?v=' + encodeURIComponent(window.BUILD || 'dev')).catch(() => {});
 </script>
 </body>
 </html>

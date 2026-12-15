@@ -370,6 +370,33 @@
   model: "unknown (the user's image generator)"
   date: 2026-12-13
   ships: true
+# The app's icons (iteration 70, PWA): the user's crest_fallier.png (1024 square), resized with sips;
+# the maskable one shrunk to 400 and padded to 512 with the painting's own ground (#171614), so a
+# phone's round mask keeps the crown and the scroll.
+- path: assets/appicon/icon-512.png
+  origin: ai
+  tool: "the user's painting crest_fallier.png, resized to 512 with sips"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-15
+  ships: true
+- path: assets/appicon/icon-192.png
+  origin: ai
+  tool: "the user's painting crest_fallier.png, resized to 192 with sips"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-15
+  ships: true
+- path: assets/appicon/apple-180.png
+  origin: ai
+  tool: "the user's painting crest_fallier.png, resized to 180 with sips (the iPhone home screen icon)"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-15
+  ships: true
+- path: assets/appicon/maskable-512.png
+  origin: ai
+  tool: "the user's painting crest_fallier.png, resized to 400 and padded to 512 with #171614 using sips"
+  model: "unknown (the user's image generator)"
+  date: 2026-12-15
+  ships: true
 - path: assets/crest/crest.jpg
   origin: ai
   tool: "the user's painting crest_fallier.png, shrunk with sips (the source of crest.js)"
