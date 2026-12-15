@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='39d3d2d-1797336663'</script><script src="config.js?v=39d3d2d-1797336663"></script>
-<script src="theme.js?v=39d3d2d-1797336663"></script>
-<script src="ports.js?v=39d3d2d-1797336663"></script>
-<script src="assets/world.js?v=39d3d2d-1797336663"></script>
-<script src="assets/ports/list.js?v=39d3d2d-1797336663"></script>
-<script src="assets/ships/ships.js?v=39d3d2d-1797336663"></script>
-<script src="assets/icons/icons.js?v=39d3d2d-1797336663"></script>
-<script src="assets/title/title.js?v=39d3d2d-1797336663"></script>
-<script src="assets/crest/crest.js?v=39d3d2d-1797336663"></script>
-<script src="assets/goods/goods.js?v=39d3d2d-1797336663"></script>
-<script src="assets/goods/gear.js?v=39d3d2d-1797336663"></script>
-<script src="assets/mapart.js?v=39d3d2d-1797336663"></script>
-<script src="sea.js?v=39d3d2d-1797336663"></script>
-<script src="lang/ko.js?v=39d3d2d-1797336663"></script>
-<script src="lang/en.js?v=39d3d2d-1797336663"></script>
+<script>window.BUILD='4d8c471-1797336793'</script><script src="config.js?v=4d8c471-1797336793"></script>
+<script src="theme.js?v=4d8c471-1797336793"></script>
+<script src="ports.js?v=4d8c471-1797336793"></script>
+<script src="assets/world.js?v=4d8c471-1797336793"></script>
+<script src="assets/ports/list.js?v=4d8c471-1797336793"></script>
+<script src="assets/ships/ships.js?v=4d8c471-1797336793"></script>
+<script src="assets/icons/icons.js?v=4d8c471-1797336793"></script>
+<script src="assets/title/title.js?v=4d8c471-1797336793"></script>
+<script src="assets/crest/crest.js?v=4d8c471-1797336793"></script>
+<script src="assets/goods/goods.js?v=4d8c471-1797336793"></script>
+<script src="assets/goods/gear.js?v=4d8c471-1797336793"></script>
+<script src="assets/mapart.js?v=4d8c471-1797336793"></script>
+<script src="sea.js?v=4d8c471-1797336793"></script>
+<script src="lang/ko.js?v=4d8c471-1797336793"></script>
+<script src="lang/en.js?v=4d8c471-1797336793"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -622,13 +622,21 @@ function saveGame() {
   if (!S || S.ending || (S.modal && S.modal.type === 'event')) return false;
   const { toast, gainFx, xpFx, fade, ...keep } = S;
   let sum = null; try { sum = { nw: Math.round(netWorth()), open: S.open, at: Date.now() }; } catch (e) { /* a half-built state */ }
+  delete SAVEMEMO[SLOT]; // readSave reads it fresh next time
   try { localStorage.setItem(saveKey(SLOT), JSON.stringify({ v: 1, seed, S: keep, sum })); return true; } catch (e) { return false; }
 }
-/** A slot's saved voyage, or null when there is none or it cannot be read. */
+/** A slot's saved voyage, or null when there is none or it cannot be read. Read from storage once
+ *  and kept (after play: "it went down at the captain pick" — the pick and slot screens asked every
+ *  frame, parsing a 100 KB save 60 times a second, which a phone could not bear); writing or
+ *  erasing a slot forgets its copy. */
+const SAVEMEMO = {};
 function readSave(i = SLOT) {
-  try { const d = JSON.parse(localStorage.getItem(saveKey(i))); return d && d.v === 1 && d.S && PORTS[d.S.loc] ? d : null; } catch (e) { return null; }
+  if (i in SAVEMEMO) return SAVEMEMO[i];
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(saveKey(i))); d = d && d.v === 1 && d.S && PORTS[d.S.loc] ? d : null; } catch (e) { d = null; }
+  return (SAVEMEMO[i] = d);
 }
-function dropSave(i = SLOT) { if (i === SLOT) SAVED = null; try { localStorage.removeItem(saveKey(i)); } catch (e) { /* private mode */ } }
+function dropSave(i = SLOT) { if (i === SLOT) SAVED = null; delete SAVEMEMO[i]; try { localStorage.removeItem(saveKey(i)); } catch (e) { /* private mode */ } }
 /** The title offers the slot last played, or else the first that holds a voyage. */
 function pickSaved() {
   if (readSave(SLOT)) return readSave(SLOT);
@@ -651,8 +659,9 @@ function saveSummary(d) {
   return say('saveLine', { name: heroInfo(s.hero || 'carlo')[0], date: dateOf(s.day), port: where });
 }
 function continueGame(i = SLOT) {
+  delete SAVEMEMO[i]; // a fresh copy to play from, so the kept one never shares the live state
   const d = readSave(i); if (!d) { SAVED = pickSaved(); return; }
-  setSlot(i); loadGame(d); scene = 'play';
+  delete SAVEMEMO[i]; setSlot(i); loadGame(d); scene = 'play';
 }
 // ---- The slot list: load, start anew, or wipe, each slot on its own row -----------------------
 let slotAsk = null; // { i, what: 'new' | 'drop' } while a slot waits on its second tap
