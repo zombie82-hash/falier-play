@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='1bc5677-1797320102'</script><script src="config.js?v=1bc5677-1797320102"></script>
-<script src="theme.js?v=1bc5677-1797320102"></script>
-<script src="ports.js?v=1bc5677-1797320102"></script>
-<script src="assets/world.js?v=1bc5677-1797320102"></script>
-<script src="assets/ports/list.js?v=1bc5677-1797320102"></script>
-<script src="assets/ships/ships.js?v=1bc5677-1797320102"></script>
-<script src="assets/icons/icons.js?v=1bc5677-1797320102"></script>
-<script src="assets/title/title.js?v=1bc5677-1797320102"></script>
-<script src="assets/crest/crest.js?v=1bc5677-1797320102"></script>
-<script src="assets/goods/goods.js?v=1bc5677-1797320102"></script>
-<script src="assets/goods/gear.js?v=1bc5677-1797320102"></script>
-<script src="assets/mapart.js?v=1bc5677-1797320102"></script>
-<script src="sea.js?v=1bc5677-1797320102"></script>
-<script src="lang/ko.js?v=1bc5677-1797320102"></script>
-<script src="lang/en.js?v=1bc5677-1797320102"></script>
+<script>window.BUILD='fe75eee-1797323149'</script><script src="config.js?v=fe75eee-1797323149"></script>
+<script src="theme.js?v=fe75eee-1797323149"></script>
+<script src="ports.js?v=fe75eee-1797323149"></script>
+<script src="assets/world.js?v=fe75eee-1797323149"></script>
+<script src="assets/ports/list.js?v=fe75eee-1797323149"></script>
+<script src="assets/ships/ships.js?v=fe75eee-1797323149"></script>
+<script src="assets/icons/icons.js?v=fe75eee-1797323149"></script>
+<script src="assets/title/title.js?v=fe75eee-1797323149"></script>
+<script src="assets/crest/crest.js?v=fe75eee-1797323149"></script>
+<script src="assets/goods/goods.js?v=fe75eee-1797323149"></script>
+<script src="assets/goods/gear.js?v=fe75eee-1797323149"></script>
+<script src="assets/mapart.js?v=fe75eee-1797323149"></script>
+<script src="sea.js?v=fe75eee-1797323149"></script>
+<script src="lang/ko.js?v=fe75eee-1797323149"></script>
+<script src="lang/en.js?v=fe75eee-1797323149"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -1222,7 +1222,7 @@ function jobState(j) {
     if (o && o.state === 'on') {
       const src = TREASURES[o.id], d = o.due - S.day;
       return { st: o.held ? 'ready' : 'on', dest: o.held ? 'venice' : src, d, n, again: true,
-        line: say(o.held ? 'trLine2' : 'trLine1', { t: say('tr_' + o.id), port: PORTS[src].n, d }) };
+        line: say(o.held ? 'trLine2' : o.spot ? 'trLine1Spot' : 'trLine1', { t: say('tr_' + o.id), port: PORTS[src].n, d, n: o.searched || 0, m: tune.tr_search_max }) };
     }
     if (S.trAsk) return { st: 'offer', dest: 'venice', n, again: true };
     return n ? { st: o && o.state === 'sold' ? 'lost' : 'done', n, again: true } : null;
@@ -1253,7 +1253,8 @@ function jobText(j, s) {
     qL: { k: tune.qL_credit, p: fmt(tune.qL_guild_plus) },
     qG: { b: fmt(tune.qG_buy), p: fmt(tune.qG_pay), k: tune.qG_know },
     qT: { c: fmt(tune.qT_ransom), r: fmt(tune.qT_reward), k: tune.qT_credit },
-    tr: (id => id ? { t: say('tr_' + id), port: PORTS[TREASURES[id]].n, b: fmt(trPrice(id)), p: fmt(trPay(id)), k: tune.tr_credit, w: tune.tr_know } : {})(S.tr && S.tr.state === 'on' ? S.tr.id : S.trAsk),
+    tr: (id => id ? { t: say('tr_' + id), port: PORTS[TREASURES[id]].n, b: fmt(trPrice(id)), p: fmt(trPay(id, S.tr && S.tr.state === 'on' && S.tr.long)), k: tune.tr_credit, w: tune.tr_know, f: Math.round(trFakeP() * 100),
+      g: trReg(), m: tune.tr_regard_max } : {})(S.tr && S.tr.state === 'on' ? S.tr.id : S.trAsk),
   }[j.id];
   if (j.id === 'tr' && !v.t) return { what: say('jb_trAny'), pay: say('jbR_trAny') };
   if (j.id === 'parcel' && S.parcel) v.c = fmt(S.parcel.pay);
@@ -1307,7 +1308,8 @@ function drawJobs(x, y, w, h, t) {
   text(say('jbPay') + ' ' + tx.pay, rx + 12, ly, 11, t.text, 'left', SANS, 600, RW - 24);
   // and the way there
   const go = (s.st === 'on' || s.st === 'ready' || s.st === 'offer') && s.dest && s.dest !== (S.mode === 'port' ? S.loc : S.voy && S.voy.to);
-  if (go) btn(rx + 12, top + h - 70 - 42, RW - 24, 32, say('jbGo', { port: PORTS[s.dest].n }), () => { S.modal = null; pickPort(s.dest); }, { on: true, size: 12 });
+  if (j.id === 'tr' && S.mode === 'sail' && trSearching()) btn(rx + 12, top + h - 70 - 42, RW - 24, 32, say('trGoSpotBtn'), () => { S.modal = null; trGoSpot(); }, { on: true, size: 12 });
+  else if (go) btn(rx + 12, top + h - 70 - 42, RW - 24, 32, say('jbGo', { port: PORTS[s.dest].n }), () => { S.modal = null; pickPort(s.dest); }, { on: true, size: 12 });
   else if (s.dest && (s.st === 'on' || s.st === 'ready') && S.mode === 'port' && s.dest === S.loc) text(say('jbHere'), rx + 12, top + h - 70 - 26, 11, T.gain, 'left', SANS, 600, RW - 24);
 }
 function drawLedger() {
@@ -1426,7 +1428,12 @@ function nearPort(v) {
 }
 /** The autopilot: follow the sea route's turns to the destination, finding a new one when pushed off it. */
 function autoHelm(v) {
-  if (!v.path) { const d = PXY[v.to], rt = SEA.route(v.x, v.y, d.x, d.y); v.path = rt ? rt.pts : [d]; v.wp = 0; }
+  // after play: sailing for the rumoured wreck, the autopilot drops anchor once well inside its circle
+  if (v.goSpot && (!trSearching() || trSpotKm() < tune.tr_spot_r * 0.5)) {
+    v.goSpot = false; v.path = null;
+    if (trSearching()) { v.anchor = true; S.toast = { text: say('trAtSpot', { n: tune.tr_search_max, p: Math.round(tune.tr_search * 100) }), t: 5 }; return; }
+  }
+  if (!v.path) { const d = v.goSpot ? S.tr.spot : PXY[v.to], rt = SEA.route(v.x, v.y, d.x, d.y); v.path = rt ? rt.pts : [d]; v.wp = 0; }
   // move on to the next turn once this one is close, but only where the sea to it is clear
   let p = v.path[v.wp];
   while (v.wp < v.path.length - 1) {
@@ -1436,7 +1443,7 @@ function autoHelm(v) {
   v.hd = (bearing(v.x, v.y, p.x, p.y) + 360) % 360;
 }
 function setAuto(v, on) {
-  v.auto = on; S.auto = on; v.path = null;
+  v.auto = on; S.auto = on; v.path = null; if (!on) v.goSpot = false;
   S.toast = { text: on ? say('autoOn', { port: PORTS[v.to].n }) : say('autoOff'), t: 2.5 };
 }
 function steer(v, dt) {
@@ -1495,8 +1502,8 @@ function voyageDay() {
   const warn = consume() || tire(); if (S.ending) return;
   if (warn) S.toast = { text: warn, t: 4 };
   v.cool = Math.max(0, v.cool - 1);
-  // after play: near the treasure's port a wreck may be sighted, before any other event of the day
-  if (v.cool === 0 && trSeaCheck()) { v.cool = tune.event_cooldown; return; }
+  // after play: at anchor in the rumoured circle, the search for the wreck, before any other event of the day
+  if (trSeaCheck()) return;
   // spec v2.1: the captain never dies; a hull worn to 0 is a half-wreck (halfWreck), not the end
   const forced = S.voyCount + 1 === tune.first_event_voyage && v.events === 0 && v.days === 1;
   if (S.voyCount > 0 && v.events < tune.max_events && v.cool === 0 && (forced || rng() * 100 < riskAt(v.x, v.y) * 100) && !S.modal) triggerEvent(forced);
@@ -1613,13 +1620,23 @@ const ownOf = g => S.hold[g] - heldOf(g);
 // market, or raised from a wreck sighted in that port's waters (two dice, the odds shown first).
 // Brought to Venice it pays tr_pay_mult times its price; a Genoese buyer offers more, at a cost in credit.
 // A treasure takes no hold space: it travels in the captain's cabin.
-const TREASURES = { icon: 'istanbul', astro: 'alexandria', coins: 'tunis', celadon: 'calicut', ruby: 'cochin' };
-const trFar = id => PORTS[TREASURES[id]].tier > 1;
+// After play ("back and forth"): three acts. Asked, the captain may haggle for money up front (dice)
+// or for more time (less pay). At the market a piece may be a fake (odds shown, less with knowledge):
+// buy, pay an appraiser, or look for another seller. Handed over, a true piece raises the collector's
+// regard (better pay, warmer words, and at full regard the old map); a fake is handed back, credit
+// is lost and the errand goes on. A piece raised from a wreck is always true.
+const TREASURES = { icon: 'istanbul', astro: 'alexandria', coins: 'tunis', celadon: 'calicut', ruby: 'cochin', map: 'istanbul' };
+const trFar = id => id === 'map' || PORTS[TREASURES[id]].tier > 1;
 const trPrice = id => tune['tr_p_' + id];
-const trPay = id => Math.round(trPrice(id) * tune.tr_pay_mult);
-/** The treasure the collector will ask for next: one from an open port, not the last one. */
+const trReg = () => S.trRegard || 0;
+/** What the collector pays: the price times tr_pay_mult, more with regard, less if more time was asked. */
+const trPay = (id, long) => Math.round(trPrice(id) * tune.tr_pay_mult * (1 + trReg() * tune.tr_regard_pay) * (long ? 1 - tune.tr_long_cut : 1));
+const trFakeP = () => clamp(tune.tr_fake - tune.tr_fake_know * S.know / 100, 0, 1);
+const trHaggleB = () => Math.min(tune.tr_haggle_max, Math.floor(skillOf('haggle') / 2));
+/** The treasure the collector will ask for next: at full regard the map, once; else one from an open port, not the last one. */
 function trPick() {
-  const ids = Object.keys(TREASURES).filter(id => isOpen(TREASURES[id]) && id !== S.trLast);
+  if (trReg() >= tune.tr_regard_max && !S.trMapDone) return 'map';
+  const ids = Object.keys(TREASURES).filter(id => id !== 'map' && isOpen(TREASURES[id]) && id !== S.trLast);
   return ids.length ? ids[Math.floor(rng() * ids.length)] : null;
 }
 /** On arrival: the collector at Venice, the source market, Venice to deliver, Genoa to sell over his head. */
@@ -1630,61 +1647,139 @@ function trArrive(k) {
   if (o && o.held && k === 'venice') S.queue.push({ k: 'trGive' });
   if (o && o.held && k === 'genoa') S.queue.push({ k: 'trSell' });
 }
-function trEnd(state) { S.tr.state = state; S.trLast = S.tr.id; S.trNext = S.day + tune.tr_cd; S.lg.trs = (S.lg.trs || 0) + 1; gainXp(tune.xp_quest); }
+function trEnd(state) {
+  S.tr.state = state; S.trLast = S.tr.id; S.trNext = S.day + tune.tr_cd; S.lg.trs = (S.lg.trs || 0) + 1; gainXp(tune.xp_quest);
+  if (S.tr.id === 'map') S.trMapDone = true;
+  S.trRegard = clamp(trReg() + (state === 'done' ? 1 : -1), 0, tune.tr_regard_max); S.trCold = state === 'sold';
+}
+/** The collector's greeting: by his regard, cold after a piece went to Genoa. */
+const trHello = () => say(S.trCold ? 'trHelloCold' : 'trHello' + Math.min(3, trReg()));
 function trCard(kind) {
   const who = 'npc_collector', whoName = say('trWho'), later = { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } };
+  // act 1: asked, with the haggle (once an ask) for money up front, or the choice of more time for less pay
   if (kind === 'trOffer') {
-    const id = S.trAsk, src = TREASURES[id], d = trFar(id) ? tune.tr_days_far : tune.tr_days;
-    const v = { t: say('tr_' + id), port: PORTS[src].n, b: fmt(trPrice(id)), p: fmt(trPay(id)), d, k: tune.tr_credit, w: tune.tr_know };
-    return { type: 'event', ev: { who, whoName, title: say('trT'), body: say('trBody', v) + ' ' + say('trStory_' + id), choices: [
-      { label: say('trTake'), note: say('trTakeNote', v), fight: true, fn: () => {
-        S.tr = { id, state: 'on', due: S.day + d, held: null }; S.trAsk = null; S.modal = null; S.toast = { text: say('trTook', v), t: 6 }; } },
-      later] } };
+    const id = S.trAsk, src = TREASURES[id], d = trFar(id) ? tune.tr_days_far : tune.tr_days, deal = S.trDeal || {};
+    const adv = deal.adv ? Math.round(trPay(id) * tune.tr_advance) : 0;
+    const v = { t: say('tr_' + id), port: PORTS[src].n, b: fmt(trPrice(id)), p: fmt(trPay(id)), d, k: tune.tr_credit, w: tune.tr_know, a: fmt(adv),
+      pl: fmt(trPay(id, true)), dl: d + tune.tr_long_days, ap: fmt(Math.round(trPay(id) * tune.tr_advance)), cut: Math.round(tune.tr_long_cut * 100) };
+    const take = long => () => {
+      S.tr = { id, state: 'on', due: S.day + (long ? v.dl : d), held: null, long, adv };
+      if (adv) { S.cash += adv; S.led.profit += adv; }
+      S.trAsk = null; S.trDeal = null; S.modal = null; S.toast = { text: say('trTook', { ...v, d: long ? v.dl : d }) + (adv ? say('trAdvGot', v) : ''), t: 6 };
+    };
+    const t = tune.tr_haggle_t, hb = trHaggleB(), ch = [{ label: say('trTake'), note: say('trTakeNote', v) + (adv ? say('trAdvNote', v) : ''), fight: true, fn: take(false) }];
+    if (!deal.tried) ch.push({ label: say('trHaggle'), note: say('trHaggleNote', { ...v, n: t, pct: Math.round(diceOdds(t - hb) * 100) }) + (hb ? say('trHaggleSkillNote', { p: hb }) : ''), fn: () =>
+      rollDice(say('trHaggle'), hb, t, hb ? [['qTHaggleSkill', hb]] : [], sum => {
+        S.trDeal = { tried: true, adv: sum >= t };
+        S.modal = errandCard('trOffer'); S.modal.ev.body = say(sum >= t ? 'trHaggleWon' : 'trHaggleLost', v) + ' ' + S.modal.ev.body;
+      }) });
+    if (!adv) ch.push({ label: say('trLong'), note: say('trLongNote', v), fn: take(true) });
+    ch.push(later);
+    return { type: 'event', ev: { who, whoName, title: say('trT'), body: trHello() + ' ' + say('trBody', v) + ' ' + say('trStory_' + id), choices: ch } };
   }
-  const o = S.tr, id = o.id, v = { t: say('tr_' + id), port: PORTS[TREASURES[id]].n, b: fmt(trPrice(id)), p: fmt(trPay(id)), k: tune.tr_credit, w: tune.tr_know,
-    r: fmt(Math.round(trPrice(id) * tune.tr_rival_mult)), c: tune.tr_rival_credit, d: Math.max(0, o.due - S.day) };
+  const o = S.tr, id = o.id, pay = trPay(id, o.long), v = { t: say('tr_' + id), port: PORTS[TREASURES[id]].n, b: fmt(trPrice(id)), p: fmt(pay), k: tune.tr_credit, w: tune.tr_know,
+    r: fmt(Math.round(trPrice(id) * tune.tr_rival_mult)), c: tune.tr_rival_credit, d: Math.max(0, o.due - S.day), a: fmt(o.adv || 0), rest: fmt(pay - (o.adv || 0)),
+    f: Math.round(trFakeP() * 100), x: fmt(tune.tr_appraise), fc: tune.tr_fake_credit, tip: fmt(tune.tr_tip) };
+  // act 2: the market piece may be a fake; it is rolled once for each seller and kept, so looking again does not change it
   if (kind === 'trBuy') {
-    const c = trPrice(id), ok = S.cash >= c;
-    return { type: 'event', ev: { who: 'npc_merchant', whoName: LANG.npcs.merchant[0], title: say('trT'), body: say('trBuyBody', v), choices: [
-      { label: say('trBuy', v), note: ok ? say('trBuyNote', v) : say('qLNoCash', { c: fmt(c) }), fight: ok, fn: () => {
-        if (S.cash < c) { S.toast = { text: say('qLNoCash', { c: fmt(c) }), t: 4 }; return; }
-        S.cash -= c; S.led.spend += c; o.held = 'buy'; S.modal = null; S.toast = { text: say('trGot', v), t: 5 }; } },
-      later] } };
+    if (!o.piece) o.piece = { fake: rng() < trFakeP(), known: false };
+    const c = trPrice(id), ok = S.cash >= c, known = o.piece.known;
+    const buy = extra => { S.cash -= c + extra; S.led.spend += c + extra; o.held = 'buy'; o.fake = o.piece.fake; o.piece = null; };
+    const ch = [];
+    if (!known) ch.push({ label: say('trBuy', v), note: ok ? say('trBuyFakeNote', v) : say('qLNoCash', { c: fmt(c) }), fight: ok, fn: () => {
+      if (S.cash < c) { S.toast = { text: say('qLNoCash', { c: fmt(c) }), t: 4 }; return; }
+      buy(0); S.modal = null; S.toast = { text: say('trGot', v), t: 5 }; } });
+    if (!known) ch.push({ label: say('trAppraise', v), note: S.cash >= c + tune.tr_appraise ? say('trAppraiseNote', v) : say('qLNoCash', { c: fmt(c + tune.tr_appraise) }), fn: () => {
+      if (S.cash < c + tune.tr_appraise) { S.toast = { text: say('qLNoCash', { c: fmt(c + tune.tr_appraise) }), t: 4 }; return; }
+      if (o.piece.fake) { S.cash -= tune.tr_appraise; S.led.spend += tune.tr_appraise; o.piece.known = true; S.modal = errandCard('trBuy'); S.modal.ev.body = say('trAppraisedFake', v); return; }
+      buy(tune.tr_appraise); S.modal = { type: 'result', win: true, title: say('trT'), lines: [say('trAppraisedTrue', v)] }; } });
+    // or the other road: the tavern's rumour of a wreck off this port, whose piece is always true
+    if (!o.spot) ch.push({ label: say('trTip', v), note: S.cash >= tune.tr_tip ? say('trTipNote', { ...v, n: tune.tr_search_max, p: Math.round(tune.tr_search * 100) }) : say('qLNoCash', { c: fmt(tune.tr_tip) }), fn: () => {
+      if (S.cash < tune.tr_tip) { S.toast = { text: say('qLNoCash', { c: fmt(tune.tr_tip) }), t: 4 }; return; }
+      S.cash -= tune.tr_tip; S.led.spend += tune.tr_tip; o.spot = trSpot(TREASURES[id]); o.searched = 0; o.found = false;
+      const km = Math.round(SEA.km(PORTS[TREASURES[id]].lat, PORTS[TREASURES[id]].lon, o.spot.lat, o.spot.lon));
+      S.modal = errandCard('trBuy'); S.modal.ev.body = say('trTipBought', { ...v, km, dir: say('dir' + compass8(PORTS[TREASURES[id]], o.spot)) }); } });
+    ch.push({ label: say('trOther'), note: S.actions > 0 ? say('trOtherNote') : say('spNoAct'), fn: () => {
+      if (S.actions <= 0) { S.toast = { text: say('spNoAct'), t: 4 }; return; }
+      o.piece = null; S.modal = null; useAction(); if (S.mode === 'port' && !S.modal) S.modal = errandCard('trBuy'); } });
+    ch.push(later);
+    return { type: 'event', ev: { who: 'npc_merchant', whoName: LANG.npcs.merchant[0], title: say('trT'), body: known ? say('trKnownFake', v) : say('trBuyBody', v), choices: ch } };
   }
+  // act 3: a true piece pays and raises regard; a fake is handed back and the errand goes on
   if (kind === 'trGive') {
-    const pay = trPay(id);
+    if (o.fake) return { type: 'event', ev: { who, whoName, title: say('trT'), body: say('trFakeBody', v), choices: [
+      { label: say('trFakeOk'), note: say('trFakeNote', v), fn: () => {
+        o.held = null; o.fake = false; const dn = addCredit(-tune.tr_fake_credit);
+        S.modal = { type: 'result', title: say('trT'), lines: [say('trFakeDone', { ...v, fc: -dn })] }; } }] } };
     return { type: 'event', ev: { who, whoName, title: say('trT'), body: say('trGiveBody', v), choices: [
-      { label: say('trGive'), note: say('trGiveNote', v), fight: true, fn: () => {
-        trEnd('done'); S.cash += pay; S.led.profit += pay; const up = addCredit(tune.tr_credit); S.know = Math.min(100, S.know + tune.tr_know);
-        S.modal = { type: 'result', win: true, title: say('trT'), lines: [say('trDone', { ...v, k: up })] }; } },
+      { label: say('trGive'), note: say(o.adv ? 'trGiveNoteAdv' : 'trGiveNote', v), fight: true, fn: () => {
+        const rest = pay - (o.adv || 0);
+        trEnd('done'); S.cash += rest; S.led.profit += rest; const up = addCredit(tune.tr_credit); S.know = Math.min(100, S.know + tune.tr_know);
+        S.modal = { type: 'result', win: true, title: say('trT'), lines: [say('trDone', { ...v, p: fmt(rest), k: up }), say('trRegardUp', { n: trReg(), m: tune.tr_regard_max }),
+          ...(trReg() >= tune.tr_regard_max && !S.trMapDone ? [say('trMapHint')] : [])] }; } },
       { label: say('qLater'), note: say('trKeepNote'), fn: () => { S.modal = null; } }] } };
   }
   if (kind === 'trSell') {
-    const pay = Math.round(trPrice(id) * tune.tr_rival_mult);
+    const sale = Math.round(trPrice(id) * tune.tr_rival_mult);
     return { type: 'event', ev: { who: 'npc_merchant', whoName: say('trRivalWho'), title: say('trT'), body: say('trSellBody', v), choices: [
-      { label: say('trSell', v), note: say('trSellNote', v), fn: () => {
-        trEnd('sold'); S.cash += pay; S.led.profit += pay; const dn = addCredit(-tune.tr_rival_credit);
-        S.modal = { type: 'result', title: say('trT'), lines: [say('trSold', { ...v, c: -dn })] }; } },
+      { label: say('trSell', v), note: say(o.adv ? 'trSellNoteAdv' : 'trSellNote', v), fn: () => {
+        trEnd('sold'); const net = sale - (o.adv || 0); S.cash += net; S.led.profit += net; const dn = addCredit(-tune.tr_rival_credit);
+        S.modal = { type: 'result', title: say('trT'), lines: [say('trSold', { ...v, c: -dn }), ...(o.adv ? [say('trAdvBack', v)] : [])] }; } },
       { label: say('trSellNo'), note: say('trSellNoNote', v), fight: true, fn: () => { S.modal = null; } }] } };
   }
   return null;
 }
-/** At sea, near the source port of the treasure sought: now and then a wreck is sighted. */
+// ---- The wreck: a rumour bought, the spot sailed to, the anchor dropped (after play) -------------
+// A wreck is never met by chance. The rumour, bought at the source port, puts a circle on the chart
+// near that port, at sea and reachable. At anchor inside it, each day the wreck may be found
+// (tr_search), and is found for sure on day tr_search_max; both are shown. Found, it stays found:
+// a missed dive can be tried again the next day at anchor, each try costing a day at sea.
+/** Where the rumour puts the wreck: a point at sea, tr_spot_min..max km from the port, that a ship can reach. */
+function trSpot(k) {
+  const P = PORTS[k], px = PXY[k];
+  for (let i = 0; i < 40; i++) {
+    const km = tune.tr_spot_min + rng() * (tune.tr_spot_max - tune.tr_spot_min), a = rng() * Math.PI * 2;
+    const lat = P.lat + km / 111 * Math.sin(a), lon = P.lon + km / (111 * Math.cos(P.lat * Math.PI / 180)) * Math.cos(a);
+    const x = SEA.wrap(lon), y = -SEA.mercY(lat);
+    if (!onLand(x, y) && SEA.route(px.x, px.y, x, y)) return { x, y, lat, lon };
+  }
+  return { x: px.x, y: px.y, lat: P.lat, lon: P.lon }; // a port with no open water about it: the rumour points at its own harbour mouth
+}
+/** Which of the eight winds b lies toward from a (both with lat and lon): 'N', 'NE' ... 'NW'. */
+function compass8(a, b) {
+  const dx = (b.lon - a.lon) * Math.cos(a.lat * Math.PI / 180), dy = b.lat - a.lat;
+  const deg = (90 - Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+  return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+}
+/** km from the ship to the rumoured spot, or Infinity. */
+const trSpotKm = () => (S.tr && S.tr.spot && S.voy ? SEA.km(SEA.latOf(S.voy.y), S.voy.x, S.tr.spot.lat, S.tr.spot.lon) : Infinity);
+const trSearching = () => S.tr && S.tr.state === 'on' && !S.tr.held && S.tr.spot;
+/** Sail for the spot: the autopilot takes the ship there and drops anchor in the circle. */
+function trGoSpot() {
+  const v = S.voy; if (!v || !trSearching()) return;
+  v.goSpot = true; v.anchor = false; v.auto = true; S.auto = true; v.path = null;
+  S.toast = { text: say('trGoSpot'), t: 3 };
+}
+/** Each sea day: at anchor in the circle, the search goes on; a wreck found offers the dive. */
 function trSeaCheck() {
   const o = S.tr, v = S.voy;
-  if (!o || o.state !== 'on' || o.held || !v || S.modal || v.trSeen) return false;
-  const src = PORTS[TREASURES[o.id]], km = SEA.km(SEA.latOf(v.y), v.x, src.lat, src.lon);
-  if (km > tune.tr_sea_km || rng() >= tune.tr_find) return false;
-  v.trSeen = true; // one sighting a voyage
-  const full = S.crew >= crewMax(S.tier), b = full ? tune.tr_dive_crew : 0, t = tune.tr_dive_target, parts = b ? [['trDiveCrew', b]] : [];
+  if (!trSearching() || !v || S.modal || !v.anchor || trSpotKm() > tune.tr_spot_r) return false;
+  if (!o.found) {
+    o.searched = (o.searched || 0) + 1;
+    if (o.searched < tune.tr_search_max && rng() >= tune.tr_search) {
+      S.toast = { text: say('trSearchDay', { n: o.searched, m: tune.tr_search_max, p: Math.round(tune.tr_search * 100) }), t: 4 }; return false;
+    }
+    o.found = true;
+  }
+  const src = PORTS[TREASURES[o.id]], full = S.crew >= crewMax(S.tier), b = full ? tune.tr_dive_crew : 0, t = tune.tr_dive_target, parts = b ? [['trDiveCrew', b]] : [];
   const vv = { t: say('tr_' + o.id), port: src.n, d: tune.tr_dive_days, pct: Math.round(diceOdds(t - b) * 100), n: t };
-  const ev = { who: 'npc_navigator', good: true, title: say('trWreckT'), body: say('trWreck', vv), choices: [
+  const ev = { who: 'npc_navigator', good: true, title: say('trWreckT'), body: say(o.dived ? 'trWreckAgain' : 'trWreck', vv), choices: [
     { label: say('trDive'), note: say('trDiveNote', vv) + parts.map(([k, p]) => say(k + 'Note', { p })).join(''), fight: true, fn: () => rollDice(say('trDive'), b, t, parts, sum => {
-      passDays(tune.tr_dive_days);
-      if (sum >= t) { o.held = 'dive'; S.modal = { type: 'result', win: true, title: say('trWreckT'), lines: [say('trRaised', vv)] }; }
+      passDays(tune.tr_dive_days); o.dived = true;
+      if (sum >= t) { o.held = 'dive'; o.fake = false; v.anchor = false; S.modal = { type: 'result', win: true, title: say('trWreckT'), lines: [say('trRaised', vv)] }; }
       else S.modal = { type: 'result', title: say('trWreckT'), lines: [say('trLost', vv)] };
     }) },
-    { label: say('gPass'), note: say('trPassNote'), fn: () => { S.modal = null; } }] };
+    { label: say('trLeave'), note: say('trLeaveNote'), fn: () => { S.modal = null; v.anchor = false; } }] };
   S.modal = { type: 'event', ev };
   return true;
 }
@@ -2784,7 +2879,7 @@ function pickPort(k) {
   if (!isOpen(k)) { S.toast = { text: say('closedPick', { port: PORTS[k].n, sea: SEANAME[PORTS[k].tier - 1], need: openNeed(PORTS[k].tier) }), t: 4 }; return; }
   if (S.mode === 'port') { if (k !== S.loc) { S.sel.dest = k; S.toast = { text: say('destSet', { port: PORTS[k].n, km: fmt(legOf(S.loc, k).km) }), t: 3 }; } return; }
   const v = S.voy; if (!v || k === v.to) return;
-  v.to = k; v.path = null; v.auto = true; S.auto = true;
+  v.to = k; v.path = null; v.auto = true; S.auto = true; v.goSpot = false;
   S.toast = { text: say('destChanged', { port: PORTS[k].n }), t: 3 };
 }
 // after play: the chart painted like the port pictures (gouache on parchment), not flat
@@ -2916,6 +3011,12 @@ function drawMap() {
     ctx.beginPath(); ctx.arc(s.x, s.y, open ? 4.5 : 3, 0, 6.283); ctx.fillStyle = cur ? TC.dotHere : open ? TC.dot : TC.closed; ctx.fill(); ink(dst ? TC.labelDest : TC.label, dst ? 2.5 : 1.3); ctx.stroke();
     if ((labels && (open || z >= 30)) || cur || dst) portLabel(PORTS[k].n, s.x + 9, s.y, dst, 'left', open); // closed ports' names wait for a closer look
     if (!(sea && S.modal)) hitArea(s.x - 12, s.y - 14, labels ? 76 : 28, 28, () => pickPort(k));
+  }
+  // after play: the rumoured wreck's circle, dashed in gilt
+  if (trSearching()) {
+    const sp = S.tr.spot, c = toScr(sp.x, sp.y), e = toScr(sp.x + tune.tr_spot_r / SEA.kmPerUnit(sp.lat), sp.y), r = Math.max(7, Math.abs(e.x - c.x));
+    ctx.save(); ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(201,162,74,0.14)'; ctx.fill(); ink(TC.gilt, 2); ctx.stroke(); ctx.restore();
   }
   // the ship
   if (sea) {
@@ -3779,7 +3880,15 @@ function drawSeaHud() {
   const pw = Math.max(measure(l1, 15, SERIF), measure(l2, 11)) + 28;
   const t = panel(SAFE, 50, pw, 48, 'plate');
   text(l1, SAFE + 14, 68, 15, t.text, 'left', SERIF); text(l2, SAFE + 14, 86, 11, t.soft, 'left');
-  conChip(SAFE + 4, 116); // after play: the contract under way, at sea too
+  const cw = conChip(SAFE + 4, 116); // after play: the contract under way, at sea too
+  // after play: the rumoured wreck: how far, or how the search goes; a tap sails there
+  if (trSearching()) {
+    const km = trSpotKm(), inside = km <= tune.tr_spot_r, o = S.tr;
+    const s = inside && v.anchor ? say(o.found ? 'trChipFound' : 'trChipSearch', { n: o.searched || 0, m: tune.tr_search_max, p: Math.round(tune.tr_search * 100) })
+      : inside ? say('trChipAnchor') : say(v.goSpot ? 'trChipGoing' : 'trChipGo', { km: fmt(Math.round(km)) });
+    const ty = cw ? 142 : 116, w = chip(s, SAFE + 4, ty, 11, '#1C1712', TC.gilt);
+    if (!inside && !v.goSpot) hitArea(SAFE, ty - 12, w + 8, 24, trGoSpot);
+  }
   // wind and stores
   const gx = W - 20 - 184, g = panel(gx, 50, 184, 152, 'gauge'), wf = windFor(v.hd);
   ctx.beginPath(); ctx.arc(gx + 34, 84, 23, 0, 6.283); ctx.fillStyle = T.button.bg; ctx.fill(); ink(g.line, 1); ctx.stroke();

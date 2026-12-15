@@ -131,11 +131,29 @@ window.CONFIG = {
   tr_know: K(4, 0, 15, 1),                 // knowledge when a treasure is delivered
   tr_rival_mult: K(2.7, 1, 6, 0.1),        // a Genoese buyer offers this times the source price ...
   tr_rival_credit: K(8, 0, 20, 1),         // ... and selling to him costs this much credit
-  tr_sea_km: K(450, 100, 1500, 25),        // a wreck can be found within this of the source port
-  tr_find: K(0.1, 0, 0.5, 0.01),           // each sea day there, the chance a wreck is sighted
+  // after play ("bought rumour, anchor, search; not too easy, never unfair"): a wreck is never met by chance.
+  tr_tip: K(80, 0, 500, 10),               // the source port's tavern sells the rumour of where a wreck lies
+  tr_spot_min: K(40, 10, 200, 5),          // the spot lies this far from the port at least ...
+  tr_spot_max: K(120, 20, 400, 10),        // ... and at most
+  tr_spot_r: K(30, 10, 80, 5),             // the circle drawn on the chart, km
+  tr_search: K(0.3, 0.05, 1, 0.05),        // each day at anchor in the circle, the chance the wreck is found ...
+  tr_search_max: K(4, 1, 10, 1),           // ... and found for sure by this day (shown first)
   tr_dive_target: K(8, 4, 12, 1),          // two dice must reach this to raise it (shown first)
   tr_dive_crew: K(1, 0, 3, 1),             // a full crew adds this to the dive throw
   tr_dive_days: K(1, 0, 3, 1),             // days a dive takes, raised or not
+  // after play ("the errands need some back and forth"): the treasure errand in three acts, and regard
+  tr_advance: K(0.2, 0, 0.5, 0.05),        // act 1: a won haggle gets this share of the pay at once
+  tr_haggle_t: K(8, 4, 12, 1),             // ... two dice to reach this, plus a point for every two of haggling ...
+  tr_haggle_max: K(2, 0, 6, 1),            // ... up to this
+  tr_long_days: K(20, 0, 60, 5),           // or ask for more time: this many days more ...
+  tr_long_cut: K(0.1, 0, 0.3, 0.05),       // ... for this much less pay
+  tr_fake: K(0.25, 0, 0.6, 0.05),          // act 2: a market piece is a fake this often (shown first) ...
+  tr_fake_know: K(0.15, 0, 0.3, 0.01),     // ... less this much at knowledge 100; a wreck never holds a fake
+  tr_appraise: K(50, 0, 300, 10),          // an appraiser tells true from fake for this
+  tr_fake_credit: K(5, 0, 15, 1),          // act 3: a fake handed over costs this credit (the errand goes on)
+  tr_regard_max: K(3, 1, 5, 1),            // the collector's regard: up a level for each true piece, to this
+  tr_regard_pay: K(0.1, 0, 0.3, 0.05),     // each level pays this much more
+  tr_p_map: K(2500, 500, 8000, 100),       // at full regard, the last treasure: the old map of Constantinople
   // after play: the family ledger. lg_<goal> is what a goal needs, lr_<goal> its reward
   // (ducats, credit, experience, loan limit, or a fee cut at the port of best trust)
   lg_shown: K(3, 1, 5, 1),                 // goals shown at a time
