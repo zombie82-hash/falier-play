@@ -29,21 +29,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='3e54639-1797337491'</script><script src="config.js?v=3e54639-1797337491"></script>
-<script src="theme.js?v=3e54639-1797337491"></script>
-<script src="ports.js?v=3e54639-1797337491"></script>
-<script src="assets/world.js?v=3e54639-1797337491"></script>
-<script src="assets/ports/list.js?v=3e54639-1797337491"></script>
-<script src="assets/ships/ships.js?v=3e54639-1797337491"></script>
-<script src="assets/icons/icons.js?v=3e54639-1797337491"></script>
-<script src="assets/title/title.js?v=3e54639-1797337491"></script>
-<script src="assets/crest/crest.js?v=3e54639-1797337491"></script>
-<script src="assets/goods/goods.js?v=3e54639-1797337491"></script>
-<script src="assets/goods/gear.js?v=3e54639-1797337491"></script>
-<script src="assets/mapart.js?v=3e54639-1797337491"></script>
-<script src="sea.js?v=3e54639-1797337491"></script>
-<script src="lang/ko.js?v=3e54639-1797337491"></script>
-<script src="lang/en.js?v=3e54639-1797337491"></script>
+<script>window.BUILD='f1c9468-1797340178'</script><script src="config.js?v=f1c9468-1797340178"></script>
+<script src="theme.js?v=f1c9468-1797340178"></script>
+<script src="ports.js?v=f1c9468-1797340178"></script>
+<script src="assets/world.js?v=f1c9468-1797340178"></script>
+<script src="assets/ports/list.js?v=f1c9468-1797340178"></script>
+<script src="assets/ships/ships.js?v=f1c9468-1797340178"></script>
+<script src="assets/icons/icons.js?v=f1c9468-1797340178"></script>
+<script src="assets/title/title.js?v=f1c9468-1797340178"></script>
+<script src="assets/crest/crest.js?v=f1c9468-1797340178"></script>
+<script src="assets/goods/goods.js?v=f1c9468-1797340178"></script>
+<script src="assets/goods/gear.js?v=f1c9468-1797340178"></script>
+<script src="assets/mapart.js?v=f1c9468-1797340178"></script>
+<script src="sea.js?v=f1c9468-1797340178"></script>
+<script src="lang/ko.js?v=f1c9468-1797340178"></script>
+<script src="lang/en.js?v=f1c9468-1797340178"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -195,10 +195,11 @@ function box(x, y, w, h, fill = C.deep, r = 8, lw = 1.5) { rr(x, y, w, h, r); ct
 
 // ---- Input: keys by position, mouse through a button list rebuilt every frame ---------------
 const ui = { b: [], mx: -1, my: -1, block: false };
+const CODEBOX = { el: null, open: false }; // the voyage-code box over the canvas (see codeOpen)
 const down = new Set(), hit = new Set();
 const pressed = code => hit.has(code);
 addEventListener('keydown', e => {
-  if (e.isComposing) return;
+  if (e.isComposing || CODEBOX.open) return; // typing in the voyage-code box is not the game's
   if (!e.repeat) { down.add(e.code); hit.add(e.code); }
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 });
@@ -684,11 +685,111 @@ function saveSummary(d) {
 function continueGame(i = SLOT) {
   delete SAVEMEMO[i]; // a fresh copy to play from, so the kept one never shares the live state
   const d = readSave(i); if (!d) { SAVED = pickSaved(); return; }
-  delete SAVEMEMO[i]; setSlot(i); loadGame(d); scene = 'play';
+  delete SAVEMEMO[i]; setSlot(i); loadGame(d); scene = 'play'; keepStorage();
 }
+// ---- Keeping saves safe (after play: "저장 보호 요청이랑 코드로 꺼내기 둘 다") ---------------
+// 1. The browser is asked once a voyage begins to keep this site's storage (navigator.storage.persist);
+//    granted, it is not cleared when the phone runs short of space. Chrome grants it to a site used
+//    often or installed; Safari only to the home-screen app. Nothing is shown when it says no.
+// 2. A slot's voyage goes out as a code (text) and comes back in on an empty slot, here or on another
+//    device or browser: "FALIER1." and the save compressed (deflate-raw) in URL-safe base64;
+//    "FALIER0." the save uncompressed, from a browser without CompressionStream.
+let STORE_KEPT = false;
+function keepStorage() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist) return;
+    navigator.storage.persisted().then(p => p || navigator.storage.persist()).then(p => { STORE_KEPT = !!p; }).catch(() => {});
+  } catch (e) { /* an old browser */ }
+}
+function checkKept() { try { navigator.storage.persisted().then(p => { STORE_KEPT = !!p; }).catch(() => {}); } catch (e) { /* none */ } }
+const b64u = bytes => {
+  let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const unb64u = t => {
+  const s = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - t.length % 4) % 4)), b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+};
+const zipBytes = (bytes, Stream, kind) => new Response(new Blob([bytes]).stream().pipeThrough(new Stream(kind))).arrayBuffer().then(a => new Uint8Array(a));
+/** A save (its JSON text) as a voyage code. */
+async function packSave(json) {
+  // fractions are cut to six places (the prices' noise came with sixteen, and random digits do not
+  // compress): the code halves, and no price shown moves
+  try { json = JSON.stringify(JSON.parse(json), (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1e6) / 1e6 : v); } catch (e) { /* sent as it is */ }
+  const raw = new TextEncoder().encode(json);
+  if (typeof CompressionStream === 'undefined') return 'FALIER0.' + b64u(raw);
+  return 'FALIER1.' + b64u(await zipBytes(raw, CompressionStream, 'deflate-raw'));
+}
+/** A voyage code back to the save's JSON text; spaces and line breaks a messenger adds are ignored.
+ *  Throws 'bad' for a code that cannot be read, 'nozip' when this browser cannot unpack it. */
+async function unpackSave(code) {
+  const m = /^FALIER([01])\.([A-Za-z0-9_-]+)$/.exec(String(code).replace(/\s+/g, ''));
+  if (!m) throw 'bad';
+  let bytes;
+  try { bytes = unb64u(m[2]); } catch (e) { throw 'bad'; }
+  if (m[1] === '1') {
+    if (typeof DecompressionStream === 'undefined') throw 'nozip';
+    try { bytes = await zipBytes(bytes, DecompressionStream, 'deflate-raw'); } catch (e) { throw 'bad'; }
+  }
+  const json = new TextDecoder().decode(bytes);
+  let d; try { d = JSON.parse(json); } catch (e) { throw 'bad'; }
+  if (!(d && d.v === 1 && d.S && PORTS[d.S.loc])) throw 'bad';
+  return json;
+}
+/** The box over the canvas: a slot's code to copy ('out'), or a code to paste into an empty slot ('in'). */
+function codeOpen(mode, i) {
+  if (!CODEBOX.el) {
+    const el = document.createElement('div');
+    el.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,16,13,0.72);z-index:10;font-family:FalierSans,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+    el.innerHTML = '<div style="width:min(640px,92vw);max-height:92vh;box-sizing:border-box;padding:14px 16px;background:#2E2621;border:1px solid #6B5644;border-radius:12px;color:#F1E6D2;display:flex;flex-direction:column;gap:8px">'
+      + '<div data-k="t" style="font-family:FalierSerif,serif;font-weight:800;font-size:17px"></div>'
+      + '<div data-k="how" style="font-size:12px;color:#C9B9A0;line-height:1.45"></div>'
+      + '<textarea data-k="ta" spellcheck="false" autocapitalize="off" autocomplete="off" style="width:100%;box-sizing:border-box;height:min(110px,26vh);resize:none;background:#1C1714;color:#F1E6D2;border:1px solid #6B5644;border-radius:8px;padding:8px;font:11px/1.3 ui-monospace,Menlo,monospace;word-break:break-all"></textarea>'
+      + '<div data-k="msg" style="font-size:12px;min-height:16px"></div>'
+      + '<div data-k="row" style="display:flex;gap:8px;justify-content:flex-end"></div></div>';
+    document.body.appendChild(el);
+    el.addEventListener('pointerdown', e => e.stopPropagation()); // the game does not take these taps
+    el.addEventListener('keydown', e => { if (e.key === 'Escape') codeClose(); });
+    CODEBOX.el = el;
+  }
+  const el = CODEBOX.el, q = k => el.querySelector(`[data-k="${k}"]`), ta = q('ta'), msg = q('msg'), row = q('row');
+  const say2 = (k, bad) => { msg.textContent = say(k); msg.style.color = bad ? '#E0806A' : '#9CCB8A'; };
+  const button = (label, fn, on) => {
+    const b = document.createElement('button'); b.textContent = label;
+    b.style.cssText = `font:600 14px FalierSans,sans-serif;padding:9px 16px;border-radius:8px;border:1px solid ${on ? '#C8553D' : '#6B5644'};background:${on ? '#B5432E' : '#3A302A'};color:#F6EBD8`;
+    b.addEventListener('click', fn); row.appendChild(b); return b;
+  };
+  row.textContent = ''; msg.textContent = ''; ta.value = '';
+  q('t').textContent = say(mode === 'out' ? 'codeOutT' : 'codeInT', { n: i + 1 });
+  q('how').textContent = say(mode === 'out' ? 'codeOutHow' : 'codeInHow');
+  if (mode === 'out') {
+    ta.readOnly = true; ta.value = say('codeMaking');
+    let raw = null; try { raw = localStorage.getItem(saveKey(i)); } catch (e) { /* private mode */ }
+    packSave(raw || '').then(c => { ta.value = c; msg.style.color = '#C9B9A0'; msg.textContent = say('codeLen', { n: fmt(c.length) }); }).catch(() => say2('codeBad', true));
+    // copying is done inside the tap itself, so a phone allows it
+    button(say('codeCopy'), () => {
+      const done = () => say2('codeCopied', false), byHand = () => { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); try { if (document.execCommand('copy')) return done(); } catch (e) { /* none */ } say2('codeCopyFail', true); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(done, byHand); else byHand();
+    }, true);
+    if (navigator.share) button(say('codeShare'), () => { navigator.share({ text: ta.value }).catch(() => {}); });
+  } else {
+    ta.readOnly = false; ta.placeholder = 'FALIER1.…';
+    button(say('codeInBtn'), () => {
+      unpackSave(ta.value).then(json => {
+        try { localStorage.setItem(saveKey(i), json); } catch (e) { return say2('codeFull', true); }
+        delete SAVEMEMO[i]; keepStorage(); codeClose();
+      }).catch(k => say2(k === 'nozip' ? 'codeNoZip' : 'codeBad', true));
+    }, true);
+  }
+  button(say('codeClose'), codeClose);
+  el.style.display = 'flex'; CODEBOX.open = true;
+  if (mode === 'in') setTimeout(() => ta.focus(), 50);
+}
+function codeClose() { if (CODEBOX.el) CODEBOX.el.style.display = 'none'; CODEBOX.open = false; }
 // ---- The slot list: load, start anew, or wipe, each slot on its own row -----------------------
 let slotAsk = null; // { i, what: 'new' | 'drop' } while a slot waits on its second tap
-function toSlots() { slotAsk = null; scene = 'slots'; }
+function toSlots() { slotAsk = null; scene = 'slots'; checkKept(); }
 /** A new voyage in slot i: the pick screen, then startGame writes to it. */
 function newIn(i) { setSlot(i); SAVED = null; slotAsk = null; toPick(); }
 function drawSlots() {
@@ -701,9 +802,10 @@ function drawSlots() {
     text(say('slotN', { n: i + 1 }), x + 16, y + 22, 13, TC.gilt, 'left', SERIF, 800);
     if (d) {
       const s = d.S, where = s.voy ? `${PORTS[s.voy.from].n} → ${PORTS[s.voy.to].n}` : PORTS[s.loc].n;
-      text(`${heroInfo(s.hero || 'carlo')[0]} · ${dateOf(s.day)} · ${where}`, x + 16, y + 44, 12, T.base.text, 'left', SANS, 600, w - 330);
-      text(d.sum ? say('slotSum', { nw: fmt(d.sum.nw), ch: d.sum.open || 1 }) : say('slotOld'), x + 16, y + 62, 11, T.base.soft, 'left', SANS, 400, w - 330);
+      text(`${heroInfo(s.hero || 'carlo')[0]} · ${dateOf(s.day)} · ${where}`, x + 16, y + 44, 12, T.base.text, 'left', SANS, 600, w - 406);
+      text(d.sum ? say('slotSum', { nw: fmt(d.sum.nw), ch: d.sum.open || 1 }) : say('slotOld'), x + 16, y + 62, 11, T.base.soft, 'left', SANS, 400, w - 406);
       const bx = x + w - 310;
+      if (!ask) btn(bx - 76, y + 21, 68, 34, say('slotCode'), () => codeOpen('out', i), { size: 12 }); // the voyage out as a code
       if (ask) { // the second tap, in red: a voyage is not wiped by one stray touch
         text(say(ask === 'new' ? 'slotSureNew' : 'slotSureDrop'), bx, y + 20, 11, T.danger, 'left', SANS, 700, 300);
         btn(bx, y + 32, 146, 34, say(ask === 'new' ? 'slotYesNew' : 'slotYesDrop'), () => ask === 'new' ? newIn(i) : (dropSave(i), slotAsk = null), { fill: T.danger, size: 12 });
@@ -716,10 +818,12 @@ function drawSlots() {
     } else {
       text(say('slotEmpty'), x + 16, y + 50, 12, T.base.soft, 'left');
       btn(x + w - 150, y + 21, 140, 34, say('newBtn'), () => newIn(i), { on: true, size: 13 });
+      btn(x + w - 278, y + 21, 120, 34, say('slotCodeIn'), () => codeOpen('in', i), { size: 12 }); // a voyage in from a code
     }
   }
   btn(x, H - 50, 120, 36, say('pickBack'), () => { SAVED = pickSaved(); scene = 'title'; }, { size: 13 });
-  text(say('slotHow'), x + 136, H - 32, 10, T.base.soft, 'left', SANS, 400, w - 140);
+  text(say('slotHow'), x + 136, STORE_KEPT ? H - 39 : H - 32, 10, T.base.soft, 'left', SANS, 400, w - 140);
+  if (STORE_KEPT) text(say('slotKept'), x + 136, H - 25, 10, T.gain, 'left', SANS, 600, w - 140);
 }
 /** The main title's painting (a data URL from assets/title/title.js, once the user's art is in), or null. */
 let TITLEIMG = null;
@@ -4667,6 +4771,7 @@ function drawPlay(forceBlock) {
 function startGame(h) {
   reset(); S.hero = h; S.credit = creditStart(h); scene = 'play';
   SAVED = null; saveT = 0; saveGame(); // the new voyage replaces the old save at once
+  keepStorage(); // and the browser is asked to keep it
 }
 let pickSel = 'carlo'; // the card chosen on the pick screen
 function toPick() { pickSel = S.hero || 'carlo'; scene = 'pick'; }
