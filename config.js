@@ -455,6 +455,36 @@ window.CONFIG = {
   hansa_fee: K(0.01, 0, 0.05, 0.005),      // ... the sale fee less by this everywhere
   padrao_price: K(3000, 0, 9000, 50),      // the Portuguese royal chart (legendary, Lisbon)
   padrao_cut: K(0.3, 0, 0.6, 0.05),        // ... days lost to drift and storm less; it also shows a route's risks
+  // chapter 3 (Africa, the Indian Ocean): dearer than the seas before, as the profits there are larger
+  dates_price: K(600, 0, 9000, 50),        // sacks of dried dates (Kilwa, Mombasa, Hormuz)
+  dates_cut: K(0.15, 0, 0.5, 0.05),        // ... the crew eats this share less a day, after the salt meat
+  coir_price: K(700, 0, 9000, 50),         // coir rope rigging (Cochin, Calicut, Zanzibar)
+  coir_cut: K(1, 0, 3, 1),                 // ... storm hull damage less
+  kamal_price: K(1000, 0, 9000, 50),       // a kamal, the Arab pilots' star board (Hormuz, Calicut, Malindi)
+  kamal_cut: K(0.15, 0, 0.5, 0.05),        // ... days lost to drift and storm less, after the others
+  bombard_price: K(1200, 0, 9000, 50),     // a bronze bombard (Goa, Cambay, Malacca)
+  bombard_dice: K(1, 0, 3, 1),             // ... added to the fight roll
+  monsoon_price: K(2400, 0, 9000, 50),     // a book of the monsoon winds (rare, Calicut)
+  monsoon_speed: K(0.08, 0, 0.3, 0.01),    // ... faster at sea by this share
+  lantaka_price: K(2600, 0, 9000, 50),     // Malay swivel cannons (rare, Malacca)
+  lantaka_dice: K(2, 0, 4, 1),             // ... added to the fight roll
+  hormuz_price: K(4000, 0, 9000, 50),      // the Hormuz customs seal (legendary, Hormuz)
+  hormuz_fee: K(0.02, 0, 0.05, 0.005),     // ... the sale fee less by this everywhere
+  // chapter 4 (East Asia, the New World)
+  dryfish_price: K(900, 0, 9000, 50),      // dried fish (Busan, Hakata, Havana, Salvador)
+  dryfish_cut: K(0.15, 0, 0.5, 0.05),      // ... the crew eats this share less a day, after the others
+  lacquer_price: K(1000, 0, 9000, 50),     // a lacquered hull (Hoi An, Naha, Ayutthaya, Cartagena)
+  lacquer_cut: K(1, 0, 3, 1),              // ... storm hull damage less
+  luopan_price: K(1500, 0, 9000, 50),      // a water compass (Guangzhou, Quanzhou, Ningbo)
+  luopan_cut: K(0.15, 0, 0.5, 0.05),       // ... days lost to drift and storm less, after the others
+  junksail_price: K(1600, 0, 9000, 50),    // a battened junk sail (Fuzhou, Quanzhou, Nagasaki, Manila)
+  junksail_speed: K(0.06, 0, 0.3, 0.01),   // ... faster at sea by this share
+  blade_price: K(3500, 0, 9000, 50),       // Sakai blades for the crew (rare, Sakai)
+  blade_dice: K(2, 0, 4, 1),               // ... added to the fight roll
+  tally_price: K(3500, 0, 9000, 50),       // a tribute-trade tally (rare, Ningbo)
+  tally_fee: K(0.01, 0, 0.05, 0.005),      // ... the sale fee less by this everywhere
+  mazu_price: K(6000, 0, 9000, 50),        // a figure of the sea goddess (legendary, Quanzhou)
+  mazu_dice: K(2, 0, 4, 1),                // ... added to the storm throw
   pirate_loss: K(0.4, 0, 1, 0.05),         // share of cargo lost when pirates win
   tribute_loss: K(0.25, 0, 1, 0.05),       // share of cargo paid as tribute
   flee_fair: K(0.65, 0, 1, 0.05),          // chance to outrun pirates, fair wind

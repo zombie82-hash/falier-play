@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='507eb57-1797330744'</script><script src="config.js?v=507eb57-1797330744"></script>
-<script src="theme.js?v=507eb57-1797330744"></script>
-<script src="ports.js?v=507eb57-1797330744"></script>
-<script src="assets/world.js?v=507eb57-1797330744"></script>
-<script src="assets/ports/list.js?v=507eb57-1797330744"></script>
-<script src="assets/ships/ships.js?v=507eb57-1797330744"></script>
-<script src="assets/icons/icons.js?v=507eb57-1797330744"></script>
-<script src="assets/title/title.js?v=507eb57-1797330744"></script>
-<script src="assets/crest/crest.js?v=507eb57-1797330744"></script>
-<script src="assets/goods/goods.js?v=507eb57-1797330744"></script>
-<script src="assets/goods/gear.js?v=507eb57-1797330744"></script>
-<script src="assets/mapart.js?v=507eb57-1797330744"></script>
-<script src="sea.js?v=507eb57-1797330744"></script>
-<script src="lang/ko.js?v=507eb57-1797330744"></script>
-<script src="lang/en.js?v=507eb57-1797330744"></script>
+<script>window.BUILD='39d3d2d-1797336663'</script><script src="config.js?v=39d3d2d-1797336663"></script>
+<script src="theme.js?v=39d3d2d-1797336663"></script>
+<script src="ports.js?v=39d3d2d-1797336663"></script>
+<script src="assets/world.js?v=39d3d2d-1797336663"></script>
+<script src="assets/ports/list.js?v=39d3d2d-1797336663"></script>
+<script src="assets/ships/ships.js?v=39d3d2d-1797336663"></script>
+<script src="assets/icons/icons.js?v=39d3d2d-1797336663"></script>
+<script src="assets/title/title.js?v=39d3d2d-1797336663"></script>
+<script src="assets/crest/crest.js?v=39d3d2d-1797336663"></script>
+<script src="assets/goods/goods.js?v=39d3d2d-1797336663"></script>
+<script src="assets/goods/gear.js?v=39d3d2d-1797336663"></script>
+<script src="assets/mapart.js?v=39d3d2d-1797336663"></script>
+<script src="sea.js?v=39d3d2d-1797336663"></script>
+<script src="lang/ko.js?v=39d3d2d-1797336663"></script>
+<script src="lang/en.js?v=39d3d2d-1797336663"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -364,6 +364,21 @@ const GEAR = [
   { id: 'anchor2', tier: 'rare', ch: 2, ports: [], home: 'cadiz' },    // a double anchor: less storm damage
   { id: 'hansa', tier: 'rare', ch: 2, ports: [], home: 'lubeck' },     // a Hanseatic pass: a smaller sale fee
   { id: 'padrao', tier: 'legend', ch: 2, ports: [], home: 'lisbon' },  // the Portuguese royal chart: risks shown, days saved
+  // chapter 3, Africa and the Indian Ocean; chapter 4, East Asia and the New World (after play: "chapter 3-4 gear")
+  { id: 'dates', tier: 'common', ch: 3, ports: ['kilwa', 'mombasa', 'hormuz'] },          // sacks of dried dates: the crew eats less
+  { id: 'coir', tier: 'common', ch: 3, ports: ['cochin', 'calicut', 'zanzibar'] },       // coir rope rigging: less storm damage
+  { id: 'kamal', tier: 'fine', ch: 3, ports: ['hormuz', 'calicut', 'malindi'] },         // a kamal: fewer days lost
+  { id: 'bombard', tier: 'fine', ch: 3, ports: ['goa', 'cambay', 'malacca'] },           // a bronze bombard: better fights
+  { id: 'monsoon', tier: 'rare', ch: 3, ports: [], home: 'calicut' },  // a book of the monsoon winds: faster at sea
+  { id: 'lantaka', tier: 'rare', ch: 3, ports: [], home: 'malacca' },  // Malay swivel cannons: a better fight
+  { id: 'hormuz', tier: 'legend', ch: 3, ports: [], home: 'hormuz' },  // the Hormuz customs seal: a much smaller sale fee
+  { id: 'dryfish', tier: 'common', ch: 4, ports: ['busan', 'hakata', 'havana', 'salvador'] }, // dried fish: the crew eats less
+  { id: 'lacquer', tier: 'common', ch: 4, ports: ['hoian', 'naha', 'ayutthaya', 'cartagena'] }, // a lacquered hull: less storm damage
+  { id: 'luopan', tier: 'fine', ch: 4, ports: ['guangzhou', 'quanzhou', 'ningbo'] },     // a water compass: fewer days lost
+  { id: 'junksail', tier: 'fine', ch: 4, ports: ['fuzhou', 'quanzhou', 'nagasaki', 'manila'] }, // a battened junk sail: faster
+  { id: 'blade', tier: 'rare', ch: 4, ports: [], home: 'sakai' },      // Sakai blades for the crew: a better fight
+  { id: 'tally', tier: 'rare', ch: 4, ports: [], home: 'ningbo' },     // a tribute-trade tally: a smaller sale fee
+  { id: 'mazu', tier: 'legend', ch: 4, ports: [], home: 'quanzhou' },  // a figure of the sea goddess: storms
 ];
 const GEAR_TIERS = ['common', 'fine', 'rare', 'legend'];
 /** The gear Giovanni's shop has in this port (its chapter's sea open). */
@@ -430,7 +445,11 @@ const gearWhat = id => {
     glass: { p: tune.glass_dice }, pitch: { d: tune.pitch_cut }, lens: { d: Math.round(tune.lens_fake * 100) }, sinker: { p: tune.sinker_dive },
     astro: { d: Math.round(tune.astro_cut * 100) }, verso: { p: tune.verso_dice }, saltmeat: { d: Math.round(tune.saltmeat_cut * 100) }, pump: { d: tune.pump_cut },
     mail: { p: tune.mail_dice }, pilot: { d: Math.round(tune.pilot_speed * 100) }, icon: { p: tune.icon_dice }, anchor2: { d: tune.anchor2_cut },
-    hansa: { d: +(tune.hansa_fee * 100).toFixed(1) }, padrao: { d: Math.round(tune.padrao_cut * 100) } }[id] || {};
+    hansa: { d: +(tune.hansa_fee * 100).toFixed(1) }, padrao: { d: Math.round(tune.padrao_cut * 100) },
+    dates: { d: Math.round(tune.dates_cut * 100) }, coir: { d: tune.coir_cut }, kamal: { d: Math.round(tune.kamal_cut * 100) }, bombard: { p: tune.bombard_dice },
+    monsoon: { d: Math.round(tune.monsoon_speed * 100) }, lantaka: { p: tune.lantaka_dice }, hormuz: { d: +(tune.hormuz_fee * 100).toFixed(1) },
+    dryfish: { d: Math.round(tune.dryfish_cut * 100) }, lacquer: { d: tune.lacquer_cut }, luopan: { d: Math.round(tune.luopan_cut * 100) },
+    junksail: { d: Math.round(tune.junksail_speed * 100) }, blade: { p: tune.blade_dice }, tally: { d: +(tune.tally_fee * 100).toFixed(1) }, mazu: { p: tune.mazu_dice } }[id] || {};
   return String(GEARK[id].note).replace(/\{(\w+)\}/g, (_, n) => v[n]);
 };
 /** Rations that fit in one hold slot: more with the big casks. */
@@ -467,6 +486,9 @@ function fightOdds() {
   if (has('arms')) parts.push(['fightArms', tune.dice_arms]);
   if (has('verso')) parts.push(['fightVerso', tune.verso_dice]);
   if (has('mail')) parts.push(['fightMail', tune.mail_dice]);
+  if (has('bombard')) parts.push(['fightBombard', tune.bombard_dice]);
+  if (has('lantaka')) parts.push(['fightLantaka', tune.lantaka_dice]);
+  if (has('blade')) parts.push(['fightBlade', tune.blade_dice]);
   if (S.voy && S.voy.archers) parts.push(['fightArchers', tune.dice_archers]);
   if (S.hero === 'carlo') parts.push(['fightSword', tune.dice_sword]);
   const lead = Math.floor((S.skill.lead || 0) / tune.dice_lead_per);
@@ -1098,7 +1120,7 @@ function newsCard() {
 const pricesNow = p => { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); return pr; };
 function snap(p) { S.known[p] = { day: S.day, prices: pricesNow(p) }; }
 function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level) + (hlHas('letter') ? tune.hl_letter_trust : 0)); }
-const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0) - (has('scales') ? tune.scales_fee : 0) - (has('hansa') ? tune.hansa_fee : 0) - (hlHas('seal') ? tune.hl_seal_fee : 0));
+const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0) - (has('scales') ? tune.scales_fee : 0) - (has('hansa') ? tune.hansa_fee : 0) - (has('hormuz') ? tune.hormuz_fee : 0) - (has('tally') ? tune.tally_fee : 0) - (hlHas('seal') ? tune.hl_seal_fee : 0));
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
 const slotsFor = (food, water) => Math.ceil(food / upsNow()) + Math.ceil(water / upsNow());
 const slotsUsed = () => goodsCount() + slotsFor(S.food, S.water);
@@ -1619,23 +1641,24 @@ function drawCatalogue(x, y, w, h, t) {
   const own = GEAR.filter(g => owns(g.id)).length;
   text(say('catCount', { n: own, m: GEAR.length, f: fitted().length, s: gearSlots() }), x + 20, y + 62, 13, TC.gilt, 'left', SANS, 700);
   infoDot('catHow', x + 20 + measure(say('catCount', { n: own, m: GEAR.length, f: fitted().length, s: gearSlots() }), 13, SANS, 700) + 14, y + 62, say('catHow', { a: tune.gear_slots1, b: tune.gear_slots2, c: tune.gear_slots3 }));
-  const LW = 452, cs = 44;
+  // after play (chapters 3-4 added): each chapter a band, its name in a column on the left, ten cells a row
+  const LW = 452, cs = 38, LC = 72, per = 10;
   if (!S.catSel) S.catSel = GEAR[0].id;
-  let gy = y + 84;
+  let gy = y + 80;
   [...new Set(GEAR.map(g => g.ch))].forEach(ch => {
-    const list = GEAR.filter(g => g.ch === ch), open = ch <= S.open;
-    text(say('catCh', { n: ch, sea: SEANAME[ch - 1] }), x + 20, gy + 8, 11, open ? t.text : t.soft, 'left', SANS, 700);
-    gy += 18;
+    const list = GEAR.filter(g => g.ch === ch), open = ch <= S.open, rows = Math.ceil(list.length / per);
+    text(say('catChN', { n: ch }), x + 20, gy + 12, 12, open ? t.text : t.soft, 'left', SANS, 700);
+    wrap(SEANAME[ch - 1], LC - 8, 9).slice(0, 2).forEach((l, k) => text(l, x + 20, gy + 25 + k * 10, 9, t.soft, 'left'));
     list.forEach((g, i) => {
-      const cx = x + 20 + (i % 10) * cs, cy = gy + Math.floor(i / 10) * cs, known = gearKnown(g.id), mine = owns(g.id), sel = S.catSel === g.id;
+      const cx = x + 20 + LC + (i % per) * cs, cy = gy + Math.floor(i / per) * cs, known = gearKnown(g.id), mine = owns(g.id), sel = S.catSel === g.id;
       rr(cx, cy, cs - 4, cs - 4, 6); ctx.fillStyle = mine ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.25)'; ctx.fill();
       ink(sel ? T.accent : TIER_COL[g.tier], sel ? 2.4 : 1.4); ctx.stroke();
-      if (known) { ctx.save(); ctx.globalAlpha = mine ? 1 : 0.4; ctx.translate(cx + 20, cy + 20); ctx.scale(0.7, 0.7); itemFig(g.id, 0, 0); ctx.restore(); }
-      else text('?', cx + 20, cy + 21, 18, t.soft, 'center', SERIF, 700);
-      if (has(g.id)) { ctx.beginPath(); ctx.arc(cx + cs - 10, cy + 6, 5, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
+      if (known) { ctx.save(); ctx.globalAlpha = mine ? 1 : 0.4; ctx.translate(cx + 17, cy + 17); ctx.scale(0.6, 0.6); itemFig(g.id, 0, 0); ctx.restore(); }
+      else text('?', cx + 17, cy + 18, 16, t.soft, 'center', SERIF, 700);
+      if (has(g.id)) { ctx.beginPath(); ctx.arc(cx + cs - 9, cy + 5, 4, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
       hitArea(cx, cy, cs - 4, cs - 4, () => { S.catSel = g.id; });
     });
-    gy += Math.ceil(list.length / 10) * cs + 6;
+    gy += rows * cs + 6;
   });
   // the picked piece
   const g = GEARK[S.catSel], rx = x + 20 + LW + 12, rw = w - (rx - x) - 20, known = gearKnown(g.id), mine = owns(g.id), on = has(g.id);
@@ -1731,7 +1754,7 @@ function windMult(hd) { // a smooth curve: best with the wind on the quarter, wo
 }
 function sailMult(v) { return v.anchor ? 0 : v.sail === 'full' ? 1 : tune.sail_half; }
 /** Target speed in km a day for the voyage's heading, sails and wind. */
-function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route') + (has('bigsail') ? tune.bigsail_speed : 0) + (has('pilot') ? tune.pilot_speed : 0) + (hlHas('compass') ? tune.hl_compass_speed : 0) + (v.boost && S.day < v.boost ? tune.fair_boost : 0)); }
+function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route') + (has('bigsail') ? tune.bigsail_speed : 0) + (has('pilot') ? tune.pilot_speed : 0) + (has('monsoon') ? tune.monsoon_speed : 0) + (has('junksail') ? tune.junksail_speed : 0) + (hlHas('compass') ? tune.hl_compass_speed : 0) + (v.boost && S.day < v.boost ? tune.fair_boost : 0)); }
 const onLand = (x, y) => SEA.landAt(x, y);
 const kmTo = (v, k) => SEA.km(SEA.latOf(v.y), v.x, PORTS[k].lat, PORTS[k].lon);
 /** The port the ship is close enough to enter (an open one), or null; a closed one only warns. */
@@ -1796,7 +1819,7 @@ function steer(v, dt) {
   if (v.wakeT > 0.25) { v.wakeT = 0; v.wake.push([v.x, v.y]); if (v.wake.length > 80) v.wake.shift(); }
 }
 /** Rations of food (and of water) the crew gets through in a day. */
-const eatDay = () => Math.ceil(S.crew * tune.ration * (has('saltmeat') ? 1 - tune.saltmeat_cut : 1)) + (S.qT && S.qT.state === 'on' && S.qT.freed ? 1 : 0) // the ransomed son eats a ration too
+const eatDay = () => Math.ceil(S.crew * tune.ration * (has('saltmeat') ? 1 - tune.saltmeat_cut : 1) * (has('dates') ? 1 - tune.dates_cut : 1) * (has('dryfish') ? 1 - tune.dryfish_cut : 1)) + (S.qT && S.qT.state === 'on' && S.qT.freed ? 1 : 0) // the ransomed son eats a ration too
   + (S.pass ? Math.ceil(S.pass.n * tune.ration) : 0); // and passengers eat as sailors do
 /** Whole days the food and water last at sea. */
 const supplyDays = () => Math.floor(Math.min(S.food, S.water) / Math.max(1, eatDay()));
@@ -2480,7 +2503,8 @@ function triggerEvent(forced) {
   // gear softens its own kind of trouble (spec v2.1): spare sails the storm's hull damage, the compass
   // the days lost to storm and drift, the medicine chest the fever
   const delay = d => {
-    const cut = 1 - (1 - (has('compass') ? tune.compass_cut : 0)) * (1 - (has('astro') ? tune.astro_cut : 0)) * (1 - (has('padrao') ? tune.padrao_cut : 0)); // each after the other
+    const cut = 1 - (1 - (has('compass') ? tune.compass_cut : 0)) * (1 - (has('astro') ? tune.astro_cut : 0)) * (1 - (has('padrao') ? tune.padrao_cut : 0))
+      * (1 - (has('kamal') ? tune.kamal_cut : 0)) * (1 - (has('luopan') ? tune.luopan_cut : 0)); // each after the other
     return cut > 0 ? Math.max(1, Math.floor(d * (1 - cut))) : d;
   };
   const helps = id => say('gearHelps', { gear: GEARK[id].n });
@@ -2526,12 +2550,14 @@ function triggerEvent(forced) {
     ] };
   } else if (kind === 'storm') {
     const sails = has('sails'), cut = (sails ? tune.sails_cut : 0) + (has('pitch') ? tune.pitch_cut : 0) + (has('pump') ? tune.pump_cut : 0) + (has('anchor2') ? tune.anchor2_cut : 0)
+      + (has('coir') ? tune.coir_cut : 0) + (has('lacquer') ? tune.lacquer_cut : 0)
       + (hlHas('compass') ? tune.hl_compass_cut : 0); // the grandfather's compass (ledger heirloom)
     const d1 = Math.max(0, tune.storm_dur - cut), hd = Math.max(0, 1 - cut), dl = delay(2);
-    const notes = ['sails', 'pitch', 'pump', 'anchor2', 'compass', 'astro', 'padrao'].filter(has).map(helps).join(' ');
+    const notes = ['sails', 'pitch', 'pump', 'anchor2', 'coir', 'lacquer', 'compass', 'astro', 'padrao', 'kamal', 'luopan'].filter(has).map(helps).join(' ');
     const sk = Math.floor(skillOf('route') / tune.storm_skill_per), tired = S.fatigue >= tune.storm_tired ? 1 : 0, dOk = Math.max(0, d1 - tune.storm_ok_cut);
     const ic = has('icon') ? tune.icon_dice : 0; // the Cretan icon of Saint Nicholas: the crew holds steadier
-    const st = { t: tune.storm_t, b: sk - tired + ic, parts: [...(sk ? [['stormSkill', sk]] : []), ...(ic ? [['stormIcon', ic]] : []), ...(tired ? [['stormTired', tired]] : [])] };
+    const mz = has('mazu') ? tune.mazu_dice : 0; // the sea goddess's figure: the same, in the eastern seas and all others
+    const st = { t: tune.storm_t, b: sk - tired + ic + mz, parts: [...(sk ? [['stormSkill', sk]] : []), ...(ic ? [['stormIcon', ic]] : []), ...(mz ? [['stormMazu', mz]] : []), ...(tired ? [['stormTired', tired]] : [])] };
     ev = { title: say('stormT'), body: say('storm', { half: notes }), choices: [
       // after play ("widen what the dice do"): running the storm is a throw of seamanship: made, the
       // hull takes less; missed, the full blow; double six, through it with a day's fair wind; double one, worse
@@ -4199,6 +4225,53 @@ function itemFig(id, x, y) {
     ctx.beginPath(); ctx.ellipse(0, 0, 17, 8, -0.4, 0, 6.283); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
     ink(C.danger, 1); ctx.beginPath(); ctx.moveTo(-10, 6); ctx.lineTo(10, -6); ctx.moveTo(-6, -2); ctx.lineTo(8, 4); ctx.stroke();
     ink(TC.gilt, 3); ctx.beginPath(); ctx.moveTo(-3, -8); ctx.lineTo(3, 8); ctx.stroke(); }
+  else if (id === 'dates' || id === 'dryfish') { // a tied sack; dates or a fish on it
+    ctx.beginPath(); ctx.moveTo(-6, -12); ctx.quadraticCurveTo(-18, 2, -12, 15); ctx.lineTo(12, 15); ctx.quadraticCurveTo(18, 2, 6, -12); ctx.closePath(); ctx.fillStyle = '#B89868'; ctx.fill(); ctx.stroke();
+    ink(C.ink, 1.5); ctx.beginPath(); ctx.moveTo(-7, -11); ctx.lineTo(7, -11); ctx.stroke();
+    if (id === 'dates') { ctx.fillStyle = '#6B3A1E'; for (const [a, b] of [[-4, 3], [3, 5], [-1, 9], [5, 10]]) { ctx.beginPath(); ctx.ellipse(a, b, 3.2, 2, 0.5, 0, 6.283); ctx.fill(); } }
+    else { ctx.beginPath(); ctx.ellipse(-1, 5, 8, 3.5, 0, 0, 6.283); ctx.moveTo(7, 5); ctx.lineTo(12, 1); ctx.lineTo(12, 9); ctx.closePath(); ctx.fillStyle = '#9AA6AE'; ctx.fill(); ink(C.ink, 1); ctx.stroke(); } }
+  else if (id === 'coir') { // a coil of brown rope
+    ink('#8A6034', 3); for (const r of [15, 10, 5]) { ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.283); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(15, 0); ctx.quadraticCurveTo(18, 10, 10, 16); ctx.stroke(); }
+  else if (id === 'kamal') { // a small board on a knotted string
+    ctx.fillStyle = '#A87C4F'; ctx.fillRect(-10, -14, 20, 13); ctx.strokeRect(-10, -14, 20, 13);
+    ink(C.lane, 1.5); ctx.beginPath(); ctx.moveTo(0, -1); ctx.lineTo(0, 17); ctx.stroke();
+    ctx.fillStyle = C.lane; for (const k of [6, 11, 16]) { ctx.beginPath(); ctx.arc(0, k, 1.8, 0, 6.283); ctx.fill(); }
+    ctx.fillStyle = '#F3DB8A'; ctx.beginPath(); ctx.arc(12, -16, 2.5, 0, 6.283); ctx.fill(); }
+  else if (id === 'bombard' || id === 'lantaka') { // a bronze gun on a block; the swivel kind on a fork
+    ctx.save(); ctx.rotate(-0.25); rr(-15, -5, 28, 10, 4); ctx.fillStyle = '#B07A3A'; ctx.fill(); ctx.stroke();
+    ink(C.ink, 1); ctx.beginPath(); ctx.moveTo(-6, -5); ctx.lineTo(-6, 5); ctx.moveTo(4, -5); ctx.lineTo(4, 5); ctx.stroke(); ctx.restore();
+    ink(C.lane, 2);
+    if (id === 'bombard') { ctx.fillStyle = '#6B4A2E'; ctx.fillRect(-12, 6, 24, 8); ctx.strokeRect(-12, 6, 24, 8); }
+    else { ctx.beginPath(); ctx.moveTo(-6, 3); ctx.lineTo(0, 9); ctx.lineTo(6, 1); ctx.moveTo(0, 9); ctx.lineTo(0, 17); ctx.stroke(); } }
+  else if (id === 'monsoon') { // a book with wind curls on its cover
+    rr(-13, -16, 26, 32, 3); ctx.fillStyle = '#2F5A6E'; ctx.fill(); ctx.stroke();
+    ink(C.lane, 1.5); for (const yy of [-7, 1, 9]) { ctx.beginPath(); ctx.moveTo(-8, yy); ctx.quadraticCurveTo(0, yy - 5, 6, yy); ctx.arc(6, yy + 2, 2, -1.57, 1.57); ctx.stroke(); } }
+  else if (id === 'hormuz' || id === 'tally') { // a seal stamp; a split wooden tally with its red mark
+    if (id === 'hormuz') { ctx.fillStyle = TC.gilt; ctx.fillRect(-4, -16, 8, 14); ctx.strokeRect(-4, -16, 8, 14);
+      ctx.beginPath(); ctx.ellipse(0, 4, 13, 7, 0, 0, 6.283); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 12, 13, 4, 0, 0, 6.283); ctx.fillStyle = '#B03A2E'; ctx.fill(); }
+    else { for (const s of [-1, 1]) { ctx.fillStyle = '#C9A66B'; ctx.fillRect(s * 8 - 6 + s * 2, -16, 12, 32); ctx.strokeRect(s * 8 - 6 + s * 2, -16, 12, 32); }
+      ctx.fillStyle = '#B03A2E'; ctx.fillRect(-9, -4, 18, 8); } }
+  else if (id === 'lacquer') { // a hull plank, glossy red-black
+    ctx.beginPath(); ctx.moveTo(-17, -6); ctx.lineTo(17, -6); ctx.quadraticCurveTo(14, 12, 0, 14); ctx.quadraticCurveTo(-14, 12, -17, -6); ctx.closePath(); ctx.fillStyle = '#5A1E1A'; ctx.fill(); ctx.stroke();
+    ink('rgba(255,220,200,0.6)', 1.5); ctx.beginPath(); ctx.moveTo(-10, -2); ctx.quadraticCurveTo(0, 4, 10, -2); ctx.stroke(); }
+  else if (id === 'luopan') { // a round dish of water with a floating needle
+    ctx.beginPath(); ctx.arc(0, 0, 17, 0, 6.283); ctx.fillStyle = '#7A4A2E'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, 6.283); ctx.fillStyle = '#4E7F95'; ctx.fill();
+    ink(C.danger, 2.4); ctx.beginPath(); ctx.moveTo(-8, 4); ctx.lineTo(8, -4); ctx.stroke(); }
+  else if (id === 'junksail') { // a battened sail, ribbed across
+    ctx.beginPath(); ctx.moveTo(-4, -17); ctx.lineTo(13, -12); ctx.lineTo(15, 15); ctx.lineTo(-12, 15); ctx.closePath(); ctx.fillStyle = '#B5683C'; ctx.fill(); ctx.stroke();
+    ink(C.ink, 1.2); ctx.beginPath(); for (const yy of [-8, -1, 6, 12]) { ctx.moveTo(-9 + (yy + 17) * -0.1, yy); ctx.lineTo(14, yy); } ctx.stroke(); }
+  else if (id === 'blade') { // a curved sword
+    ink('#D8DEE4', 3); ctx.beginPath(); ctx.moveTo(-12, 12); ctx.quadraticCurveTo(0, -4, 14, -14); ctx.stroke();
+    ink(C.ink, 1); ctx.fillStyle = TC.gilt; ctx.beginPath(); ctx.ellipse(-10, 10, 4, 2.5, -0.7, 0, 6.283); ctx.fill(); ctx.stroke();
+    ink('#2A2A2A', 3.4); ctx.beginPath(); ctx.moveTo(-11, 11); ctx.lineTo(-16, 16); ctx.stroke(); }
+  else if (id === 'mazu') { // a small red-robed figure with a crown, in a niche
+    rr(-13, -17, 26, 34, 10); ctx.fillStyle = '#3A2A20'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-8, 14); ctx.lineTo(-5, -2); ctx.lineTo(5, -2); ctx.lineTo(8, 14); ctx.closePath(); ctx.fillStyle = '#B03A2E'; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, -7, 4, 0, 6.283); ctx.fillStyle = '#E4C49A'; ctx.fill();
+    ctx.fillStyle = TC.gilt; ctx.fillRect(-5, -14, 10, 4); }
   else { // the medicine chest
     rr(-16, -12, 32, 26, 3); ctx.fillStyle = C.lane; ctx.fill(); ctx.stroke();
     ctx.fillStyle = C.danger; ctx.fillRect(-3, -7, 6, 16); ctx.fillRect(-8, -2, 16, 6);
