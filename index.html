@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='35e7892-1797289758'</script><script src="config.js?v=35e7892-1797289758"></script>
-<script src="theme.js?v=35e7892-1797289758"></script>
-<script src="ports.js?v=35e7892-1797289758"></script>
-<script src="assets/world.js?v=35e7892-1797289758"></script>
-<script src="assets/ports/list.js?v=35e7892-1797289758"></script>
-<script src="assets/ships/ships.js?v=35e7892-1797289758"></script>
-<script src="assets/icons/icons.js?v=35e7892-1797289758"></script>
-<script src="assets/title/title.js?v=35e7892-1797289758"></script>
-<script src="assets/crest/crest.js?v=35e7892-1797289758"></script>
-<script src="assets/goods/goods.js?v=35e7892-1797289758"></script>
-<script src="assets/goods/gear.js?v=35e7892-1797289758"></script>
-<script src="assets/mapart.js?v=35e7892-1797289758"></script>
-<script src="sea.js?v=35e7892-1797289758"></script>
-<script src="lang/ko.js?v=35e7892-1797289758"></script>
-<script src="lang/en.js?v=35e7892-1797289758"></script>
+<script>window.BUILD='de25725-1797313038'</script><script src="config.js?v=de25725-1797313038"></script>
+<script src="theme.js?v=de25725-1797313038"></script>
+<script src="ports.js?v=de25725-1797313038"></script>
+<script src="assets/world.js?v=de25725-1797313038"></script>
+<script src="assets/ports/list.js?v=de25725-1797313038"></script>
+<script src="assets/ships/ships.js?v=de25725-1797313038"></script>
+<script src="assets/icons/icons.js?v=de25725-1797313038"></script>
+<script src="assets/title/title.js?v=de25725-1797313038"></script>
+<script src="assets/crest/crest.js?v=de25725-1797313038"></script>
+<script src="assets/goods/goods.js?v=de25725-1797313038"></script>
+<script src="assets/goods/gear.js?v=de25725-1797313038"></script>
+<script src="assets/mapart.js?v=de25725-1797313038"></script>
+<script src="sea.js?v=de25725-1797313038"></script>
+<script src="lang/ko.js?v=de25725-1797313038"></script>
+<script src="lang/en.js?v=de25725-1797313038"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -355,8 +355,23 @@ function rollDice(title, bonus, target, parts, then) {
   // after play ("widen what the dice do"): the faces are read when the card is closed, so a luck
   // token can throw one again; then(sum, crit) gets 'hi' for double six, 'lo' for double one
   const m = { type: 'dice', title, a: d6(), b: d6(), bonus, target, parts, pic, t: 0 };
-  m.then = () => then(m.a + m.b + bonus, diceCrit(m));
-  S.modal = m;
+  m.then = () => {
+    const s = m.a + m.b + bonus, c = diceCrit(m);
+    // spec v2.3 §1: a throw at sea (a storm, pirates) ends in the sea's cheer or its crack
+    if (S.mode === 'sail') sfx(c === 'hi' || (c !== 'lo' && s >= target) ? 'sea_win' : 'sea_lose');
+    then(s, c);
+  };
+  S.modal = m; sfx('dice_roll');
+}
+/** The dice card's clock: a tick for each gilt chip that comes in, and the verdict's sound as the dice settle. */
+function diceTick(m, dt) {
+  const end = tune.dice_roll_time, n = m.parts.length, chips = t => Math.min(n, Math.floor(t / (end / (n + 1))));
+  const was = m.t; m.t += dt;
+  if (m.t < end && chips(m.t) > chips(was)) sfx('dice_chip');
+  if (was < end && m.t >= end) {
+    const c = diceCrit(m), sum = m.a + m.b + m.bonus;
+    if (c) sfx(c === 'hi' ? 'dice_crit_hi' : 'dice_crit_lo'); else if (sum === m.target - 1) sfx('dice_close');
+  }
 }
 /** Double six is a great success, double one a disaster, whatever the target. */
 const diceCrit = m => (m.a === 6 && m.b === 6 ? 'hi' : m.a === 1 && m.b === 1 ? 'lo' : null);
@@ -365,7 +380,7 @@ function useLuck(m) {
   if (S.luck <= 0 || m.lucky || m.t < tune.dice_roll_time) return;
   S.luck--; m.lucky = true;
   if (m.a <= m.b) m.a = d6(); else m.b = d6();
-  m.t = tune.dice_roll_time * 0.45; // a short tumble again
+  m.t = tune.dice_roll_time * 0.45; sfx('dice_roll'); // a short tumble again
 }
 /** A luck token gained (the ledger's chapters, a good year, the dolphins), up to luck_max. */
 function gainLuck(n = 1) { const was = S.luck; S.luck = Math.min(tune.luck_max, S.luck + n); return S.luck - was; }
@@ -547,6 +562,45 @@ function musicToggle() {
   MUSIC.on = !MUSIC.on; try { localStorage.setItem('falier.music', MUSIC.on ? 'on' : 'off'); } catch (e) { /* private mode */ }
   musicStart(); musicTick();
 }
+// ---- Sound effects (spec v2.3 §1: the user's fourteen, assets/sfx/) ---------------------------
+// Short sounds over the music: the dice, a trade, trouble at sea and how it ended, the ledger, the
+// news, a new ship, a rank. ♪ off silences them with the music; they can also be turned off alone
+// (the pause menu, the title). Served over the web they are decoded once into Web Audio, whose
+// volume an iPhone obeys; opened from disk (no fetch there) each plays on a fresh Audio player.
+const SFX = { on: true, ctx: null, gain: null, buf: {}, last: {}, seen: null };
+const SFXK = ['dice_roll', 'dice_chip', 'dice_close', 'dice_crit_hi', 'dice_crit_lo', 'trade', 'danger', 'sea_win', 'sea_lose', 'goal', 'heirloom', 'news', 'ship', 'rank_up'];
+const sfxFile = k => 'assets/sfx/sfx_' + k + '.m4a';
+try { SFX.on = localStorage.getItem('falier.sfx') !== 'off'; } catch (e) { /* private mode */ }
+/** Inside the first touch: opens the sound and fetches the effects once. */
+function sfxStart() {
+  if (SFX.ctx) { if (SFX.ctx.state === 'suspended') SFX.ctx.resume().catch(() => {}); return; }
+  if (SFX.ctx === false) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC || location.protocol === 'file:' || typeof fetch === 'undefined') { SFX.ctx = false; return; }
+  SFX.ctx = new AC(); SFX.gain = SFX.ctx.createGain(); SFX.gain.connect(SFX.ctx.destination);
+  for (const k of SFXK) fetch(sfxFile(k)).then(r => r.arrayBuffer()).then(b => SFX.ctx.decodeAudioData(b)).then(d => { SFX.buf[k] = d; }).catch(() => {});
+}
+/** Plays one effect, if sound is on; the same one twice within a breath plays once. */
+function sfx(k) {
+  if (!MUSIC.on || !SFX.on || !tune.sfx_on || document.visibilityState !== 'visible') return;
+  const now = performance.now(); if (k in SFX.last && now - SFX.last[k] < 150) return; SFX.last[k] = now;
+  const vol = clamp(tune.sfx_volume, 0, 1);
+  if (SFX.ctx && SFX.buf[k]) {
+    SFX.gain.gain.value = vol; const s = SFX.ctx.createBufferSource(); s.buffer = SFX.buf[k]; s.connect(SFX.gain); s.start(); return;
+  }
+  if (SFX.ctx || typeof Audio === 'undefined') return; // over the web, still decoding: skip it
+  const a = new Audio(sfxFile(k)); a.volume = vol; a.play().catch(() => {});
+}
+function sfxToggle() {
+  SFX.on = !SFX.on; try { localStorage.setItem('falier.sfx', SFX.on ? 'on' : 'off'); } catch (e) { /* private mode */ }
+  sfxStart(); if (SFX.on) sfx('dice_chip');
+}
+/** Each frame: a card of trouble at sea sounds once as its painting comes up. */
+function sfxWatch() {
+  const m = S && S.modal; if (m === SFX.seen) return; SFX.seen = m;
+  if (m && S.mode === 'sail' && m.type === 'event' && m.ev && !m.ev.good) sfx('danger'); // as the crisis music
+}
+addEventListener('pointerdown', sfxStart); addEventListener('keydown', sfxStart);
 addEventListener('pointerdown', musicStart); addEventListener('keydown', musicStart);
 addEventListener('visibilitychange', musicTick);
 addEventListener('pagehide', putAway);
@@ -672,7 +726,7 @@ function gainXp(n) {
   let up = false;
   while (S.rank < tune.rank_max && S.xp >= needXp(S.rank + 1)) { S.rank++; S.pts++; up = true; }
   // after play: no card on arrival; a line of news, and the point waits in the shipyard until the player spends it
-  if (up) S.toast = { text: (S.toast ? S.toast.text + ' · ' : '') + say('rankUpToast', { n: S.rank, t: LANG.ranks[S.rank - 1], p: S.pts }), t: 6 };
+  if (up) { S.toast = { text: (S.toast ? S.toast.text + ' · ' : '') + say('rankUpToast', { n: S.rank, t: LANG.ranks[S.rank - 1], p: S.pts }), t: 6 }; sfx('rank_up'); }
 }
 const skillOf = k => (S && S.skill ? S.skill[k] : 0);
 const SKILLS = ['haggle', 'route', 'lead'];
@@ -687,6 +741,7 @@ function pumpQueue() {
   if (S.modal || S.ending) return;
   if (!S.queue.length) return; // a rank's point waits in the shipyard, not as a card
   const q = S.queue.shift();
+  if (q.sfx) sfx(q.sfx); // the ledger's line, an heirloom, a good year
   S.modal = q.k === 'era' ? eraCard(q.id) : q.k === 'rank' ? null : q.k === 'msg' ? { type: 'result', title: q.title, lines: q.lines, win: q.win, pic: q.pic, intro: !!q.pic } : q.k === 'pe' ? portEvent(q.kind) : errandCard(q.k);
 }
 const rumorAt = (p, g) => S.rumors.find(r => r.p === p && r.g === g && r.until > S.day && (r.from ?? 0) <= S.day); // from: a festival starts later
@@ -746,6 +801,7 @@ function hearNews() {
 function newsAdd(text) {
   S.news.push({ text, day: S.day }); if (S.news.length > tune.news_keep) S.news.shift();
   S.newsNew = Math.min(S.news.length, S.newsNew + 1);
+  sfx('news'); // the only word of it, as there is no pop-up
 }
 function newsCard() {
   const n = S.news.slice().reverse().slice(0, 8);
@@ -895,6 +951,7 @@ function passDay() {
 }
 function confirmTrade() {
   const pl = plan(); if (pl.err || pl.empty || S.actions <= 0 || S.mode !== 'port') return;
+  sfx('trade');
   const loc = S.loc, profit0 = S.led.profit, c = S.con, sp = tradeSplit(); let units = 0;
   // S.cost is the average cost of our own units; the entrusted ones keep their price in the contract
   for (const g of GOODS) {
@@ -1047,12 +1104,12 @@ function ledgerCheck() {
     S.lg.done[g.id] = S.day;
     const lines = [say('lgDoneLine', { goal: say('lg_' + g.id, { n: fmt(lgNeed(g)) }) }), lgReward(g)];
     const ch = g.ch, left = LEDGER.filter(x => x.ch === ch && !(x.id in S.lg.done)).length;
-    S.queue.push({ k: 'msg', win: true, title: say('lgDoneT'), lines });
+    S.queue.push({ k: 'msg', win: true, title: say('lgDoneT'), lines, sfx: 'goal' });
     if (!left && S.lg.hl < ch) {
       S.lg.hl = ch; const h = HEIRLOOMS[ch - 1];
       if (h === 'letter') S.guildPlus += tune.hl_letter_limit;
       const lk = gainLuck(tune.luck_chapter);
-      S.queue.push({ k: 'msg', win: true, pic: 'chapter_' + ch, title: say('lgChT', { n: ch, t: say('lgCh' + ch) }), lines: [say('lgChStory' + ch), say('hlGot', { h: say('hl_' + h), what: hlWhat(h) }), ...(lk ? [say('luckGot', { n: lk, m: S.luck })] : [])] });
+      S.queue.push({ k: 'msg', win: true, sfx: 'heirloom', pic: 'chapter_' + ch, title: say('lgChT', { n: ch, t: say('lgCh' + ch) }), lines: [say('lgChStory' + ch), say('hlGot', { h: say('hl_' + h), what: hlWhat(h) }), ...(lk ? [say('luckGot', { n: lk, m: S.luck })] : [])] });
     }
     logLine(say('lgDoneT') + ' · ' + say('lg_' + g.id, { n: fmt(lgNeed(g)) }));
   }
@@ -1071,7 +1128,7 @@ function councilDay() {
   if (n >= tune.council_need) { S.cash += tune.council_cash; S.led.profit += tune.council_cash; const k = addCredit(tune.council_credit); lines.push(say('councilGood', { c: fmt(tune.council_cash), k })); const lk = gainLuck(1); if (lk) lines.push(say('luckGot', { n: lk, m: S.luck })); }
   else lines.push(say('councilSoft', { n: tune.council_need }));
   const g = lgShown()[0]; if (g) lines.push(say('councilNext', { goal: say('lg_' + g.id, { n: fmt(lgNeed(g)) }) }));
-  S.queue.push({ k: 'msg', win: n >= tune.council_need, title: say('councilT'), lines });
+  S.queue.push({ k: 'msg', win: n >= tune.council_need, sfx: n >= tune.council_need ? 'goal' : null, title: say('councilT'), lines });
 }
 function openLedger() { scene = 'play'; if (!S.ending && !S.modal) S.modal = { type: 'ledger' }; } // never over a card that waits
 /** The family ledger: the chapter, the three goals with their progress and reward, the heirlooms, the last entries. */
@@ -2057,7 +2114,7 @@ function upgrade() {
   const c = upgradeCost(), n = newHands();
   if (S.mode !== 'port' || S.tier >= 3 || S.cash < c) return;
   // after play ("the bigger ship left us short-handed"): the hands she needs are signed on with her
-  S.cash -= c; S.led.spend += n * tune.crew_hire_cost; S.tier++; S.dur = durMax(S.tier); S.crew += n;
+  S.cash -= c; S.led.spend += n * tune.crew_hire_cost; S.tier++; S.dur = durMax(S.tier); S.crew += n; sfx('ship');
   S.toast = { text: say('shipBought', { ship: TIERN[S.tier - 1], cap: capOf(S.tier) }) + (n ? say('shipCrew', { n, m: crewMax(S.tier) }) : ''), t: 4 }; checkGate();
 }
 /** Sailors to sign on with the next ship, to fill her crew. */
@@ -3667,6 +3724,7 @@ const scenes = {
       big(say('era'), 190, 13, C.paper, SANS, 700);
       // the corners: music on the left, the languages on the right
       btn(SAFE, 10, 96, 26, say(MUSIC.on ? 'musicOn' : 'musicOff'), musicToggle, { on: MUSIC.on, size: 11 });
+      btn(SAFE + 102, 10, 96, 26, say(SFX.on ? 'sfxOn' : 'sfxOff'), sfxToggle, { on: SFX.on, size: 11 });
       Object.values(LANGS).forEach((L, i, all) => btn(W - SAFE - (all.length - i) * 70 + 6, 10, 64, 26, L.label,
         () => { if (L.code !== LANG.code) setLang(L.code); }, { on: L.code === LANG.code, size: 11 }));
       if (SAVED) { // a saved voyage comes first; a new one goes to the pick screen, which warns
@@ -3708,7 +3766,7 @@ const scenes = {
       if (S.modal) {
         const m = S.modal;
         if (m.intro) { if (pressed('Space') || pressed('Enter')) m.intro = false; return; }
-        if (m.type === 'dice') { m.t += dt; if (pressed('KeyL')) useLuck(m); if (m.t >= tune.dice_roll_time && (pressed('Space') || pressed('Enter'))) m.then(); return; }
+        if (m.type === 'dice') { diceTick(m, dt); if (pressed('KeyL')) useLuck(m); if (m.t >= tune.dice_roll_time && (pressed('Space') || pressed('Enter'))) m.then(); return; }
         if (m.type === 'event') m.ev.choices.forEach((c, i) => { if (pressed('Digit' + (i + 1))) c.fn(); });
         else if (pressed('Space') || pressed('Enter')) modalNext();
         return;
@@ -3779,6 +3837,7 @@ const scenes = {
       btn(x + w - 184, 270, 160, 40, say('back'), () => { scene = 'play'; }, { on: true, size: 15 });
       btn(x + 24, 270, 190, 40, say('toTitle'), toTitle, { size: 13 });
       btn(x + 222, 270, 130, 40, say(MUSIC.on ? 'musicOn' : 'musicOff'), musicToggle, { on: MUSIC.on, size: 13 });
+      btn(x + 222, 222, 130, 40, say(SFX.on ? 'sfxOn' : 'sfxOff'), sfxToggle, { on: SFX.on, size: 13 });
       btn(x + w - 184, 222, 160, 40, say('lgT'), openLedger, { size: 13 }); // the family ledger
     },
   },
@@ -3797,7 +3856,7 @@ function step() {
   // after play (a Windows laptop: the chart shook while sailing): keep where the ship was before this
   // step, so a frame drawn between two steps can place it in between (see shipAt)
   if (S && S.voy) { S.voy.px = S.voy.x; S.voy.py = S.voy.y; }
-  scenes[scene].update(STEP); hit.clear(); musicTick();
+  scenes[scene].update(STEP); hit.clear(); musicTick(); sfxWatch();
 }
 let last, acc = 0, ALPHA = 1;
 function tick() {

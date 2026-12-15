@@ -314,6 +314,7 @@ LANGS.en = {
   toTitle: 'Save and quit to title',
   musicOn: '♪ Music on',
   musicOff: '♪ Music off',
+  sfxOn: 'Sounds on', sfxOff: 'Sounds off',
   heroes: {
     carlo: ['Carlo Falier', 'the sword of the house', 'The eldest son, raised with a blade. Pirates do not frighten him.'],
     elena: ['Elena Falier', 'the ledger of the house', 'The eldest daughter, raised with the books. No coin slips past her in port.'],
@@ -595,5 +596,66 @@ LANGS.en = {
     veracruz: 'Veracruz', callao: 'Callao', cartagena: 'Cartagena', havana: 'Havana', santodomingo: 'Santo Domingo',
     salvador: 'Salvador', recife: 'Recife',
   },
+
+  // Spec v2.3 §13, the final dialogue: seven scenes and the contract card's lines. Nothing calls them yet.
+  // Q1, the first contract: the old lady in black
+  q1_oldlady_intro: [
+    "Sit down, Carlo. I've watched you since before your father made a name.",
+    'This is my money. Buy silk, sell it in Naples, and we split whatever it earns — half and half.',
+    "And if the ship goes down? Then it's my loss. It's my money.",
+    "But — you will not be four days late. This isn't me lending you money. I'm betting on your name.",
+  ],
+  q1_oldlady_intro_title: 'The Old Lady in Black',
+  q1_oldlady_intro_terms: 'Your put up: the ship, the crew, and your name.\nCollateral: your name.',
+  // the contract card's two lines (every partnership)
+  contract_card_investor: 'The investor puts up: 1,500 ducats   (gone if the venture fails)',
+  contract_card_captain: 'I put up: my ship, my crew — and my credit of 15',
+  contract_card_collateral: 'Collateral: your name',
+  // sharing the profit: Niccolò the notary
+  settle_notary: [
+    "Back safe and sound, I see. The sale price, minus the goods, minus the fee… and that's your profit.",
+    "Half of it goes to the Old Lady. Press your seal here, and we're done.",
+  ],
+  settle_notary_title: 'Niccolò, the Notary',
+  // after a half-wreck: Matteo the navigator (the result card's two lines follow)
+  wreck_matteo: [
+    "Captain! The cargo… the investor's cargo is all gone to the bottom. Half of ours made it.",
+    '…Their goods went down first. Now you know what kind of contract this is.',
+  ],
+  wreck_matteo_title: 'Matteo, the Navigator',
+  wreck_result_mine: 'My cargo lost: 18 of 30 bays   (my debt unchanged — the loss is mine)',
+  wreck_result_investor: "The investor's cargo: all 10 bays, gone   (the investor took the loss — Credit −8)",
+  // a broken promise: the old lady's last words
+  default_oldlady_final: [
+    '…I see. Fine.',
+    "Money can be earned again. But that's not the point, is it.",
+    "Leave. The next time we pass on the street, I won't know your face.",
+  ],
+  default_oldlady_final_title: 'The Old Lady in Black',
+  default_blackmark: 'Black mark — House Falier is not welcome here anymore.',
+  // the collector's ship: her captain
+  chase_captain: [
+    "Carlo Falier, I presume? You've been a long search.",
+    "Let's keep this short. Pay up here — or I search your ship. Your choice.",
+  ],
+  chase_captain_title: 'Captain of the Collector',
+  chase_choice_pay: 'Pay it all   (the debt + 20% penalty)',
+  chase_choice_dice: 'Run for it   (dice — target 9)',
+  chase_choice_surrender: 'Give up the cargo   (50% seized — this ends it)',
+  // the day the debt is gone: Lorenzo the banker
+  debtfree_lorenzo: [
+    'Congratulations. House Falier owes nothing anymore.',
+    '…But Captain — being free of debt only means tomorrow holds no worry.',
+    'That family crest nailed to your door — how long do you mean to keep it covered over?',
+  ],
+  debtfree_lorenzo_title: 'Lorenzo, the Banker',
+  debtfree_ledger_hint: 'The Family Ledger has changed — the goals now write names, not sums.',
+  // after the Golden Book: a young merchant
+  goldenbook_youngmerchant: [
+    'Um… Signor Carlo. Could you… could you lend me some money?',
+    "What I'd put up is… my name.",
+  ],
+  goldenbook_youngmerchant_title: 'A Young Merchant',
+  goldenbook_scene_name: 'The Golden Book — House Falier, restored.',
 };
 })();

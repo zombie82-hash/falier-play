@@ -428,6 +428,8 @@ window.CONFIG = {
   music_title: K(0.7, 0, 1, 0.05),         // after play: the theme's volume on the title screen
   music_game: K(0.4, 0, 1, 0.05),          // the harbour and sailing pieces under the game, quieter
   music_fade: K(1.5, 0.1, 6, 0.1),         // seconds one piece takes to fade into the next
+  sfx_on: K(1, 0, 1, 1),                   // spec v2.3 §1: sound effects at all (1) or none (0); the player can also turn them off alone
+  sfx_volume: K(0.8, 0, 1, 0.05),          // spec v2.3 §1: how loud the effects play (the files are levelled to about −22 dB)
   repay_unit: K(100, 10, 1000, 10),        // after play: the player sets the amount with − and +, by this much
   patron_cut: K(0.5, 0, 1, 0.05),          // share of debt the patron forgives (doc)
   // after play: the chapter gates open the next sea instead of ending the game
