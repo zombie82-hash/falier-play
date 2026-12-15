@@ -115,6 +115,27 @@ window.CONFIG = {
   qM_caught_credit: K(15, 0, 40, 1),       // and credit lost
   qM_report_credit: K(10, 0, 30, 1),       // credit for reporting him to the Ten
   qM_glass: K(0.75, 0.3, 1.5, 0.05),       // glass at the port he was landed in, times its price there
+  // after play: the collector's treasures. A Venetian collector asks for one treasure at a time; it is
+  // bought in its port's market or raised from a wreck in that port's waters, and brought to Venice.
+  tr_from_day: K(15, 0, 120, 1),           // the collector first asks from this day
+  tr_cd: K(12, 0, 60, 1),                  // days after one treasure before he asks again
+  tr_days: K(70, 20, 200, 5),              // days to bring a Mediterranean treasure ...
+  tr_days_far: K(160, 60, 300, 10),        // ... and one from the far seas
+  tr_p_icon: K(500, 100, 3000, 50),        // the market price at its source: Byzantine icon (Istanbul)
+  tr_p_astro: K(600, 100, 3000, 50),       // Arab astrolabe (Alexandria)
+  tr_p_coins: K(450, 100, 3000, 50),       // Carthaginian gold coins (Tunis)
+  tr_p_celadon: K(1400, 200, 6000, 100),   // Chinese celadon (Calicut)
+  tr_p_ruby: K(1800, 200, 6000, 100),      // Ceylon ruby (Cochin)
+  tr_pay_mult: K(2.2, 1, 5, 0.1),          // the collector pays this times the source price
+  tr_credit: K(3, 0, 10, 1),               // credit when a treasure is delivered
+  tr_know: K(4, 0, 15, 1),                 // knowledge when a treasure is delivered
+  tr_rival_mult: K(2.7, 1, 6, 0.1),        // a Genoese buyer offers this times the source price ...
+  tr_rival_credit: K(8, 0, 20, 1),         // ... and selling to him costs this much credit
+  tr_sea_km: K(450, 100, 1500, 25),        // a wreck can be found within this of the source port
+  tr_find: K(0.1, 0, 0.5, 0.01),           // each sea day there, the chance a wreck is sighted
+  tr_dive_target: K(8, 4, 12, 1),          // two dice must reach this to raise it (shown first)
+  tr_dive_crew: K(1, 0, 3, 1),             // a full crew adds this to the dive throw
+  tr_dive_days: K(1, 0, 3, 1),             // days a dive takes, raised or not
   // after play: the family ledger. lg_<goal> is what a goal needs, lr_<goal> its reward
   // (ducats, credit, experience, loan limit, or a fee cut at the port of best trust)
   lg_shown: K(3, 1, 5, 1),                 // goals shown at a time

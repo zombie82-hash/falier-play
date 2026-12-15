@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='c85a340-1797317830'</script><script src="config.js?v=c85a340-1797317830"></script>
-<script src="theme.js?v=c85a340-1797317830"></script>
-<script src="ports.js?v=c85a340-1797317830"></script>
-<script src="assets/world.js?v=c85a340-1797317830"></script>
-<script src="assets/ports/list.js?v=c85a340-1797317830"></script>
-<script src="assets/ships/ships.js?v=c85a340-1797317830"></script>
-<script src="assets/icons/icons.js?v=c85a340-1797317830"></script>
-<script src="assets/title/title.js?v=c85a340-1797317830"></script>
-<script src="assets/crest/crest.js?v=c85a340-1797317830"></script>
-<script src="assets/goods/goods.js?v=c85a340-1797317830"></script>
-<script src="assets/goods/gear.js?v=c85a340-1797317830"></script>
-<script src="assets/mapart.js?v=c85a340-1797317830"></script>
-<script src="sea.js?v=c85a340-1797317830"></script>
-<script src="lang/ko.js?v=c85a340-1797317830"></script>
-<script src="lang/en.js?v=c85a340-1797317830"></script>
+<script>window.BUILD='367026b-1797318943'</script><script src="config.js?v=367026b-1797318943"></script>
+<script src="theme.js?v=367026b-1797318943"></script>
+<script src="ports.js?v=367026b-1797318943"></script>
+<script src="assets/world.js?v=367026b-1797318943"></script>
+<script src="assets/ports/list.js?v=367026b-1797318943"></script>
+<script src="assets/ships/ships.js?v=367026b-1797318943"></script>
+<script src="assets/icons/icons.js?v=367026b-1797318943"></script>
+<script src="assets/title/title.js?v=367026b-1797318943"></script>
+<script src="assets/crest/crest.js?v=367026b-1797318943"></script>
+<script src="assets/goods/goods.js?v=367026b-1797318943"></script>
+<script src="assets/goods/gear.js?v=367026b-1797318943"></script>
+<script src="assets/mapart.js?v=367026b-1797318943"></script>
+<script src="sea.js?v=367026b-1797318943"></script>
+<script src="lang/ko.js?v=367026b-1797318943"></script>
+<script src="lang/en.js?v=367026b-1797318943"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -391,9 +391,11 @@ const PORTRAIT = {}; // small pictures, loaded once each, by file
 function portrait(h) {
   // the navigator speaks at sea, over the chart: his picture comes as a data URL (assets/mapart.js)
   const f = h === 'npc_navigator' && window.MAP_ART ? MAP_ART.navigator : heroImg(h);
-  if (!(f in PORTRAIT)) { PORTRAIT[f] = null; const im = new Image(); im.onload = () => { PORTRAIT[f] = im; }; im.src = f; }
-  return PORTRAIT[f];
+  if (!(f in PORTRAIT)) { PORTRAIT[f] = null; const im = new Image(); im.onload = () => { PORTRAIT[f] = im; }; im.onerror = () => { PORTRAIT[f] = false; }; im.src = f; }
+  // after play: a quest's own person (art-prompts §14) is used once the file is in; until then a stand-in
+  return PORTRAIT[f] || (PORTRAIT[f] === false && NPC_FB[h] ? portrait(NPC_FB[h]) : null);
 }
+const NPC_FB = { npc_collector: 'npc_merchant', npc_rialto: 'npc_banker' };
 /** A portrait cropped to fill x, y, w, h from the top (the faces sit in the upper part); zoom > 1 closes in on the face. */
 function drawPortrait(h, x, y, w, ht, r = 8, zoom = 1) {
   const im = portrait(h);
@@ -1177,31 +1179,159 @@ function councilDay() {
 }
 function openLedger() { scene = 'play'; if (!S.ending && !S.modal) S.modal = { type: 'ledger' }; } // never over a card that waits
 /** The family ledger: the chapter, the three goals with their progress and reward, the heirlooms, the last entries. */
+// ---- The errand page (after play: "show the errands one by one, by difficulty") ----------------
+// Every errand the captain has met, on one list split by stars: where it can be taken, what is
+// left to do, what it pays. Stars are a reading aid, not a rule: ★1 a short run, ★2 a cargo or a
+// letter to bring, ★3 far, raced or dangerous.
+// who: the people who ask, first the errand's own (a portrait from art-prompts §14 once it is made),
+// then a stand-in already in the game; the first whose picture is in is shown, with that one's name.
+// 'npc:x' names a keeper from LANG.npcs, 'inv:x' an investor, anything else is a lang key.
+const JOBS = [
+  { id: 'q1', star: 1, at: 'venice', who: [['npc_lady', 'inv:lady']] },
+  { id: 'parcel', star: 1, who: [['npc_merchant', 'npc:merchant']] }, { id: 'pass', star: 1, who: [['npc_tavern', 'npc:tavern']] },
+  { id: 'q2', star: 2, at: 'naples', who: [['npc_tavern', 'npc:tavern']] }, { id: 'q4', star: 2, at: 'corfu', who: [['npc_governor', 'jbWhoCorfu']] },
+  { id: 'qM', star: 2, at: 'venice', who: [['npc_glassmaker', 'jbWho_qM'], ['npc_tavern', 'npc:tavern']] }, { id: 'con', star: 2, at: 'venice', who: [] },
+  { id: 'tr', star: () => S.tr && S.tr.state === 'on' ? (trFar(S.tr.id) ? 3 : 2) : S.trAsk && trFar(S.trAsk) ? 3 : 2, at: 'venice', who: [['npc_collector', 'trWho']] },
+  { id: 'qL', star: 3, at: 'venice', who: [['npc_banker', 'npc:banker']] }, { id: 'qG', star: 3, at: 'venice', who: [['npc_proofreader', 'jbWho_qG'], ['npc_tavern', 'npc:tavern']] },
+  { id: 'qT', star: 3, at: 'palermo', who: [['npc_mother', 'jbWho_qT'], ['npc_tavern', 'npc:tavern']] },
+];
+const starOf = j => (typeof j.star === 'function' ? j.star() : j.star);
+const whoName = n => n.startsWith('npc:') ? LANG.npcs[n.slice(4)][0] : n.startsWith('inv:') ? LANG.invN[n.slice(4)] : say(n);
+/** Where an errand stands: { st: offer|on|ready|done|lost, dest, line, n (times done), d (days left) }, or null when not yet met. */
+function jobState(j) {
+  const P = k => PORTS[k].n;
+  if (j.id === 'q1') {
+    if (S.q1 === 'done') return { st: 'done' };
+    const c = S.con && S.con.q1 ? S.con : null;
+    if (!c) return { st: 'offer', dest: 'venice' };
+    return { st: conNext(c) === conSteps(c)[2].s && c.bought > 0 && !conHeld() ? 'ready' : 'on', dest: c.bought && c.soldNaples * 2 < c.bought ? 'naples' : 'venice', line: conNext(c), d: c.due - S.day };
+  }
+  if (j.id === 'con') {
+    const c = S.con && !S.con.q1 ? S.con : null, n = Math.max(0, (S.lg.cons || 0) - (S.q1 === 'done' ? 1 : 0));
+    if (c) return { st: c.bought > 0 && !conHeld() ? 'ready' : 'on', dest: c.city, line: LANG.invN[c.id] + ' · ' + conNext(c), d: c.due - S.day, n };
+    if (S.q1 !== 'done') return null;
+    return { st: n ? 'done' : 'offer', n, again: true };
+  }
+  if (j.id === 'parcel' || j.id === 'pass') {
+    const o = S[j.id], n = S.lg[j.id === 'parcel' ? 'parcels' : 'passes'] || 0;
+    if (o) return { st: 'on', dest: o.to, line: j.id === 'parcel' ? say('peParcelLine', { port: P(o.to), d: o.due - S.day }) : say('pePassLine', { n: o.n, port: P(o.to), d: o.due - S.day }), d: o.due - S.day, n };
+    return n ? { st: 'done', n, again: true } : null;
+  }
+  if (j.id === 'tr') {
+    const o = S.tr, n = S.lg.trs || 0;
+    if (o && o.state === 'on') {
+      const src = TREASURES[o.id], d = o.due - S.day;
+      return { st: o.held ? 'ready' : 'on', dest: o.held ? 'venice' : src, d, n, again: true,
+        line: say(o.held ? 'trLine2' : 'trLine1', { t: say('tr_' + o.id), port: PORTS[src].n, d }) };
+    }
+    if (S.trAsk) return { st: 'offer', dest: 'venice', n, again: true };
+    return n ? { st: o && o.state === 'sold' ? 'lost' : 'done', n, again: true } : null;
+  }
+  const o = S[j.id];
+  if (!o) return S.seen && S.seen[j.id] != null ? { st: 'offer', dest: j.at } : null;
+  if (o.state === 'done' || o.state === 'sold' || o.state === 'reported') return { st: 'done' };
+  if (o.state !== 'on') return { st: 'lost' };
+  const d = o.due - S.day;
+  if (j.id === 'q2') { const ok = ownOf('wheat') >= tune.q2_need; return { st: ok ? 'ready' : 'on', dest: 'naples', d, line: say('q2Line', { n: tune.q2_need, have: ownOf('wheat'), side: say('side_' + o.side), d }) }; }
+  if (j.id === 'q4') return { st: 'ready', dest: 'venice', d, line: say('q4Line', { d }) };
+  if (j.id === 'qL') return { st: o.letter ? 'ready' : 'on', dest: o.letter ? 'venice' : 'barcelona', d, line: say(o.letter ? 'qLLine2' : 'qLLine1', { d }) + (o.rv ? say('qLRivalAdd', { r: Math.max(0, o.rv - S.day) }) : '') };
+  if (j.id === 'qG') return { st: o.ms ? 'ready' : 'on', dest: o.ms ? 'venice' : 'candia', d, line: say(!o.ms ? 'qGLine1' : o.ms === 'wet' ? 'qGLine3' : 'qGLine2', { d }) };
+  if (j.id === 'qT') return { st: o.freed ? 'ready' : 'on', dest: o.freed ? 'palermo' : 'tunis', d, line: say(o.freed ? 'qTLine2' : 'qTLine1', { d }) };
+  if (j.id === 'qM') return { st: o.aboard ? 'ready' : 'on', dest: o.port, d, line: say(o.aboard ? 'qMLine2' : 'qMLine1', { port: P(o.port), d }) };
+  return { st: 'on' };
+}
+/** The words for an errand's what and pay, with today's numbers. */
+function jobText(j, s) {
+  const P = k => PORTS[k].n, o = S[j.id] || {};
+  const v = {
+    q1: { inv: LANG.invN.lady, c: tune.q1_credit, p: fmt(tune.q1_lady_plus) },
+    con: { x: tune.xp_settle },
+    parcel: {}, pass: { k: tune.pass_credit },
+    q2: { n: tune.q2_need, m: tune.q2_mult },
+    q4: { k: tune.q4_know },
+    qM: { port: o.port ? P(o.port) : P('genoa') + '·' + P('marseille'), c: fmt(tune.qM_pay), f: fmt(tune.qM_fine), k: tune.qM_report_credit },
+    qL: { k: tune.qL_credit, p: fmt(tune.qL_guild_plus) },
+    qG: { b: fmt(tune.qG_buy), p: fmt(tune.qG_pay), k: tune.qG_know },
+    qT: { c: fmt(tune.qT_ransom), r: fmt(tune.qT_reward), k: tune.qT_credit },
+    tr: (id => id ? { t: say('tr_' + id), port: PORTS[TREASURES[id]].n, b: fmt(trPrice(id)), p: fmt(trPay(id)), k: tune.tr_credit, w: tune.tr_know } : {})(S.tr && S.tr.state === 'on' ? S.tr.id : S.trAsk),
+  }[j.id];
+  if (j.id === 'tr' && !v.t) return { what: say('jb_trAny'), pay: say('jbR_trAny') };
+  if (j.id === 'parcel' && S.parcel) v.c = fmt(S.parcel.pay);
+  return { what: say('jb_' + j.id, v), pay: say('jbR_' + j.id, v) };
+}
+const JOB_COL = { offer: '#9FB4C8', on: TC.gilt, ready: T.gain, done: '#A89A86', lost: T.danger };
+const JOB_ORDER = { ready: 0, on: 1, offer: 2, done: 3, lost: 4 };
+/** The jobs met so far, with their states, ordered: ready, under way, on offer, done, lost. */
+const jobsMet = () => JOBS.map(j => ({ j, s: jobState(j) })).filter(e => e.s).sort((a, b) => JOB_ORDER[a.s.st] - JOB_ORDER[b.s.st]);
+function drawJobs(x, y, w, h, t) {
+  const met = jobsMet();
+  // the stars as three tabs over the list; it opens on the first with something under way
+  if (S.jbStar == null) { const live = met.find(e => e.s.st === 'ready' || e.s.st === 'on'); S.jbStar = live ? starOf(live.j) : 1; }
+  const LW = 300, lx = x + 16, top = y + 54;
+  [1, 2, 3].forEach((n, i) => {
+    const k = met.filter(e => starOf(e.j) === n &&(e.s.st === 'on' || e.s.st === 'ready')).length;
+    btn(lx + i * 101, top, 96, 28, say('jbStar' + n) + (k ? ` · ${k}` : ''), () => { S.jbStar = n; S.jbSel = null; }, { on: S.jbStar === n, size: 12 });
+  });
+  const rows = met.filter(e => starOf(e.j) === S.jbStar);
+  if (!rows.length) text(say('jbNone'), lx, top + 52, 12, t.soft, 'left', SANS, 400, LW);
+  if (!rows.some(e => e.j.id === S.jbSel)) S.jbSel = rows.length ? rows[0].j.id : null;
+  rows.forEach((e, i) => {
+    const ry = top + 38 + i * 40, on = e.j.id === S.jbSel;
+    rr(lx, ry, LW, 34, 6); ctx.fillStyle = on ? 'rgba(201,162,74,0.18)' : 'rgba(255,255,255,0.04)'; ctx.fill(); ink(on ? TC.gilt : t.line, 1); ctx.stroke();
+    text(say('jbT_' + e.j.id), lx + 10, ry + 17, 13, e.s.st === 'done' || e.s.st === 'lost' ? t.soft : t.text, 'left', SANS, 700, LW - 110);
+    chip(say('jbS_' + e.s.st), lx + LW - 10 - measure(say('jbS_' + e.s.st), 11, SANS, 700) - 8, ry + 17, 11, '#1C1712', JOB_COL[e.s.st]);
+    hitArea(lx, ry, LW, 34, () => { S.jbSel = e.j.id; });
+  });
+  // the one picked, in full on the right
+  const e = rows.find(r => r.j.id === S.jbSel); if (!e) return;
+  const j = e.j, s = e.s, rx = lx + LW + 14, RW = x + w - 16 - rx, tx = jobText(j, s);
+  rr(rx, top, RW, h - 70, 8); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); ink(t.line, 1); ctx.stroke();
+  let ly = top + 20;
+  const cw = chip(say('jbS_' + s.st), rx + 12, ly, 11, '#1C1712', JOB_COL[s.st]);
+  text('★'.repeat(starOf(j)), rx + RW - 12, ly, 12, TC.gilt, 'right', SANS, 700);
+  text(say('jbT_' + j.id), rx + 12, ly + 26, 16, t.text, 'left', SANS, 700, RW - 24); ly += 44;
+  // who asks, with a face where the game has one
+  let bx = rx + 12;
+  // the first of the errand's people whose picture is in; with none in, the first one's name alone
+  const ws = j.id === 'con' && S.con ? [['npc_' + S.con.id, 'inv:' + S.con.id]] : j.who, pick = ws.find(([k]) => portrait(k)) || ws[0];
+  if (pick && portrait(pick[0])) { drawPortrait(pick[0], rx + 12, ly, 44, 54, 6, 1.6); bx += 54; }
+  const who = pick ? whoName(pick[1]) : say('jbWhoInv');
+  const where = s.st === 'offer' ? (s.dest ? say('jbAt', { port: PORTS[s.dest].n }) : say('jbAtInv')) : '';
+  text(who, bx, ly + 10, 12, t.text, 'left', SANS, 700, rx + RW - 12 - bx);
+  wrap(tx.what, rx + RW - 12 - bx, 11).slice(0, 3).forEach((l, i) => text(l, bx, ly + 28 + i * 15, 11, t.soft, 'left', SANS, 400));
+  ly += 82;
+  // what is left, the days, the pay
+  if (s.line) { wrap(s.line, RW - 24, 11).slice(0, 2).forEach((l, i) => text(l, rx + 12, ly + i * 15, 11, TC.gilt, 'left', SANS, 600)); ly += 32; }
+  else if (where) { text(where, rx + 12, ly, 11, JOB_COL.offer, 'left', SANS, 600, RW - 24); ly += 20; }
+  if (s.n && s.again) { text(say('jbDoneN', { n: s.n }), rx + 12, ly, 11, t.soft, 'left', SANS, 600, RW - 24); ly += 20; }
+  text(say('jbPay') + ' ' + tx.pay, rx + 12, ly, 11, t.text, 'left', SANS, 600, RW - 24);
+  // and the way there
+  const go = (s.st === 'on' || s.st === 'ready' || s.st === 'offer') && s.dest && s.dest !== (S.mode === 'port' ? S.loc : S.voy && S.voy.to);
+  if (go) btn(rx + 12, top + h - 70 - 42, RW - 24, 32, say('jbGo', { port: PORTS[s.dest].n }), () => { S.modal = null; pickPort(s.dest); }, { on: true, size: 12 });
+  else if (s.dest && (s.st === 'on' || s.st === 'ready') && S.mode === 'port' && s.dest === S.loc) text(say('jbHere'), rx + 12, top + h - 70 - 26, 11, T.gain, 'left', SANS, 600, RW - 24);
+}
 function drawLedger() {
   const w = 720, h = 336, x = (W - w) / 2 + 10, y = Math.max(4, (H - h) / 2), t = panel(x, y, w, h, 'modal');
-  const ch = lgChapter(), all = Object.keys(S.lg.done).length;
+  const ch = lgChapter(), all = Object.keys(S.lg.done).length, page = S.lgPage || 0;
   text(say('lgT'), x + 20, y + 26, 20, t.text, 'left', SERIF);
-  text(ch <= 4 ? say('lgChT', { n: ch, t: say('lgCh' + ch) }) + ' · ' + say('lgCount', { n: all, m: LEDGER.length }) : say('lgAll'), x + 20 + measure(say('lgT'), 20, SERIF, 800) + 16, y + 27, 13, TC.gilt, 'left', SANS, 700);
+  // after play: two pages, the house's goals and the errands
+  const tw = measure(say('lgT'), 20, SERIF, 800), live = jobsMet().filter(e => e.s.st === 'on' || e.s.st === 'ready').length;
+  [say('lgPgGoals'), say('lgPgJobs') + (live ? ` · ${live}` : '')].forEach((l, i) => btn(x + 36 + tw + i * 96, y + 11, 90, 30, l, () => { S.lgPage = i; }, { on: page === i, size: 13 }));
   btn(x + w - 96, y + 10, 80, 30, say('close'), () => { S.modal = null; }, { on: true, size: 13 });
+  if (page === 1) return drawJobs(x, y, w, h, t);
+  text(ch <= 4 ? say('lgChT', { n: ch, t: say('lgCh' + ch) }) + ' · ' + say('lgCount', { n: all, m: LEDGER.length }) : say('lgAll'), x + 20, y + 62, 13, TC.gilt, 'left', SANS, 700);
   const shown = lgShown();
-  if (!shown.length) text(S.open < 4 && lgChapter() > S.open ? say('lgWaitSea', { sea: SEANAME[S.open] }) : say('lgAll'), x + 20, y + 70, 13, t.soft, 'left', SANS, 400, w - 40);
+  if (!shown.length) text(S.open < 4 && lgChapter() > S.open ? say('lgWaitSea', { sea: SEANAME[S.open] }) : say('lgAll'), x + 20, y + 96, 13, t.soft, 'left', SANS, 400, w - 40);
+  // after play: the heirlooms are not shown here; a chapter's heirloom comes as its card when the chapter is done
   shown.forEach((g, i) => {
-    const gy = y + 58 + i * 58, need = lgNeed(g), have = Math.min(g.have(), need);
-    rr(x + 16, gy, w - 32, 50, 8); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); ink(t.line, 1); ctx.stroke();
-    text(say('lg_' + g.id, { n: fmt(need) }), x + 28, gy + 16, 14, t.text, 'left', SANS, 700);
-    num(need > 1 ? `${fmt(have)} / ${fmt(need)}` : have >= need ? '✓' : '—', x + w - 28, gy + 16, 13, t.text);
-    meter(x + 28, gy + 30, w - 56 - 200, 6, have / need, TC.gilt);
-    text(say('lrH') + ' ' + lgRewardText(g), x + w - 28, gy + 34, 11, t.soft, 'right');
-  });
-  // the heirlooms: four places, filled as chapters are done
-  const hy = y + 240;
-  text(say('hlH'), x + 20, hy, 13, t.text, 'left', SANS, 700);
-  HEIRLOOMS.forEach((hk, i) => {
-    const has_ = S.lg.hl > i, bx = x + 20 + i * 172;
-    rr(bx, hy + 12, 164, 40, 6); ctx.fillStyle = has_ ? 'rgba(201,162,74,0.16)' : 'rgba(255,255,255,0.03)'; ctx.fill(); ink(has_ ? TC.gilt : t.line, 1); ctx.stroke();
-    // after play: what each chapter will hand down is shown before it is earned, dimmed
-    text(has_ ? say('hl_' + hk) : say('hlLater', { n: i + 1, h: say('hl_' + hk) }), bx + 10, hy + 26, 12, has_ ? TC.gilt : t.soft, 'left', SANS, 700, 146);
-    text(hlWhat(hk), bx + 10, hy + 42, 10, has_ ? t.text : t.soft, 'left', SANS, 400, 146);
+    const gy = y + 80 + i * 64, need = lgNeed(g), have = Math.min(g.have(), need);
+    rr(x + 16, gy, w - 32, 56, 8); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); ink(t.line, 1); ctx.stroke();
+    text(say('lg_' + g.id, { n: fmt(need) }), x + 28, gy + 18, 14, t.text, 'left', SANS, 700);
+    num(need > 1 ? `${fmt(have)} / ${fmt(need)}` : have >= need ? '✓' : '—', x + w - 28, gy + 18, 13, t.text);
+    meter(x + 28, gy + 34, w - 56 - 200, 6, have / need, TC.gilt);
+    text(say('lrH') + ' ' + lgRewardText(g), x + w - 28, gy + 38, 11, t.soft, 'right');
+    // the errand goal opens the errand page
+    if (g.id === 'errands' || g.id === 'errands2') { text(say('lgSeeJobs'), x + 28, gy + 48, 10, TC.gilt, 'left', SANS, 600); hitArea(x + 16, gy, w - 32, 56, () => { S.lgPage = 1; }); }
   });
   // the last thing written in
   const last = Object.entries(S.lg.done).sort((a, b) => b[1] - a[1])[0];
@@ -1365,6 +1495,8 @@ function voyageDay() {
   const warn = consume() || tire(); if (S.ending) return;
   if (warn) S.toast = { text: warn, t: 4 };
   v.cool = Math.max(0, v.cool - 1);
+  // after play: near the treasure's port a wreck may be sighted, before any other event of the day
+  if (v.cool === 0 && trSeaCheck()) { v.cool = tune.event_cooldown; return; }
   // spec v2.1: the captain never dies; a hull worn to 0 is a half-wreck (halfWreck), not the end
   const forced = S.voyCount + 1 === tune.first_event_voyage && v.events === 0 && v.days === 1;
   if (S.voyCount > 0 && v.events < tune.max_events && v.cool === 0 && (forced || rng() * 100 < riskAt(v.x, v.y) * 100) && !S.modal) triggerEvent(forced);
@@ -1460,6 +1592,7 @@ function errandsAt(k) {
   // carried to Genoa or Marseille, searched for as the ship leaves Venice; or he can be reported
   if (k === 'venice' && !S.qM && S.credit >= tune.qM_credit) S.queue.push({ k: 'qMoffer' });
   if (S.qM && S.qM.state === 'on' && S.qM.aboard && k === S.qM.port) S.queue.push({ k: 'qMland' });
+  trArrive(k);
 }
 /** Leaving Venice with the runaway: the Ten's men search the ship; Venice friends make it less likely. */
 function runawaySearch() {
@@ -1474,9 +1607,93 @@ function runawaySearch() {
   }
 }
 const ownOf = g => S.hold[g] - heldOf(g);
+
+// ---- The collector's treasures (after play: "a treasure brought to a client for money") ----------
+// A Venetian collector asks for one treasure at a time. It can be bought in its source port's
+// market, or raised from a wreck sighted in that port's waters (two dice, the odds shown first).
+// Brought to Venice it pays tr_pay_mult times its price; a Genoese buyer offers more, at a cost in credit.
+// A treasure takes no hold space: it travels in the captain's cabin.
+const TREASURES = { icon: 'istanbul', astro: 'alexandria', coins: 'tunis', celadon: 'calicut', ruby: 'cochin' };
+const trFar = id => PORTS[TREASURES[id]].tier > 1;
+const trPrice = id => tune['tr_p_' + id];
+const trPay = id => Math.round(trPrice(id) * tune.tr_pay_mult);
+/** The treasure the collector will ask for next: one from an open port, not the last one. */
+function trPick() {
+  const ids = Object.keys(TREASURES).filter(id => isOpen(TREASURES[id]) && id !== S.trLast);
+  return ids.length ? ids[Math.floor(rng() * ids.length)] : null;
+}
+/** On arrival: the collector at Venice, the source market, Venice to deliver, Genoa to sell over his head. */
+function trArrive(k) {
+  const o = S.tr && S.tr.state === 'on' ? S.tr : null;
+  if (!o && k === 'venice' && S.day >= tune.tr_from_day && S.day >= (S.trNext || 0)) { S.trAsk = S.trAsk || trPick(); if (S.trAsk) S.queue.push({ k: 'trOffer' }); }
+  if (o && !o.held && k === TREASURES[o.id]) S.queue.push({ k: 'trBuy' });
+  if (o && o.held && k === 'venice') S.queue.push({ k: 'trGive' });
+  if (o && o.held && k === 'genoa') S.queue.push({ k: 'trSell' });
+}
+function trEnd(state) { S.tr.state = state; S.trLast = S.tr.id; S.trNext = S.day + tune.tr_cd; S.lg.trs = (S.lg.trs || 0) + 1; gainXp(tune.xp_quest); }
+function trCard(kind) {
+  const who = 'npc_collector', whoName = say('trWho'), later = { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } };
+  if (kind === 'trOffer') {
+    const id = S.trAsk, src = TREASURES[id], d = trFar(id) ? tune.tr_days_far : tune.tr_days;
+    const v = { t: say('tr_' + id), port: PORTS[src].n, b: fmt(trPrice(id)), p: fmt(trPay(id)), d, k: tune.tr_credit, w: tune.tr_know };
+    return { type: 'event', ev: { who, whoName, title: say('trT'), body: say('trBody', v) + ' ' + say('trStory_' + id), choices: [
+      { label: say('trTake'), note: say('trTakeNote', v), fight: true, fn: () => {
+        S.tr = { id, state: 'on', due: S.day + d, held: null }; S.trAsk = null; S.modal = null; S.toast = { text: say('trTook', v), t: 6 }; } },
+      later] } };
+  }
+  const o = S.tr, id = o.id, v = { t: say('tr_' + id), port: PORTS[TREASURES[id]].n, b: fmt(trPrice(id)), p: fmt(trPay(id)), k: tune.tr_credit, w: tune.tr_know,
+    r: fmt(Math.round(trPrice(id) * tune.tr_rival_mult)), c: tune.tr_rival_credit, d: Math.max(0, o.due - S.day) };
+  if (kind === 'trBuy') {
+    const c = trPrice(id), ok = S.cash >= c;
+    return { type: 'event', ev: { who: 'npc_merchant', whoName: LANG.npcs.merchant[0], title: say('trT'), body: say('trBuyBody', v), choices: [
+      { label: say('trBuy', v), note: ok ? say('trBuyNote', v) : say('qLNoCash', { c: fmt(c) }), fight: ok, fn: () => {
+        if (S.cash < c) { S.toast = { text: say('qLNoCash', { c: fmt(c) }), t: 4 }; return; }
+        S.cash -= c; S.led.spend += c; o.held = 'buy'; S.modal = null; S.toast = { text: say('trGot', v), t: 5 }; } },
+      later] } };
+  }
+  if (kind === 'trGive') {
+    const pay = trPay(id);
+    return { type: 'event', ev: { who, whoName, title: say('trT'), body: say('trGiveBody', v), choices: [
+      { label: say('trGive'), note: say('trGiveNote', v), fight: true, fn: () => {
+        trEnd('done'); S.cash += pay; S.led.profit += pay; const up = addCredit(tune.tr_credit); S.know = Math.min(100, S.know + tune.tr_know);
+        S.modal = { type: 'result', win: true, title: say('trT'), lines: [say('trDone', { ...v, k: up })] }; } },
+      { label: say('qLater'), note: say('trKeepNote'), fn: () => { S.modal = null; } }] } };
+  }
+  if (kind === 'trSell') {
+    const pay = Math.round(trPrice(id) * tune.tr_rival_mult);
+    return { type: 'event', ev: { who: 'npc_merchant', whoName: say('trRivalWho'), title: say('trT'), body: say('trSellBody', v), choices: [
+      { label: say('trSell', v), note: say('trSellNote', v), fn: () => {
+        trEnd('sold'); S.cash += pay; S.led.profit += pay; const dn = addCredit(-tune.tr_rival_credit);
+        S.modal = { type: 'result', title: say('trT'), lines: [say('trSold', { ...v, c: -dn })] }; } },
+      { label: say('trSellNo'), note: say('trSellNoNote', v), fight: true, fn: () => { S.modal = null; } }] } };
+  }
+  return null;
+}
+/** At sea, near the source port of the treasure sought: now and then a wreck is sighted. */
+function trSeaCheck() {
+  const o = S.tr, v = S.voy;
+  if (!o || o.state !== 'on' || o.held || !v || S.modal || v.trSeen) return false;
+  const src = PORTS[TREASURES[o.id]], km = SEA.km(SEA.latOf(v.y), v.x, src.lat, src.lon);
+  if (km > tune.tr_sea_km || rng() >= tune.tr_find) return false;
+  v.trSeen = true; // one sighting a voyage
+  const full = S.crew >= crewMax(S.tier), b = full ? tune.tr_dive_crew : 0, t = tune.tr_dive_target, parts = b ? [['trDiveCrew', b]] : [];
+  const vv = { t: say('tr_' + o.id), port: src.n, d: tune.tr_dive_days, pct: Math.round(diceOdds(t - b) * 100), n: t };
+  const ev = { who: 'npc_navigator', good: true, title: say('trWreckT'), body: say('trWreck', vv), choices: [
+    { label: say('trDive'), note: say('trDiveNote', vv) + parts.map(([k, p]) => say(k + 'Note', { p })).join(''), fight: true, fn: () => rollDice(say('trDive'), b, t, parts, sum => {
+      passDays(tune.tr_dive_days);
+      if (sum >= t) { o.held = 'dive'; S.modal = { type: 'result', win: true, title: say('trWreckT'), lines: [say('trRaised', vv)] }; }
+      else S.modal = { type: 'result', title: say('trWreckT'), lines: [say('trLost', vv)] };
+    }) },
+    { label: say('gPass'), note: say('trPassNote'), fn: () => { S.modal = null; } }] };
+  S.modal = { type: 'event', ev };
+  return true;
+}
 /** The errand cards: who asks, what they want, and what each answer does. */
 function errandCard(kind) {
   const keeper = LANG.npcs.tavern[0], P = PORTS;
+  // after play: an errand once offered stays on the errand page as one that can be taken
+  if (kind.endsWith('offer')) (S.seen = S.seen || {})[kind.slice(0, -5)] = S.day;
+  if (kind.startsWith('tr')) return trCard(kind);
   if (kind === 'q2offer') {
     const pr = Math.round(priceAt('naples', 'wheat', S.dem.naples.wheat) * tune.q2_mult);
     const take = side => () => { S.q2 = { side, state: 'on', due: S.day + tune.q2_days }; S.modal = null; S.toast = { text: say('q2Took', { side: say('side_' + side), d: tune.q2_days }), t: 5 }; };
@@ -1697,7 +1914,7 @@ function portEvent(kind) {
         S.parcel = { to, due: S.day + d, pay }; S.modal = null; S.toast = { text: say('peParcelTook', { port: PORTS[to].n, d }), t: 5 }; } }, no] } };
   }
   if (kind === 'parcelDone') {
-    const pay = S.parcel.pay; S.cash += pay; S.led.profit += pay; S.parcel = null; gainXp(tune.xp_event); S.lg.small++;
+    const pay = S.parcel.pay; S.cash += pay; S.led.profit += pay; S.parcel = null; gainXp(tune.xp_event); S.lg.small++; S.lg.parcels = (S.lg.parcels || 0) + 1;
     return { type: 'result', title: say('peParcelT'), lines: [say('peParcelDone', { c: fmt(pay) })] };
   }
   if (kind === 'pass') {
@@ -1708,7 +1925,7 @@ function portEvent(kind) {
         S.pass = { to, n, due: S.day + d }; S.cash += fare; S.led.profit += fare; S.modal = null; S.toast = { text: say('pePassTook', { n, port: PORTS[to].n, c: fmt(fare) }), t: 5 }; } }, no] } };
   }
   if (kind === 'passDone') {
-    const n = S.pass.n; S.pass = null; const up = addCredit(tune.pass_credit); gainXp(tune.xp_event); S.lg.small++;
+    const n = S.pass.n; S.pass = null; const up = addCredit(tune.pass_credit); gainXp(tune.xp_event); S.lg.small++; S.lg.passes = (S.lg.passes || 0) + 1;
     return { type: 'result', title: say('pePassT'), lines: [say('pePassDone', { n, k: up })] };
   }
   if (kind === 'salvage') {
@@ -3707,6 +3924,7 @@ function drawStatus() {
   if (S.qM && S.qM.state === 'on') er.push(say(S.qM.aboard ? 'qMLine2' : 'qMLine1', { port: PORTS[S.qM.port].n, d: S.qM.due - S.day }));
   if (S.qT && S.qT.state === 'on') er.push(say(S.qT.freed ? 'qTLine2' : 'qTLine1', { d: S.qT.due - S.day }));
   if (S.qG && S.qG.state === 'on') er.push(say(!S.qG.ms ? 'qGLine1' : S.qG.ms === 'wet' ? 'qGLine3' : 'qGLine2', { d: S.qG.due - S.day }));
+  if (S.tr && S.tr.state === 'on') er.push(jobState(JOBS.find(j => j.id === 'tr')).line);
   text(say('underWayH'), rx, y + 240, 13, t.text, 'left', SANS, 600);
   text(er.length ? er.join(' · ') : say('underWayNone'), rx, y + 260, 11, er.length ? TC.gilt : t.soft, 'left', SANS, 600, RW);
   // the gear aboard
