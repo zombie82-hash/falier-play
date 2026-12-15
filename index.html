@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='de25725-1797313038'</script><script src="config.js?v=de25725-1797313038"></script>
-<script src="theme.js?v=de25725-1797313038"></script>
-<script src="ports.js?v=de25725-1797313038"></script>
-<script src="assets/world.js?v=de25725-1797313038"></script>
-<script src="assets/ports/list.js?v=de25725-1797313038"></script>
-<script src="assets/ships/ships.js?v=de25725-1797313038"></script>
-<script src="assets/icons/icons.js?v=de25725-1797313038"></script>
-<script src="assets/title/title.js?v=de25725-1797313038"></script>
-<script src="assets/crest/crest.js?v=de25725-1797313038"></script>
-<script src="assets/goods/goods.js?v=de25725-1797313038"></script>
-<script src="assets/goods/gear.js?v=de25725-1797313038"></script>
-<script src="assets/mapart.js?v=de25725-1797313038"></script>
-<script src="sea.js?v=de25725-1797313038"></script>
-<script src="lang/ko.js?v=de25725-1797313038"></script>
-<script src="lang/en.js?v=de25725-1797313038"></script>
+<script>window.BUILD='ca1ce9f-1797317096'</script><script src="config.js?v=ca1ce9f-1797317096"></script>
+<script src="theme.js?v=ca1ce9f-1797317096"></script>
+<script src="ports.js?v=ca1ce9f-1797317096"></script>
+<script src="assets/world.js?v=ca1ce9f-1797317096"></script>
+<script src="assets/ports/list.js?v=ca1ce9f-1797317096"></script>
+<script src="assets/ships/ships.js?v=ca1ce9f-1797317096"></script>
+<script src="assets/icons/icons.js?v=ca1ce9f-1797317096"></script>
+<script src="assets/title/title.js?v=ca1ce9f-1797317096"></script>
+<script src="assets/crest/crest.js?v=ca1ce9f-1797317096"></script>
+<script src="assets/goods/goods.js?v=ca1ce9f-1797317096"></script>
+<script src="assets/goods/gear.js?v=ca1ce9f-1797317096"></script>
+<script src="assets/mapart.js?v=ca1ce9f-1797317096"></script>
+<script src="sea.js?v=ca1ce9f-1797317096"></script>
+<script src="lang/ko.js?v=ca1ce9f-1797317096"></script>
+<script src="lang/en.js?v=ca1ce9f-1797317096"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -336,6 +336,7 @@ function fightOdds() {
   if (S.hero === 'carlo') parts.push(['fightSword', tune.dice_sword]);
   const lead = Math.floor((S.skill.lead || 0) / tune.dice_lead_per);
   if (lead) parts.push(['fightLead', lead]);
+  if (hlHas('medal')) parts.push(['hlMedalPart', tune.hl_medal_dice]); // the chapter-3 heirloom
   const bonus = parts.reduce((a, x) => a + x[1], 0);
   return { p: diceOdds(tune.pirate_target - bonus), parts, bonus, target: tune.pirate_target };
 }
@@ -429,8 +430,8 @@ function reset() {
     // spec v2.1 §2: one partnership contract at a time; Q1 is the lady's first; betrayals are remembered
     con: null, q1: null, ladyPlus: 0, veil: 0, betrayed: 0, burned: [], betraySure: false,
     // after 28: the era (whispered, struck, heard per event), errands Q2 and Q4, waiting cards, the captain's rank
-    era: {}, q2: null, q4: null, qL: null, qG: null, qT: null, qM: null, guildPlus: 0, parcel: null, pass: null, invest: null, peLast: null,
-    lg: { done: {}, best: 0, storms: 0, saved: 0, invWin: 0, small: 0, hl: 0, council: 0 }, // the family ledger
+    era: {}, rv: { ships: [] }, q2: null, q4: null, qL: null, qG: null, qT: null, qM: null, guildPlus: 0, parcel: null, pass: null, invest: null, peLast: null,
+    lg: { done: {}, best: 0, storms: 0, saved: 0, invWin: 0, small: 0, cons: 0, hl: 0, council: 0 }, // the family ledger
     luck: tune.luck_start, hg: null, // luck tokens for the dice; today's haggle at the market feeCut: {}, queue: [],
     xp: 0, rank: 1, pts: 0, skill: { haggle: 0, route: 0, lead: 0 },
   };
@@ -687,6 +688,11 @@ function eraDay() {
     if (st.h == null && S.day >= d) st.h = d + newsDelay(e.from);
     if (st.h != null && !st.n && S.day >= st.h) { st.n = true; S.queue.push({ k: 'era', id: e.id }); }
   }
+  // spec v2.3 §2: the Genoese bring Lisbon's pepper price to Venice first; the errand is gone, nothing more is lost
+  if (S.qL && S.qL.state === 'on' && S.qL.rv && S.day > S.qL.rv) {
+    S.qL.state = 'lost'; newsAdd(say('qLRivalWon'));
+    S.queue.push({ k: 'msg', title: say('qLT'), lines: [say('qLRivalWon'), say('qLRivalNote')] });
+  }
   // errands past their day
   for (const q of ['q2', 'q4', 'qL', 'qG', 'qT', 'qM']) if (S[q] && S[q].state === 'on' && S.day > S[q].due) {
     S[q].state = 'failed'; addCredit(-tune.q_fail_credit);
@@ -745,7 +751,7 @@ function pumpQueue() {
   S.modal = q.k === 'era' ? eraCard(q.id) : q.k === 'rank' ? null : q.k === 'msg' ? { type: 'result', title: q.title, lines: q.lines, win: q.win, pic: q.pic, intro: !!q.pic } : q.k === 'pe' ? portEvent(q.kind) : errandCard(q.k);
 }
 const rumorAt = (p, g) => S.rumors.find(r => r.p === p && r.g === g && r.until > S.day && (r.from ?? 0) <= S.day); // from: a festival starts later
-function priceAt(p, g, dem) { const r = rumorAt(p, g); return Math.max(1, Math.round(fairPrice(p, g) * dem * S.noise[p][g] * (r ? r.m : 1))); }
+function priceAt(p, g, dem) { const r = rumorAt(p, g); return Math.max(1, Math.round(fairPrice(p, g) * dem * S.noise[p][g] * (r ? r.m : 1) * rivalCut(p, g))); }
 /** A day's chance of a rumour: one port runs short of (or is flooded with) one good for a while. */
 function rollRumor() {
   S.rumors = S.rumors.filter(r => !rumorGone(r));
@@ -781,13 +787,16 @@ function hearNews() {
     if (p === S.loc || trustLv(p) < 1 || S.day - (S.sentAt[p] ?? -99) < tune.letter_every) continue;
     S.sentAt[p] = S.day; S.letters.push({ p, sent: S.day, arrive: S.day + newsDelay(p), prices: pricesNow(p) });
   }
-  const lines = [];
+  const lines = [], mail = [];
   S.letters = S.letters.filter(l => {
     if (l.arrive > S.day) return true;
     if (!S.known[l.p] || S.known[l.p].day < l.sent) S.known[l.p] = { day: l.sent, prices: l.prices };
-    lines.push(say(l.courier ? 'courierIn' : 'letterIn', { port: PORTS[l.p].n, d: S.day - l.sent }));
+    if (l.courier) lines.push(say('courierIn', { port: PORTS[l.p].n, d: S.day - l.sent })); else mail.push(l);
     return false;
   });
+  // after play (the Doge's letter makes every port write): three letters or more in a day are one line
+  if (mail.length > 2) lines.unshift(say('lettersIn', { n: mail.length, list: mail.slice(0, 3).map(l => PORTS[l.p].n).join(', ') }));
+  else mail.forEach(l => lines.unshift(say('letterIn', { port: PORTS[l.p].n, d: S.day - l.sent })));
   for (const r of rumoursHeard()) if (!r.told) {
     r.told = true;
     lines.push(say(r.up ? 'rumourUp' : 'rumourDown', { port: PORTS[r.p].n, good: GN[r.g], lo: r.lo, hi: r.hi }));
@@ -810,7 +819,7 @@ function newsCard() {
 }
 const pricesNow = p => { const pr = {}; for (const g of GOODS) pr[g] = priceAt(p, g, S.dem[p][g]); return pr; };
 function snap(p) { S.known[p] = { day: S.day, prices: pricesNow(p) }; }
-function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level)); }
+function trustLv(p) { return Math.min(tune.trust_max, Math.floor(S.trust[p] / tune.trust_per_level) + (hlHas('letter') ? tune.hl_letter_trust : 0)); }
 const feeRate = p => Math.max(0, tune.fee - tune.trust_fee_cut * trustLv(p) - ((S.feeCut && S.feeCut[p]) || 0) - (has('scales') ? tune.scales_fee : 0) - (hlHas('seal') ? tune.hl_seal_fee : 0));
 function goodsCount() { return GOODS.reduce((s, g) => s + S.hold[g], 0); }
 const slotsFor = (food, water) => Math.ceil(food / upsNow()) + Math.ceil(water / upsNow());
@@ -1048,7 +1057,7 @@ const openNeed = n => OPEN[n] && say('openNeed', { nw: fmt(tune[OPEN[n].nw]), sh
 // ---- The family ledger (after play: "give a reason to keep playing"): four chapters of five
 // goals, matched to the seas; three are shown at a time; a chapter done hands down an heirloom;
 // each March the family meets over the year's page.
-const errandsDone = () => ['q2', 'q4', 'qL', 'qG', 'qT', 'qM'].filter(q => S[q] && (S[q].state === 'done' || S[q].state === 'sold')).length + S.lg.small;
+const errandsDone = () => ['q2', 'q4', 'qL', 'qG', 'qT', 'qM'].filter(q => S[q] && (S[q].state === 'done' || S[q].state === 'sold')).length + S.lg.small + (S.lg.cons || 0);
 const seenIn = tier => S.visited.filter(k => PORTS[k].tier === tier).length;
 const trustAt = lv => PK.filter(p => trustLv(p) >= lv).length;
 /** The goals: id, chapter, what counts now, and the reward's kind (its sizes are lg_<id> and lr_<id> in config). */
@@ -1107,7 +1116,6 @@ function ledgerCheck() {
     S.queue.push({ k: 'msg', win: true, title: say('lgDoneT'), lines, sfx: 'goal' });
     if (!left && S.lg.hl < ch) {
       S.lg.hl = ch; const h = HEIRLOOMS[ch - 1];
-      if (h === 'letter') S.guildPlus += tune.hl_letter_limit;
       const lk = gainLuck(tune.luck_chapter);
       S.queue.push({ k: 'msg', win: true, sfx: 'heirloom', pic: 'chapter_' + ch, title: say('lgChT', { n: ch, t: say('lgCh' + ch) }), lines: [say('lgChStory' + ch), say('hlGot', { h: say('hl_' + h), what: hlWhat(h) }), ...(lk ? [say('luckGot', { n: lk, m: S.luck })] : [])] });
     }
@@ -1116,8 +1124,8 @@ function ledgerCheck() {
 }
 /** What an heirloom does, in words. */
 function hlWhat(h) {
-  return h === 'seal' ? say('hlw_seal', { p: +(tune.hl_seal_fee * 100).toFixed(1) }) : h === 'compass' ? say('hlw_compass', { d: tune.hl_compass_cut })
-    : h === 'medal' ? say('hlw_medal', { p: Math.round(tune.hl_medal_risk * 100) }) : say('hlw_letter', { c: fmt(tune.hl_letter_limit) });
+  return h === 'seal' ? say('hlw_seal', { p: +(tune.hl_seal_fee * 100).toFixed(1) }) : h === 'compass' ? say('hlw_compass', { d: tune.hl_compass_cut, p: Math.round(tune.hl_compass_speed * 100) })
+    : h === 'medal' ? say('hlw_medal', { p: Math.round(tune.hl_medal_risk * 100), d: tune.hl_medal_dice }) : say('hlw_letter', { n: tune.hl_letter_trust });
 }
 const hlHas = h => S.lg && S.lg.hl > HEIRLOOMS.indexOf(h);
 /** Each March 1st after the first year: the family reads the year's page; a good year is rewarded, never a poor one punished. */
@@ -1154,8 +1162,9 @@ function drawLedger() {
   HEIRLOOMS.forEach((hk, i) => {
     const has_ = S.lg.hl > i, bx = x + 20 + i * 172;
     rr(bx, hy + 12, 164, 40, 6); ctx.fillStyle = has_ ? 'rgba(201,162,74,0.16)' : 'rgba(255,255,255,0.03)'; ctx.fill(); ink(has_ ? TC.gilt : t.line, 1); ctx.stroke();
-    text(has_ ? say('hl_' + hk) : say('hlLocked', { n: i + 1 }), bx + 10, hy + 26, 12, has_ ? TC.gilt : t.soft, 'left', SANS, 700, 146);
-    text(has_ ? hlWhat(hk) : say('lgCh' + (i + 1)), bx + 10, hy + 42, 10, t.soft, 'left', SANS, 400, 146);
+    // after play: what each chapter will hand down is shown before it is earned, dimmed
+    text(has_ ? say('hl_' + hk) : say('hlLater', { n: i + 1, h: say('hl_' + hk) }), bx + 10, hy + 26, 12, has_ ? TC.gilt : t.soft, 'left', SANS, 700, 146);
+    text(hlWhat(hk), bx + 10, hy + 42, 10, has_ ? t.text : t.soft, 'left', SANS, 400, 146);
   });
   // the last thing written in
   const last = Object.entries(S.lg.done).sort((a, b) => b[1] - a[1])[0];
@@ -1233,7 +1242,7 @@ function windMult(hd) { // a smooth curve: best with the wind on the quarter, wo
 }
 function sailMult(v) { return v.anchor ? 0 : v.sail === 'full' ? 1 : tune.sail_half; }
 /** Target speed in km a day for the voyage's heading, sails and wind. */
-function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route') + (has('bigsail') ? tune.bigsail_speed : 0) + (v.boost && S.day < v.boost ? tune.fair_boost : 0)); }
+function seaSpeed(v) { return tune.km_day * windMult(v.hd) * sailMult(v) * (1 + tune.skill_route * skillOf('route') + (has('bigsail') ? tune.bigsail_speed : 0) + (hlHas('compass') ? tune.hl_compass_speed : 0) + (v.boost && S.day < v.boost ? tune.fair_boost : 0)); }
 const onLand = (x, y) => SEA.landAt(x, y);
 const kmTo = (v, k) => SEA.km(SEA.latOf(v.y), v.x, PORTS[k].lat, PORTS[k].lon);
 /** The port the ship is close enough to enter (an open one), or null; a closed one only warns. */
@@ -1349,7 +1358,44 @@ function arrive(k) {
   S.voy = null;
   errandsAt(k);
   portEventsAt(k);
+  rivalAt(k);
   checkGate();
+}
+// ---- The rival house of Genoa (spec v2.3 §2) --------------------------------------------------
+// The Genoese investor's house sails too. No ship is drawn: entering a port, there may be word that
+// one of theirs has just left with this port's goods for the best market near; the day it comes in
+// is told, so it can be raced. From that day the good sells for less there, mending over a few days.
+// From the Atlantic on the same happens in every open sea (§2-2: no new system to learn).
+/** Entering a port: now and then a Genoese ship has just left it. */
+function rivalAt(k) {
+  if (!S.rv) S.rv = { ships: [] };
+  S.rv.ships = S.rv.ships.filter(s => S.day < s.arr + tune.rival_demand_days);
+  if (S.voyCount < tune.rival_from || rng() >= tune.rival_news_chance) return;
+  const gs = sup(k); if (!gs.length) return;
+  const g = gs[Math.floor(rng() * gs.length)];
+  const to = portsWithin(k, 0, tune.rival_km_max).filter(p => !sup(p).includes(g) && !S.rv.ships.some(s => s.to === p && s.g === g))
+    .sort((a, b) => fairPrice(b, g) - fairPrice(a, g)).slice(0, 3);
+  if (!to.length) return;
+  const p = to[Math.floor(rng() * to.length)], d = Math.max(1, Math.ceil(legOf(k, p).km / tune.rival_km_day));
+  S.rv.ships.push({ from: k, to: p, g, arr: S.day + d });
+  const l = say('rvSail', { g: GN[g], port: PORTS[p].n, d, date: dateOf(S.day + d) });
+  newsAdd(l); logLine(l);
+}
+/** What the Genoese did to a price: from the day their ship comes in, their good sells for less, back to normal over rival_demand_days. */
+function rivalCut(p, g) {
+  if (!S || !S.rv) return 1;
+  let m = 1;
+  for (const s of S.rv.ships) if (s.to === p && s.g === g && S.day >= s.arr && S.day < s.arr + tune.rival_demand_days)
+    m = Math.min(m, 1 - tune.rival_demand_cut * (1 - (S.day - s.arr) / tune.rival_demand_days));
+  return m;
+}
+/** The Genoese ship this port should know about now: one that left here and is under way, or one that has sold here. */
+function rivalHere(k) {
+  if (!S.rv) return null;
+  const sold = S.rv.ships.find(s => s.to === k && S.day >= s.arr && rivalCut(k, s.g) < 1);
+  if (sold) return say('rvSold', { g: GN[sold.g], p: Math.round((1 - rivalCut(k, sold.g)) * 100), d: sold.arr + tune.rival_demand_days - S.day });
+  const gone = S.rv.ships.find(s => s.from === k && S.day < s.arr);
+  return gone ? say('rvGone', { g: GN[gone.g], port: PORTS[gone.to].n, d: gone.arr - S.day }) : null;
 }
 /** Entering a port: an errand may be offered here, or one may be done here (spec §12, Q2 and Q4). */
 function errandsAt(k) {
@@ -1436,9 +1482,11 @@ function errandCard(kind) {
     return { type: 'result', win: true, title: say('q4T'), lines };
   }
   if (kind === 'qLoffer') {
-    const take = () => { S.qL = { state: 'on', due: S.day + tune.qL_days, letter: null }; S.modal = null; S.toast = { text: say('qLTook', { d: tune.qL_days }), t: 5 }; };
-    return { type: 'event', ev: { who: 'npc_banker', whoName: LANG.npcs.banker[0], title: say('qLT'), body: say('qLBody', { d: tune.qL_days, c: tune.qL_letter }), choices: [
-      { label: say('qLTake'), note: say('qLTakeNote', { d: tune.qL_days, k: tune.qL_credit, p: fmt(tune.qL_guild_plus) }), fight: true, fn: take },
+    // spec v2.3 §2: a Genoese ship races for the same news; the day it will be in Venice is told now
+    const rv = tune.rival_take_quest ? Math.round(tune.qL_days * (tune.rival_quest_min + rng() * Math.max(0, tune.rival_quest_max - tune.rival_quest_min))) : 0;
+    const take = () => { S.qL = { state: 'on', due: S.day + tune.qL_days, letter: null, rv: rv ? S.day + rv : 0 }; S.modal = null; S.toast = { text: say('qLTook', { d: tune.qL_days }) + (rv ? say('qLRivalAdd', { r: rv }) : ''), t: 6 }; };
+    return { type: 'event', ev: { who: 'npc_banker', whoName: LANG.npcs.banker[0], title: say('qLT'), body: say('qLBody', { d: tune.qL_days, c: tune.qL_letter }) + (rv ? ' ' + say('qLRivalBody', { r: rv }) : ''), choices: [
+      { label: say('qLTake'), note: say('qLTakeNote', { d: tune.qL_days, k: tune.qL_credit, p: fmt(tune.qL_guild_plus) }) + (rv ? say('qLRivalAdd', { r: rv }) : ''), fight: true, fn: take },
       { label: say('qLater'), note: say('qLaterNote'), fn: () => { S.modal = null; } },
     ] } };
   }
@@ -1760,7 +1808,9 @@ function triggerEvent(forced) {
     // run on the wind, fight at the odds shown, or pay
     // after play: both running and fighting are thrown with two dice, shown on screen
     const ft = w.k === 'fair' ? tune.flee_t_fair : w.k === 'cross' ? tune.flee_t_cross : tune.flee_t_head;
-    const fb = has('bow') ? tune.dice_bow : 0, pf = diceOdds(ft - fb); // after play: the Turkish bow helps a ship run
+    // after play: the Turkish bow helps a ship run; so does St Nicholas' medal (the chapter-3 heirloom)
+    const fparts = [...(has('bow') ? [['fleeBow', tune.dice_bow]] : []), ...(hlHas('medal') ? [['hlMedalPart', tune.hl_medal_dice]] : [])];
+    const fb = fparts.reduce((a, x) => a + x[1], 0), pf = diceOdds(ft - fb);
     const fo = fightOdds(), cap = eventCap('pirate');
     const pl = Math.min(cap, tune.pirate_loss), tl = Math.min(cap, tune.tribute_loss);
     // after play: a lost fight or a caught ship also costs a share of the coin aboard; bills are safe
@@ -1769,7 +1819,7 @@ function triggerEvent(forced) {
     const why = say('fightWhy', { t: fo.target, parts: fo.parts.map(([k, p]) => say(k, { p })).join('') || say('fightNone') });
     const hurt = n => { S.dur -= n; return S.dur <= 0; };
     ev = { title: say('pirateT'), body: say('pirate', { wind: w.label, pct: Math.round(pf * 100), fight: Math.round(fo.p * 100) }), why, choices: [
-      { label: say('flee'), note: say('fleeNote', { t: ft, pct: Math.round(pf * 100), loss: Math.round(pl * 100), cl: clp }) + (fb ? say('fleeBowNote', { p: fb }) : ''), fn: () => rollDice(say('flee'), fb, ft, fb ? [['fleeBow', fb]] : [], (sum, crit) => {
+      { label: say('flee'), note: say('fleeNote', { t: ft, pct: Math.round(pf * 100), loss: Math.round(pl * 100), cl: clp }) + fparts.map(([k, p]) => say(k + 'Note', { p })).join(''), fn: () => rollDice(say('flee'), fb, ft, fparts, (sum, crit) => {
         // double six: away so cleanly the wind holds behind us; double one: caught with a rammed hull
         if (crit === 'hi') { v.boost = S.day + 1; return done(say('fledT'), [say('fled'), say('fleeCritHi', { p: Math.round(tune.fair_boost * 100) })]); }
         if (sum >= ft && crit !== 'lo') return done(say('fledT'), [say('fled')]);
@@ -2055,15 +2105,42 @@ function takeContract(id) {
 }
 const conHeld = () => GOODS.reduce((a, g) => a + heldOf(g), 0);
 /** Settle at the investor's city: the purse against the capital; the profit split by the form, a loss borne by the investor (sole) or by the stakes (joint). */
+/** The contract's three steps, each with whether it is done (after play: the player could not tell what came next). */
+function conSteps(c) {
+  const port = PORTS[c.city].n, held = conHeld();
+  if (c.q1) {
+    const half = c.bought > 0 && c.soldNaples * 2 >= c.bought; // the rest may be sold anywhere, once half went to Naples
+    return [
+      { s: say('q1Step1'), ok: c.bought > 0 },
+      { s: say('q1Step2', { s: c.soldNaples, b: c.bought }), ok: half },
+      { s: half && held ? say('conStep3Left', { n: held, port }) : say('conStep3', { port }), ok: false },
+    ];
+  }
+  return [
+    { s: say('conStep1'), ok: c.bought > 0 },
+    { s: say('conStep2'), ok: c.bought > 0 && !held },
+    { s: say('conStep3', { port }), ok: false },
+  ];
+}
+/** The next step of the contract, in words, for the chips. */
+const conNext = c => (conSteps(c).find(x => !x.ok) || { s: '' }).s;
+/** The chip that says a contract is under way, on the port's name and at sea. */
+function conChip(x, y, tap) {
+  const c = S.con; if (!c) return 0;
+  const left = c.due - S.day, s = say(left >= 0 ? 'conChip' : 'conChipLate', { inv: LANG.invShort[c.id], d: Math.abs(left), next: conNext(c) });
+  const w = chip(s, x, y, 11, '#1C1712', left >= 0 ? TC.gilt : T.danger);
+  if (tap) hitArea(x - 4, y - 12, w + 8, 24, tap);
+  return w;
+}
 function settle() {
-  const c = S.con; if (!c || S.mode !== 'port' || S.loc !== c.city || conHeld()) return;
+  const c = S.con; if (!c || S.mode !== 'port' || S.loc !== c.city || conHeld() || c.bought === 0) return;
   const cap = c.sum + c.stake, gain = c.purse - cap;
   const mine = Math.round(gain >= 0 ? c.stake + shareOf(c.kind) * gain : c.purse * c.stake / cap);
   S.cash += mine;
   const onTime = S.day <= c.due;
   const up = onTime ? addCredit(Math.round(tune.settle_credit_min + (tune.settle_credit_max - tune.settle_credit_min) * clamp(c.sum / tune.inv_rival, 0, 1))) : 0;
   S.trust[c.city] += tune.settle_trust;
-  if (onTime) gainXp(tune.xp_settle);
+  if (onTime) { gainXp(tune.xp_settle); S.lg.cons = (S.lg.cons || 0) + 1; } // after play: a contract settled in time counts as a job for the ledger
   const lines = [say(gain >= 0 ? 'conSettled' : 'conSettledLoss', { g: fmt(Math.abs(Math.round(gain))), m: fmt(mine), c: up })];
   if (c.q1) {
     S.q1 = 'done';
@@ -2882,13 +2959,19 @@ function portTitle(x, y) {
   const cw = chip(say('specChip', { list: sup(k).map(g => GN[g]).join(' · ') }), x, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
   chip(say('trustChip', { n: trustLv(k) }), x + cw + 6, y + 44, 11, T.base.text, 'rgba(36,30,26,0.85)');
   // after play (the family ledger): the first goal shown, with its count; a tap opens the ledger
+  // after play: a contract under way comes first, with its next step; a tap opens the contract sheet
+  let cy = y + 70;
+  if (S.con) { conChip(x, cy, () => { S.tab = 5; }); cy += 26; }
   const g = lgShown()[0];
   if (g) {
     const need = lgNeed(g), have = Math.min(g.have(), need);
     const s = say('lgChip', { goal: say('lg_' + g.id, { n: fmt(need) }) }) + (need > 1 ? ` ${fmt(have)}/${fmt(need)}` : '');
-    const gw = chip(s, x, y + 70, 11, '#1C1712', TC.gilt);
-    hitArea(x - 4, y + 58, gw + 8, 24, openLedger);
+    const gw = chip(s, x, cy, 11, '#1C1712', TC.gilt);
+    hitArea(x - 4, cy - 12, gw + 8, 24, openLedger); cy += 26;
   }
+  // spec v2.3 §2: a Genoese ship that left here, or sold here first
+  const rv = rivalHere(k);
+  if (rv) chip(rv, x, cy, 11, T.base.text, 'rgba(120,36,28,0.9)');
 }
 /** The actions left today, as dots. */
 /** Width of the "actions today" label and its dots, so callers can place it in any language. */
@@ -3149,17 +3232,27 @@ function drawContracts(x0, y0, t) {
   const W = 322, c = S.con, port = S.mode === 'port';
   infoDot('conHow', x0 + 312, y0 - 20, say('conHow'));
   if (c) {
-    const left = c.due - S.day, cp = PORTS[c.city].n, tw = W - 24;
-    rr(x0, y0, W, 176, 8); ctx.fillStyle = T.button.bg; ctx.fill(); ink(c.late ? T.danger : TC.gilt, 1.2); ctx.stroke();
+    // after play ("is the contract even signed? it should say it is under way"): a heading, then the steps, ticked as they are done
+    const left = c.due - S.day, cp = PORTS[c.city].n, tw = W - 24, PH = 252;
+    rr(x0, y0, W, PH, 8); ctx.fillStyle = T.button.bg; ctx.fill(); ink(c.late ? T.danger : TC.gilt, 1.2); ctx.stroke();
     let ly = y0 + 18;
     const put = (s, size, col, wt) => wrap(s, tw, size).slice(0, 2).forEach(l => { text(l, x0 + 12, ly, size, col, 'left', SANS, wt); ly += size + 6; });
-    put(say('conNow', { inv: LANG.invN[c.id], kind: LANG.conKind[c.kind], s: fmt(c.sum), st: c.stake ? say('conStake', { c: fmt(c.stake) }) : '' }), 13, t.text, 600); ly += 4;
+    chip(say('conActive'), x0 + 12, ly, 11, '#1C1712', c.late ? T.danger : TC.gilt);
+    text(left >= 0 ? say('conLeft', { d: left }) : say('conOver', { d: -left, c: tune.late_credit }), x0 + W - 12, ly, 11, left < 0 ? T.danger : t.soft, 'right', SANS, 600); ly += 24;
+    put(say('conNow', { inv: LANG.invN[c.id], kind: LANG.conKind[c.kind], s: fmt(c.sum), st: c.stake ? say('conStake', { c: fmt(c.stake) }) : '' }), 13, t.text, 600);
     put(say('conPurse', { p: fmt(Math.round(c.purse)), n: conHeld(), port: cp }), 11, t.soft, 400);
-    put(left >= 0 ? say('conLeft', { d: left }) : say('conOver', { d: -left, c: tune.late_credit }), 11, left < 0 ? T.danger : t.soft, 600);
-    put(c.q1 ? say('q1Line') : c.goods ? say('conGoods', { list: c.goods.map(k => GN[k]).join(' · ') }) : say('conAny'), 11, c.q1 ? TC.gilt : t.soft, 400);
-    if (S.loc === c.city) btn(x0 + 12, y0 + 128, W - 24, 38, conHeld() ? say('conSellFirst') : say('conSettle'), settle, { dis: !port || conHeld() > 0, on: port && !conHeld(), size: 13 });
-    else btn(x0 + 12, y0 + 128, W - 24, 38, S.betraySure ? say('conBetrayAgain') : say('conBetray'), () => betray(false), { dis: !port, size: 12 });
-    text(say('conHeldNote'), x0 + 4, y0 + 198, 11, t.soft, 'left', SANS, 400, W - 8);
+    if (!c.q1) put(c.goods ? say('conGoods', { list: c.goods.map(k => GN[k]).join(' · ') }) : say('conAny'), 11, t.soft, 400);
+    ly += 4;
+    let cur = false;
+    conSteps(c).forEach((st, i) => {
+      const now = !st.ok && !cur; if (now) cur = true;
+      const col = st.ok ? T.gain : now ? TC.gilt : t.soft;
+      text((st.ok ? '✓ ' : `${i + 1}. `) + st.s, x0 + 12, ly, 12, col, 'left', SANS, now ? 700 : 500, tw); ly += 20;
+    });
+    const by = y0 + PH - 50, none = c.bought === 0;
+    if (S.loc === c.city) btn(x0 + 12, by, W - 24, 38, none ? say('conNeedTrade') : conHeld() ? say('conSellFirst') : say('conSettle'), settle, { dis: !port || none || conHeld() > 0, on: port && !none && !conHeld(), size: none ? 12 : 13 });
+    else btn(x0 + 12, by, W - 24, 38, S.betraySure ? say('conBetrayAgain') : say('conBetray'), () => betray(false), { dis: !port, size: 12 });
+    text(say('conHeldNote'), x0 + 4, y0 + PH + 22, 11, t.soft, 'left', SANS, 400, W - 8);
     return;
   }
   if (S.veil) text(say('veilN', { n: S.veil }), x0 + 4, y0 + 2, 11, t.soft, 'left', SANS, 400, W - 8);
@@ -3397,6 +3490,7 @@ function drawSeaHud() {
   const pw = Math.max(measure(l1, 15, SERIF), measure(l2, 11)) + 28;
   const t = panel(SAFE, 50, pw, 48, 'plate');
   text(l1, SAFE + 14, 68, 15, t.text, 'left', SERIF); text(l2, SAFE + 14, 86, 11, t.soft, 'left');
+  conChip(SAFE + 4, 116); // after play: the contract under way, at sea too
   // wind and stores
   const gx = W - 20 - 184, g = panel(gx, 50, 184, 152, 'gauge'), wf = windFor(v.hd);
   ctx.beginPath(); ctx.arc(gx + 34, 84, 23, 0, 6.283); ctx.fillStyle = T.button.bg; ctx.fill(); ink(g.line, 1); ctx.stroke();
@@ -3537,7 +3631,7 @@ function drawStatus() {
   if (S.con) { const left = S.con.due - S.day; er.push(LANG.invN[S.con.id] + ' · ' + (left >= 0 ? say('conLeft', { d: left }) : say('conOver', { d: -left, c: tune.late_credit }))); }
   if (S.q2 && S.q2.state === 'on') er.push(say('q2Line', { n: tune.q2_need, have: ownOf('wheat'), side: say('side_' + S.q2.side), d: S.q2.due - S.day }));
   if (S.q4 && S.q4.state === 'on') er.push(say('q4Line', { d: S.q4.due - S.day }));
-  if (S.qL && S.qL.state === 'on') er.push(say(S.qL.letter ? 'qLLine2' : 'qLLine1', { d: S.qL.due - S.day }));
+  if (S.qL && S.qL.state === 'on') er.push(say(S.qL.letter ? 'qLLine2' : 'qLLine1', { d: S.qL.due - S.day }) + (S.qL.rv ? say('qLRivalAdd', { r: Math.max(0, S.qL.rv - S.day) }) : ''));
   if (S.parcel) er.push(say('peParcelLine', { port: PORTS[S.parcel.to].n, d: S.parcel.due - S.day }));
   if (S.pass) er.push(say('pePassLine', { n: S.pass.n, port: PORTS[S.pass.to].n, d: S.pass.due - S.day }));
   if (S.invest) er.push(say('peInvLine', { port: PORTS[S.invest.p].n, d: Math.max(0, S.invest.due - S.day) }));

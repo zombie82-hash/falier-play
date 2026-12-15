@@ -29,6 +29,16 @@ window.CONFIG = {
   rialto_long: K(20, 0, 60, 5),            // the guild's longer terms from credit rialto_long_credit (spec: long contracts at 50)
   rialto_long_credit: K(50, 0, 100, 5),
   rival_credit: K(70, 0, 100, 5),          // the rival house deals only from this credit (spec: big contracts at 70)
+  // spec v2.3 §2: the rival house's ships, seen through news and prices (no ship drawn on the chart)
+  rival_news_chance: K(0.2, 0, 1, 0.05),   // chance, entering a port, of word that a Genoese ship has just left it
+  rival_from: K(2, 0, 20, 1),              // not before this many arrivals (the first voyage is the player's own)
+  rival_km_day: K(220, 80, 500, 10),       // how fast their ship goes, km a day, so its day in port is known and can be raced
+  rival_km_max: K(2500, 300, 10000, 100),  // the farthest market they sail for from here
+  rival_demand_cut: K(0.3, 0, 1, 0.05),    // from the day they come in, their good sells for this much less there
+  rival_demand_days: K(6, 1, 20, 1),       // ... back to normal over this many days
+  rival_take_quest: K(1, 0, 1, 1),         // 1: they race for Lisbon's pepper, and finish on a day shown when it is taken
+  rival_quest_min: K(0.6, 0.1, 1, 0.05),   // their day, as a share of the errand's term: from
+  rival_quest_max: K(0.9, 0.1, 1, 0.05),   // ... to
   limit_floor: K(0.3, 0, 1, 0.05),         // contract limit = table value x (floor + credit/100 x (1 - floor)) (spec)
   limit_net3: K(0.2, 0, 1, 0.05),          // +20% at network level 3 in the investor's city (spec)
   sole_share: K(0.25, 0, 1, 0.05),         // the merchant's share of the profit, sole contract (spec: 1/4); losses the investor's
@@ -129,10 +139,13 @@ window.CONFIG = {
   lg_errands2: K(15, 1, 60, 1), lr_errands2: K(500, 0, 5000, 10),  // errands done · xp
   lg_nw2: K(75000, 10000, 500000, 5000), lr_nw2: K(5000, 0, 50000, 500), // net worth · ducats
   // heirlooms, one for each chapter done
-  hl_seal_fee: K(0.005, 0, 0.03, 0.005),   // the family seal: selling fee cut, every port
-  hl_compass_cut: K(1, 0, 3, 1),           // the grandfather's compass: hull lost in a storm
-  hl_medal_risk: K(0.1, 0, 0.5, 0.05),     // St Nicholas' medal: the sea's daily risk cut by this share
-  hl_letter_limit: K(2000, 0, 20000, 500), // the Doge's letter: the Rialto guild lends this much more
+  // after play ("permanent, and chapters 3 and 4 better than 1"): each heirloom is kept for good, and they grow by chapter
+  hl_seal_fee: K(0.01, 0, 0.03, 0.005),    // ch 1, the family seal: selling fee cut, every port (was 0.005)
+  hl_compass_speed: K(0.05, 0, 0.3, 0.01), // ch 2, the grandfather's compass: sails this much faster ...
+  hl_compass_cut: K(1, 0, 3, 1),           // ... and loses this much less hull in a storm
+  hl_medal_risk: K(0.2, 0, 0.5, 0.05),     // ch 3, St Nicholas' medal: the sea's daily risk cut by this share (was 0.1) ...
+  hl_medal_dice: K(1, 0, 3, 1),            // ... and this much on every pirate throw, to fight or to run
+  hl_letter_trust: K(1, 0, 3, 1),          // ch 4, the Doge's letter: network this many levels higher in every port (to trust_max)
   // the family council each March 1st
   council_days: K(360, 30, 720, 30),       // how often (360: once a year)
   council_need: K(3, 1, 10, 1),            // goals done in the year for the family's reward
