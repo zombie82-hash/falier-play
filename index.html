@@ -20,21 +20,21 @@
 </head>
 <body>
 <canvas id="game"></canvas>
-<script>window.BUILD='d6f96d0-1797325156'</script><script src="config.js?v=d6f96d0-1797325156"></script>
-<script src="theme.js?v=d6f96d0-1797325156"></script>
-<script src="ports.js?v=d6f96d0-1797325156"></script>
-<script src="assets/world.js?v=d6f96d0-1797325156"></script>
-<script src="assets/ports/list.js?v=d6f96d0-1797325156"></script>
-<script src="assets/ships/ships.js?v=d6f96d0-1797325156"></script>
-<script src="assets/icons/icons.js?v=d6f96d0-1797325156"></script>
-<script src="assets/title/title.js?v=d6f96d0-1797325156"></script>
-<script src="assets/crest/crest.js?v=d6f96d0-1797325156"></script>
-<script src="assets/goods/goods.js?v=d6f96d0-1797325156"></script>
-<script src="assets/goods/gear.js?v=d6f96d0-1797325156"></script>
-<script src="assets/mapart.js?v=d6f96d0-1797325156"></script>
-<script src="sea.js?v=d6f96d0-1797325156"></script>
-<script src="lang/ko.js?v=d6f96d0-1797325156"></script>
-<script src="lang/en.js?v=d6f96d0-1797325156"></script>
+<script>window.BUILD='5d6d9d2-1797327298'</script><script src="config.js?v=5d6d9d2-1797327298"></script>
+<script src="theme.js?v=5d6d9d2-1797327298"></script>
+<script src="ports.js?v=5d6d9d2-1797327298"></script>
+<script src="assets/world.js?v=5d6d9d2-1797327298"></script>
+<script src="assets/ports/list.js?v=5d6d9d2-1797327298"></script>
+<script src="assets/ships/ships.js?v=5d6d9d2-1797327298"></script>
+<script src="assets/icons/icons.js?v=5d6d9d2-1797327298"></script>
+<script src="assets/title/title.js?v=5d6d9d2-1797327298"></script>
+<script src="assets/crest/crest.js?v=5d6d9d2-1797327298"></script>
+<script src="assets/goods/goods.js?v=5d6d9d2-1797327298"></script>
+<script src="assets/goods/gear.js?v=5d6d9d2-1797327298"></script>
+<script src="assets/mapart.js?v=5d6d9d2-1797327298"></script>
+<script src="sea.js?v=5d6d9d2-1797327298"></script>
+<script src="lang/ko.js?v=5d6d9d2-1797327298"></script>
+<script src="lang/en.js?v=5d6d9d2-1797327298"></script>
 <script>
 'use strict';
 // PROTOTYPE - NOT FOR PRODUCTION
@@ -1374,27 +1374,50 @@ function drawLedger() {
   text(say('lgT'), x + 20, y + 26, 20, t.text, 'left', SERIF);
   // after play: two pages, the house's goals and the errands
   const tw = measure(say('lgT'), 20, SERIF, 800), live = jobsMet().filter(e => e.s.st === 'on' || e.s.st === 'ready').length;
-  [say('lgPgGoals'), say('lgPgJobs') + (live ? ` · ${live}` : '')].forEach((l, i) => btn(x + 36 + tw + i * 96, y + 11, 90, 30, l, () => { S.lgPage = i; }, { on: page === i, size: 13 }));
+  // after play ("contracts and goals in one place"): the house's window: goals, errands, investors
+  [say('lgPgGoals'), say('lgPgJobs') + (live ? ` · ${live}` : ''), say('lgPgInv') + (S.con ? ' · 1' : '')].forEach((l, i) => btn(x + 36 + tw + i * 96, y + 11, 90, 30, l, () => { S.lgPage = i; }, { on: page === i, size: 13 }));
   btn(x + w - 96, y + 10, 80, 30, say('close'), () => { S.modal = null; }, { on: true, size: 13 });
   if (page === 1) return drawJobs(x, y, w, h, t);
+  if (page === 2) return drawContracts(x + 20, y + 62, t, w - 40);
   text(ch <= 4 ? say('lgChT', { n: ch, t: say('lgCh' + ch) }) + ' · ' + say('lgCount', { n: all, m: LEDGER.length }) : say('lgAll'), x + 20, y + 62, 13, TC.gilt, 'left', SANS, 700);
   const shown = lgShown();
   if (!shown.length) text(S.open < 4 && lgChapter() > S.open ? say('lgWaitSea', { sea: SEANAME[S.open] }) : say('lgAll'), x + 20, y + 96, 13, t.soft, 'left', SANS, 400, w - 40);
   // after play: the heirlooms are not shown here; a chapter's heirloom comes as its card when the chapter is done
   shown.forEach((g, i) => {
-    const gy = y + 80 + i * 64, need = lgNeed(g), have = Math.min(g.have(), need);
-    rr(x + 16, gy, w - 32, 56, 8); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); ink(t.line, 1); ctx.stroke();
-    text(say('lg_' + g.id, { n: fmt(need) }), x + 28, gy + 18, 14, t.text, 'left', SANS, 700);
-    num(need > 1 ? `${fmt(have)} / ${fmt(need)}` : have >= need ? '✓' : '—', x + w - 28, gy + 18, 13, t.text);
-    meter(x + 28, gy + 34, w - 56 - 200, 6, have / need, TC.gilt);
-    text(say('lrH') + ' ' + lgRewardText(g), x + w - 28, gy + 38, 11, t.soft, 'right');
+    const gy = y + 76 + i * 56, need = lgNeed(g), have = Math.min(g.have(), need);
+    rr(x + 16, gy, w - 32, 50, 8); ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fill(); ink(t.line, 1); ctx.stroke();
+    text(say('lg_' + g.id, { n: fmt(need) }), x + 28, gy + 17, 14, t.text, 'left', SANS, 700);
+    num(need > 1 ? `${fmt(have)} / ${fmt(need)}` : have >= need ? '✓' : '—', x + w - 28, gy + 17, 13, t.text);
+    meter(x + 28, gy + 31, w - 56 - 200, 6, have / need, TC.gilt);
+    text(say('lrH') + ' ' + lgRewardText(g), x + w - 28, gy + 35, 11, t.soft, 'right');
     // the errand goal opens the errand page
-    if (g.id === 'errands' || g.id === 'errands2') { text(say('lgSeeJobs'), x + 28, gy + 48, 10, TC.gilt, 'left', SANS, 600); hitArea(x + 16, gy, w - 32, 56, () => { S.lgPage = 1; }); }
+    if (g.id === 'errands' || g.id === 'errands2') { text(say('lgSeeJobs'), x + 28, gy + 44, 10, TC.gilt, 'left', SANS, 600); hitArea(x + 16, gy, w - 32, 50, () => { S.lgPage = 1; }); }
   });
-  // the last thing written in
-  const last = Object.entries(S.lg.done).sort((a, b) => b[1] - a[1])[0];
-  if (last) text(say('lgLast', { date: dateOf(last[1]), goal: say('lg_' + last[0], { n: fmt(tune['lg_' + last[0]]) }) }), x + 20, y + h - 18, 11, t.soft, 'left', SANS, 400, w - 40);
+  // after play ("the black cloth came out of nowhere"): the house's shield, told by the captain
+  drawVeil(x + 16, y + 76 + 3 * 56 + 2, w - 32, t);
 }
+/** The three honourable errands, each lifting one fold of the black cloth from the house's shield. */
+const VEIL = [['q1', () => S.q1 === 'done'], ['q4', () => S.q4 && S.q4.state === 'done'], ['qT', () => S.qT && S.qT.state === 'done']];
+/** The captain says what the black cloth is, and how much of it is lifted; the errands that lift it are named beside. */
+function drawVeil(x, y, w, t) {
+  const n = Math.min(S.veil, VEIL.length), m = VEIL.length, h = 80;
+  rr(x, y, w, h, 8); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill(); ink(TC.gilt, 1); ctx.stroke();
+  drawPortrait(S.hero, x + 8, y + 8, 44, 64, 6, 1.4);
+  const tx = x + 62;
+  text(say('veilT', { n, m }), tx, y + 16, 13, TC.gilt, 'left', SANS, 700);
+  infoDot('veilHow', tx + measure(say('veilT', { n, m }), 13, SANS, 700) + 14, y + 16, say('veilHow', { m }));
+  // the three errands, ticked when done
+  let jx = x + w - 10;
+  VEIL.slice().reverse().forEach(([id, done]) => {
+    const s = (done() ? '✓ ' : '· ') + say('jbT_' + id), sw = measure(s, 11, SANS, 600);
+    jx -= sw; text(s, jx, y + 16, 11, done() ? T.gain : t.soft, 'left', SANS, 600); jx -= 14;
+  });
+  wrap(`${capName()} · "${say('veilSay' + n)}"`, w - 72, 11).slice(0, 3).forEach((l, i) => text(l, tx, y + 36 + i * 15, 11, t.text, 'left'));
+}
+/** The line for a result card when a fold is lifted: the count, and the captain's few words. */
+const veilUp = () => say('veilUp', { n: Math.min(S.veil, VEIL.length), m: VEIL.length, cap: capName(), s: say('veilUpSay' + Math.min(S.veil, VEIL.length)) });
+/** Opens the house's window at a page: 0 goals, 1 errands, 2 investors. */
+function openHouse(page) { S.lgPage = page; openLedger(); }
 function checkGate() {
   if (S.ending) return;
   ledgerCheck();
@@ -1882,7 +1905,7 @@ function errandCard(kind) {
   if (kind === 'q4give') {
     S.q4.state = 'done'; S.know = Math.min(100, S.know + tune.q4_know); S.trust.venice += tune.trust_per_level; S.veil++;
     gainXp(tune.xp_quest);
-    const lines = [say('q4Done', { k: tune.q4_know })];
+    const lines = [say('q4Done', { k: tune.q4_know }), veilUp()];
     if (S.q4.caught) { addCredit(-tune.q4_caught_credit); lines.push(say('q4Caught', { c: tune.q4_caught_credit })); }
     return { type: 'result', win: true, title: say('q4T'), lines };
   }
@@ -1988,7 +2011,7 @@ function errandCard(kind) {
   if (kind === 'qThome') {
     S.qT.state = 'done'; S.cash += tune.qT_reward; S.trust.palermo += tune.trust_per_level; S.veil++; gainXp(tune.xp_quest);
     const up = addCredit(tune.qT_credit);
-    return { type: 'result', win: true, title: say('qTT'), lines: [say('qTDone', { c: fmt(tune.qT_reward), k: up })] };
+    return { type: 'result', win: true, title: say('qTT'), lines: [say('qTDone', { c: fmt(tune.qT_reward), k: up }), veilUp()] };
   }
   if (kind === 'qMoffer') {
     const p = Math.round(Math.max(tune.qM_search_min, tune.qM_search - tune.qM_search_net * trustLv('venice')) * 100);
@@ -2551,7 +2574,7 @@ function settle() {
     S.q1 = 'done';
     if (onTime && c.soldNaples * 2 >= c.bought && c.bought > 0) {
       const q = addCredit(tune.q1_credit); S.ladyPlus += tune.q1_lady_plus; S.veil++;
-      lines.push(say('q1Done', { c: q, p: fmt(tune.q1_lady_plus) })); MUSIC.cheer = Date.now() + 20000;
+      lines.push(say('q1Done', { c: q, p: fmt(tune.q1_lady_plus) }), veilUp()); MUSIC.cheer = Date.now() + 20000;
     } else lines.push(say('q1Miss'));
   }
   S.con = null; lines.forEach(logLine); S.toast = { text: lines.join(' · '), t: 7 };
@@ -2933,7 +2956,7 @@ function routeLine(x, y, pts, c, w, dash) {
 /** Pick a destination on the chart: an open port sets it; a closed one says what opens it. */
 function pickPort(k) {
   if (!isOpen(k)) { S.toast = { text: say('closedPick', { port: PORTS[k].n, sea: SEANAME[PORTS[k].tier - 1], need: openNeed(PORTS[k].tier) }), t: 4 }; return; }
-  if (S.mode === 'port') { if (k !== S.loc) { S.sel.dest = k; S.toast = { text: say('destSet', { port: PORTS[k].n, km: fmt(legOf(S.loc, k).km) }), t: 3 }; } return; }
+  if (S.mode === 'port') { if (k !== S.loc) { S.sel.dest = k; S.pickHide = false; S.toast = { text: say('destSet', { port: PORTS[k].n, km: fmt(legOf(S.loc, k).km) }), t: 3 }; } return; }
   const v = S.voy; if (!v || k === v.to) return;
   v.to = k; v.path = null; v.auto = true; S.auto = true; v.goSpot = false;
   S.toast = { text: say('destChanged', { port: PORTS[k].n }), t: 3 };
@@ -3357,8 +3380,10 @@ function drawRail() {
     // and on the shipyard: a skill point is waiting to be spent
     // (after 33: the skill point's dot moved to the top bar's captain line; the shipyard's now means a new ship can be paid for)
     if (i === 1 && !on && canGrow()) { ctx.beginPath(); ctx.arc(x + 55, y + 7, 4, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
-    if (i === 5 && !on && !S.con && INVK.some(id => INV[id].city === S.loc && !lockOf(id))) { ctx.beginPath(); ctx.arc(x + 55, y + 7, 4, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
-    hitArea(x, y, 62, 42, () => { S.tab = i; });
+    const inv = i === 5 && !S.con && INVK.some(id => INV[id].city === S.loc && !lockOf(id));
+    if (inv) { ctx.beginPath(); ctx.arc(x + 55, y + 7, 4, 0, 6.283); ctx.fillStyle = TC.gilt; ctx.fill(); }
+    // after play: the house is a window (goals, errands, investors), not a sheet; an investor here opens it at the investors
+    hitArea(x, y, 62, 42, () => { if (i === 5) openHouse(inv ? 2 : S.lgPage || 0); else S.tab = i; });
   });
 }
 /** The port's name over its picture, with its goods and our standing there. */
@@ -3372,7 +3397,7 @@ function portTitle(x, y) {
   // after play (the family ledger): the first goal shown, with its count; a tap opens the ledger
   // after play: a contract under way comes first, with its next step; a tap opens the contract sheet
   let cy = y + 70;
-  if (S.con) { conChip(x, cy, () => { S.tab = 5; }); cy += 26; }
+  if (S.con) { conChip(x, cy, () => openHouse(2)); cy += 26; }
   const g = lgShown()[0];
   if (g) {
     const need = lgNeed(g), have = Math.min(g.have(), need);
@@ -3637,14 +3662,14 @@ function drawBankIns(x0, y0, t) {
   sheetNote(say('insNote', { c: Math.round(tune.ins_cover * 100), r1: +(tune.ins_rate * 100).toFixed(1), r2: +(tune.ins_rate_far * 100).toFixed(1) }), x0, y0 + 100, t);
 }
 /** Contracts (spec v2.1 §2): the one we hold, with settling or running off, and the four investors below. */
-function drawContracts(x0, y0, t) {
-  // on the narrow sheet: with a contract held, that contract alone (no other can be signed);
-  // without one, the four investors stacked down the sheet. The errands are in the captain's status.
-  const W = 322, c = S.con, port = S.mode === 'port';
-  infoDot('conHow', x0 + 312, y0 - 20, say('conHow'));
+function drawContracts(x0, y0, t, W = 322) {
+  // the investors' page of the house's window: with a contract held, that contract alone (no other
+  // can be signed); without one, the four investors stacked down the page
+  const c = S.con, port = S.mode === 'port';
+  infoDot('conHow', x0 + W - 10, y0 - 14, say('conHow'));
   if (c) {
     // after play ("is the contract even signed? it should say it is under way"): a heading, then the steps, ticked as they are done
-    const left = c.due - S.day, cp = PORTS[c.city].n, tw = W - 24, PH = 252;
+    const left = c.due - S.day, cp = PORTS[c.city].n, tw = W - 24, PH = W > 322 ? 226 : 252; // in the house's window, room for the note under it
     rr(x0, y0, W, PH, 8); ctx.fillStyle = T.button.bg; ctx.fill(); ink(c.late ? T.danger : TC.gilt, 1.2); ctx.stroke();
     let ly = y0 + 18;
     const put = (s, size, col, wt) => wrap(s, tw, size).slice(0, 2).forEach(l => { text(l, x0 + 12, ly, size, col, 'left', SANS, wt); ly += size + 6; });
@@ -3666,8 +3691,7 @@ function drawContracts(x0, y0, t) {
     text(say('conHeldNote'), x0 + 4, y0 + PH + 22, 11, t.soft, 'left', SANS, 400, W - 8);
     return;
   }
-  if (S.veil) text(say('veilN', { n: S.veil }), x0 + 4, y0 + 2, 11, t.soft, 'left', SANS, 400, W - 8);
-  const top = y0 + (S.veil ? 16 : 0);
+  const top = y0;
   INVK.forEach((id, i) => {
     const x = x0, y = top + i * 62, inv = INV[id], here = S.loc === inv.city, lock = lockOf(id);
     rr(x, y, W, 58, 8); ctx.fillStyle = T.button.bg; ctx.fill(); if (here && !lock) { ink(T.accent, 1); ctx.stroke(); }
@@ -3867,28 +3891,31 @@ function drawShop(x0, y0, t) {
 /** The chart at port: the whole screen is the map; a card at the bottom right sets up the voyage. */
 function drawChartPick() {
   drawMap(); zoomButtons();
-  const bt = win('bar'), hint = say('chartHint');
-  const hw = measure(hint, 11) + 24; rr(SAFE + 52, H - 38, hw, 28, 8); ctx.fillStyle = bt.bg; ctx.fill(); ink(T.accent, 1); ctx.stroke();
-  text(hint, SAFE + 64, H - 24, 11, bt.text, 'left');
   const d = S.sel.dest && S.sel.dest !== S.loc && legOf(S.loc, S.sel.dest) ? S.sel.dest : null;
-  const cw = 270, ch = d ? 184 : 172, cx = W - 20 - cw, cy = H - 10 - ch;
-  const t = panel(cx, cy, cw, ch, 'card'), ix = cx + 14, iw = cw - 28;
+  const by = H - 46, bh = 38;
+  // after play ("the port card hides the map's bottom right"): the card shows only when a port is
+  // tapped, and folds away with its ✕; folded, one small row keeps the destination and the sailing
   if (!d) {
-    // no destination yet: the three nearest open ports
-    text(say('nearPorts'), ix, cy + 20, 15, t.text, 'left', SERIF);
-    nearestPorts(3).forEach((p, i) => {
-      const y = cy + 36 + i * 34, g = legOf(S.loc, p), rw = riskWord(S.loc, p);
-      btn(ix, y, iw, 30, '', () => { S.sel.dest = p; });
-      text(PORTS[p].n, ix + 10, y + 15, 13, t.text, 'left', SERIF);
-      text(say('kmDays', { km: fmt(g.km), d: g.days }), ix + 120, y + 15, 11, t.soft, 'left');
-      text(rw.t, ix + iw - 8, y + 15, 11, rw.c === C.danger ? T.danger : t.soft, 'right', SANS, 600);
-    });
-    btn(ix, cy + ch - 40, iw, 32, say('toPort'), () => { S.pick = false; }, { size: 14 });
+    const bt = win('bar'), hint = say('chartHint');
+    const hw = measure(hint, 11) + 24; rr(SAFE + 52, H - 38, hw, 28, 8); ctx.fillStyle = bt.bg; ctx.fill(); ink(T.accent, 1); ctx.stroke();
+    text(hint, SAFE + 64, H - 24, 11, bt.text, 'left');
+    btn(W - 20 - 96, by, 96, bh, say('toPort'), () => { S.pick = false; }, { size: 14 });
     return;
   }
-  const g = legOf(S.loc, d), rw = riskWord(S.loc, d), w = windFor(headingDeg(S.loc, d));
+  const g = legOf(S.loc, d), rw = riskWord(S.loc, d), blk0 = departBlock();
+  if (S.pickHide) {
+    const dw = 200, sw = 104;
+    btn(W - 20 - sw - dw - 104, by, 96, bh, say('toPort'), () => { S.pick = false; }, { size: 14 });
+    btn(W - 20 - sw - dw - 8 + 8, by, dw - 8, bh, say('pickShow', { port: PORTS[d].n, d: g.days }), () => { S.pickHide = false; }, { size: 13 });
+    btn(W - 20 - sw, by, sw, bh, say('depart'), () => { if (!departBlock()) { S.pick = false; depart(); } }, { dis: !!blk0, on: !blk0, size: 14 });
+    return;
+  }
+  const cw = 270, ch = 184, cx = W - 20 - cw, cy = H - 10 - ch;
+  const t = panel(cx, cy, cw, ch, 'card'), ix = cx + 14, iw = cw - 28;
+  const w = windFor(headingDeg(S.loc, d));
+  btn(cx + cw - 34, cy + 8, 26, 26, '✕', () => { S.pickHide = true; }, { size: 13 });
   text(PORTS[d].n, ix, cy + 22, 22, t.text, 'left', SERIF);
-  chip(rw.t, ix + iw, cy + 22, 11, rw.c === C.danger ? T.danger : T.spec, T.button.bg, 'right');
+  chip(rw.t, ix + iw - 32, cy + 22, 11, rw.c === C.danger ? T.danger : T.spec, T.button.bg, 'right');
   text(say('destLine', { km: fmt(g.km), d: g.days, wind: w.label }), ix, cy + 48, 12, t.soft, 'left', SANS, undefined, iw);
   text(say('specLine', { list: sup(d).map(x => GN[x]).join(' · ') }), ix, cy + 68, 12, t.text, 'left', SANS, undefined, iw);
   const need = g.days * eatDay(), have = Math.min(S.food, S.water), short = have < need;
@@ -3936,7 +3963,7 @@ function drawSeaHud() {
   const pw = Math.max(measure(l1, 15, SERIF), measure(l2, 11)) + 28;
   const t = panel(SAFE, 50, pw, 48, 'plate');
   text(l1, SAFE + 14, 68, 15, t.text, 'left', SERIF); text(l2, SAFE + 14, 86, 11, t.soft, 'left');
-  const cw = conChip(SAFE + 4, 116); // after play: the contract under way, at sea too
+  const cw = conChip(SAFE + 4, 116, () => openHouse(2)); // after play: the contract under way, at sea too
   // after play: the rumoured wreck: how far, or how the search goes; a tap sails there
   if (trSearching()) {
     const km = trSpotKm(), inside = km <= tune.tr_spot_r, o = S.tr;
@@ -4354,7 +4381,7 @@ const scenes = {
         if (pressed('Space')) { S.pick = false; depart(); }
         return;
       }
-      ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].forEach((k, i) => { if (pressed(k)) S.tab = i; });
+      ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].forEach((k, i) => { if (pressed(k)) { if (i === 5) openHouse(S.lgPage || 0); else S.tab = i; } });
       if (S.tab === 0) {
         const rows = marketRows(); S.sel.row = Math.min(S.sel.row, rows.length - 1);
         if (pressed('ArrowUp')) S.sel.row = (S.sel.row + rows.length - 1) % rows.length;
